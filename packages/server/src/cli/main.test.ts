@@ -2,7 +2,7 @@ import http from 'node:http';
 import { createServer } from 'node:net';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Settings } from '@repo-pulse/shared';
+import type { Overview, Settings } from '@repo-pulse/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fakeIo, freePort, until, type FakeIo, type FakeIoOptions } from './cli.test-support.js';
 import { runCli, USAGE } from './main.js';
@@ -89,10 +89,10 @@ describe('repo-pulse start', () => {
     const io = await machine();
     writeFileSync(path.join(io.dir, 'config.toml'), '[sync]\nlocal = "often"\n');
 
-    for (const command of ['start', 'status', 'open']) {
+    for (const command of ['start', 'status', 'open', 'demo']) {
       expect(await runCli([command], io)).toBe(2);
     }
-    expect(io.errors).toHaveLength(3);
+    expect(io.errors).toHaveLength(4);
     expect(io.errors[0]).toContain('sync.local');
     expect(io.servers).toHaveLength(0);
     expect(io.launched).toEqual([]);
@@ -227,6 +227,53 @@ describe('repo-pulse open', () => {
 
     io.stop();
     await done;
+  });
+});
+
+describe('repo-pulse demo', () => {
+  it('runs invented data on the next port and opens the browser on it', async () => {
+    const io = await machine({ platform: 'linux' });
+    const { done } = await running(io, 'demo');
+    const url = `http://127.0.0.1:${io.port + 1}`;
+    expect(io.lines).toEqual([
+      `The repo-pulse demo is running at ${url}`,
+      'Everything in it is invented. Nothing is read from your repositories or from GitHub.',
+      'Press Ctrl+C to stop.',
+    ]);
+    expect(io.launched).toEqual([`xdg-open ${url}`]);
+
+    const overview = await json<Overview>(`${url}/api/v1/overview`);
+    expect(overview.needs.length).toBeGreaterThan(0);
+    expect((await json<Settings>(`${url}/api/v1/settings`)).token).toBe('demo');
+
+    io.stop();
+    expect(await done).toBe(0);
+  });
+
+  it('takes the port it is given and leaves the browser alone when asked', async () => {
+    const io = await machine();
+    const port = await freePort();
+    const { done } = await running(io, 'demo', '--port', String(port), '--no-open');
+    expect(io.lines[0]).toBe(`The repo-pulse demo is running at http://127.0.0.1:${port}`);
+    expect(io.launched).toEqual([]);
+    io.stop();
+    await done;
+  });
+
+  it('refuses a port that is not one', async () => {
+    const io = await machine();
+    expect(await runCli(['demo', '--port', '80'], io)).toBe(2);
+    expect(io.errors).toEqual(['--port must be a port from 1024 to 65535, not "80".']);
+    expect(io.servers).toHaveLength(0);
+  });
+
+  it('says so when its port is taken', async () => {
+    const io = await machine();
+    const other = createServer().listen(io.port + 1, '127.0.0.1');
+    closers.push(() => other.close());
+    await new Promise((resolve) => other.once('listening', resolve));
+    expect(await runCli(['demo', '--no-open'], io)).toBe(1);
+    expect(io.errors[0]).toContain('already in use');
   });
 });
 

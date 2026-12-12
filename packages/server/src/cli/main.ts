@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import type { Io } from './io.js';
+import { demo } from './demo.js';
 import { open } from './open.js';
 import { problemOf, start } from './start.js';
 import { status } from './status.js';
@@ -11,8 +12,20 @@ Usage
   repo-pulse start             Run the server and the sync, until Ctrl+C
   repo-pulse status [--json]   Is it running, when did it last sync, how much of GitHub's limit is left
   repo-pulse open [view]       Open the dashboard in the browser, for example: repo-pulse open /repos
+  repo-pulse demo              Run the dashboard with invented data, next to the real one
+                                 --port <n>   the port to use, by default the one after the real one
+                                 --no-open    do not open the browser
   repo-pulse help              Show this
   repo-pulse --version         Show the version`;
+
+function portOf(text: string | undefined): number | undefined {
+  if (text === undefined) return undefined;
+  const port = Number(text);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new TypeError(`--port must be a port from 1024 to 65535, not "${text}".`);
+  }
+  return port;
+}
 
 /**
  * Runs one `repo-pulse` command and returns its exit code: 0 for done, 1 for
@@ -27,6 +40,8 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
       allowPositionals: true,
       options: {
         json: { type: 'boolean', default: false },
+        port: { type: 'string' },
+        'no-open': { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'v', default: false },
       },
@@ -56,6 +71,8 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         return await status(io, { json: values.json });
       case 'open':
         return await open(io, rest[0]);
+      case 'demo':
+        return await demo(io, { port: portOf(values.port), open: !values['no-open'] });
       default:
         io.err(`"${command}" is not a repo-pulse command.`);
         io.err('Run "repo-pulse help" to see the commands.');
@@ -63,6 +80,6 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
     }
   } catch (error) {
     io.err(problemOf(error));
-    return 1;
+    return error instanceof TypeError ? 2 : 1;
   }
 }
