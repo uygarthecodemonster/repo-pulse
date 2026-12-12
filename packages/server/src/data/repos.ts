@@ -8,7 +8,7 @@ import { listEvents } from '../github/events.js';
 import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { buildFeed } from './feed.js';
-import { loadFindings } from './findings.js';
+import { loadFindings, loadPreflight } from './findings.js';
 import { splitHandled } from './handled.js';
 import { cloneRepoId } from './needs.js';
 import { cachedViewer, loadNeeds, loadOverview } from './overview.js';
@@ -60,6 +60,7 @@ export function loadRepoDetail(
     done: overview.done,
     hidden: overview.hidden,
     clones: listClones(db).filter((clone) => cloneRepoId(clone) === id),
+    preflight: loadPreflight(db, id),
     pullRequests: listPullRequests(db, { state: 'open', repo: id }),
     issues: listIssues(db, { state: 'open', repo: id }),
     runs: runs.slice(0, DETAIL_RUNS),

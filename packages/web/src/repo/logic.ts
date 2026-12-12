@@ -1,4 +1,12 @@
-import type { CiRun, FeedEntry, PullRequest, RepoDetail, TrackedClone } from '@repo-pulse/shared';
+import type {
+  CiRun,
+  FeedEntry,
+  Finding,
+  FindingSeverity,
+  PullRequest,
+  RepoDetail,
+  TrackedClone,
+} from '@repo-pulse/shared';
 import { plural } from '../lib/time';
 import type { GlyphKind } from '../ui/glyph';
 
@@ -176,4 +184,42 @@ export function weekStarts(now: Date, count: number): string[] {
       new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 7 * (count - 1 - index)),
     ),
   );
+}
+
+/** How a finding is drawn: an error blocks a commit, a warning does not, the rest is a note. */
+export const SEVERITY_GLYPH: Record<FindingSeverity, GlyphKind> = {
+  error: 'fail',
+  warning: 'warn',
+  info: 'none',
+};
+
+export interface FileFindings {
+  path: string;
+  findings: Finding[];
+}
+
+/** What preflight found, file by file, in the order the files first appear. */
+export function byFile(findings: readonly Finding[]): FileFindings[] {
+  const files: FileFindings[] = [];
+  for (const finding of findings) {
+    const file = files.find((entry) => entry.path === finding.path);
+    if (file === undefined) files.push({ path: finding.path, findings: [finding] });
+    else file.findings.push(finding);
+  }
+  return files;
+}
+
+/** The address that opens the file of a finding in the editor, on its line when it has one. */
+export function findingHref(clone: string, finding: Pick<Finding, 'path' | 'line'>): string {
+  const file = `${clone.replace(/[\\/]+$/, '')}/${finding.path}`.replaceAll('\\', '/');
+  return `vscode://file/${encodeURI(file)}${finding.line === null ? '' : `:${String(finding.line)}`}`;
+}
+
+/** What was found, in a few words: the secrets on their own, because they are what cannot wait. */
+export function findingsWords(findings: readonly Finding[]): string {
+  const secrets = findings.filter((finding) => finding.secret).length;
+  const others = findings.length - secrets;
+  if (secrets === 0) return plural(others, 'finding');
+  if (others === 0) return plural(secrets, 'secret');
+  return `${plural(secrets, 'secret')}, ${String(others)} other ${others === 1 ? 'finding' : 'findings'}`;
 }

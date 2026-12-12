@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { feedEntry } from '../activity/activity.test-support';
-import { branchesOf, ciTrend, cloneWords, peopleOf, standingOf, weekStarts } from './logic';
-import { ciRun, clone, pullRequest } from './repo.test-support';
+import {
+  branchesOf,
+  byFile,
+  ciTrend,
+  cloneWords,
+  findingHref,
+  findingsWords,
+  peopleOf,
+  standingOf,
+  weekStarts,
+} from './logic';
+import { ciRun, clone, finding, pullRequest, secret } from './repo.test-support';
 
 describe('standingOf', () => {
   it('names the one thing that decides what happens next, the most blocking first', () => {
@@ -192,5 +202,38 @@ describe('weekStarts', () => {
     // A Monday is the start of its own week, and a Sunday belongs to the week before it ends.
     expect(weekStarts(new Date(2026, 2, 9, 0), 1)[0]?.replace(/\D/g, '')).toBe('9');
     expect(weekStarts(new Date(2026, 2, 15, 23), 1)[0]?.replace(/\D/g, '')).toBe('9');
+  });
+});
+
+describe('what preflight found', () => {
+  it('is grouped by file, in the order the files first appear', () => {
+    const files = byFile([
+      secret(),
+      finding({ line: 41 }),
+      secret({ line: 9 }),
+      finding({ line: 77 }),
+    ]);
+    expect(files.map((file) => [file.path, file.findings.map((entry) => entry.line)])).toEqual([
+      ['config/deploy.env', [3, 9]],
+      ['src/orders.py', [41, 77]],
+    ]);
+    expect(byFile([])).toEqual([]);
+  });
+
+  it('opens a finding’s file in the editor, on its line when it has one', () => {
+    expect(findingHref('/home/rowan/code/harbor-api', { path: 'src/my app.py', line: 12 })).toBe(
+      'vscode://file//home/rowan/code/harbor-api/src/my%20app.py:12',
+    );
+    expect(findingHref('C:\\code\\harbor-api\\', { path: 'data/dump.bin', line: null })).toBe(
+      'vscode://file/C:/code/harbor-api/data/dump.bin',
+    );
+  });
+
+  it('is counted in words, the secrets on their own', () => {
+    expect(findingsWords([finding()])).toBe('1 finding');
+    expect(findingsWords([finding(), finding()])).toBe('2 findings');
+    expect(findingsWords([secret()])).toBe('1 secret');
+    expect(findingsWords([secret(), secret(), finding()])).toBe('2 secrets, 1 other finding');
+    expect(findingsWords([secret(), finding(), finding()])).toBe('1 secret, 2 other findings');
   });
 });

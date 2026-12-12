@@ -6,7 +6,15 @@ import { feedEntry } from '../activity/activity.test-support';
 import { agents, session } from '../agents/agents.test-support';
 import { fakeServer, fireEvent, renderPage, screen, within } from '../test/render';
 import { RepoPage } from './repo';
-import { ciRun, clone, issue, pullRequest, repoDetail } from './repo.test-support';
+import {
+  ciRun,
+  clone,
+  cloneFindings,
+  issue,
+  pullRequest,
+  repoDetail,
+  secret,
+} from './repo.test-support';
 
 const NOW = new Date(2026, 2, 12, 15, 0);
 const ID = 'tidewater/harbor-api';
@@ -188,6 +196,27 @@ describe('a repository’s page', () => {
       block.getByText('1 h 10 min active · 3 prompts · 120 tool calls · 2 commits'),
     ).toBeDefined();
     expect(block.getByRole('link', { name: 'All agents' }).getAttribute('href')).toBe('/agents');
+  });
+
+  it('shows what preflight found in the clone, and nothing of it without a clone', async () => {
+    server(
+      {
+        ...FULL,
+        clones: [clone({ changed: 1 })],
+        preflight: { state: 'ready', version: '0.3.0', clones: [cloneFindings([secret()])] },
+      },
+      ID,
+      agents(),
+    );
+    const first = page();
+    const found = within(await screen.findByRole('region', { name: 'Before you commit' }));
+    expect(found.getByText('1 secret in the uncommitted changes')).toBeDefined();
+    first.unmount();
+
+    server({ ...FULL, clones: [] });
+    page();
+    await screen.findByRole('region', { name: 'On this machine' });
+    expect(screen.queryByRole('region', { name: 'Before you commit' })).toBeNull();
   });
 
   it('keeps the list of agent sessions short, and says why it is empty', async () => {

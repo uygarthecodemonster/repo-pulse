@@ -1,4 +1,12 @@
-import type { CiRun, Issue, PullRequest, RepoDetail, TrackedClone } from '@repo-pulse/shared';
+import type {
+  CiRun,
+  CloneFindings,
+  Finding,
+  Issue,
+  PullRequest,
+  RepoDetail,
+  TrackedClone,
+} from '@repo-pulse/shared';
 import { repoRow, type RowOptions } from '../repos/repos.test-support';
 
 const AT = '2026-03-12T10:00:00.000Z';
@@ -92,6 +100,49 @@ export function ciRun(id: number, changes: Partial<CiRun> = {}): CiRun {
   };
 }
 
+/** One thing preflight found. By default a leftover debugger call, which blocks a commit. */
+export function finding(changes: Partial<Finding> = {}): Finding {
+  return {
+    rule: 'PF004',
+    name: 'debugger-statement',
+    severity: 'error',
+    path: 'src/orders.py',
+    line: 41,
+    message: "Debugger statement 'breakpoint'",
+    fix: 'Remove the debugger call.',
+    secret: false,
+    ...changes,
+  };
+}
+
+/** A credential, the kind of finding that needs the user at once. */
+export const secret = (changes: Partial<Finding> = {}): Finding =>
+  finding({
+    rule: 'PF001',
+    name: 'secret-token',
+    path: 'config/deploy.env',
+    line: 3,
+    message: 'AWS access key ID detected',
+    fix: 'Remove the secret and load it from the environment.',
+    secret: true,
+    ...changes,
+  });
+
+/** What preflight found in the clone of the tests. */
+export function cloneFindings(
+  findings: Finding[],
+  changes: Partial<CloneFindings> = {},
+): CloneFindings {
+  return {
+    clone: '/home/rowan/code/harbor-api',
+    repo: 'tidewater/harbor-api',
+    checkedAt: '2026-03-12T14:56:00.000Z',
+    ok: true,
+    findings,
+    ...changes,
+  };
+}
+
 export function clone(changes: Partial<TrackedClone> = {}): TrackedClone {
   return {
     path: '/home/rowan/code/harbor-api',
@@ -131,6 +182,7 @@ export function repoDetail(
     done: [],
     hidden: 0,
     clones: [],
+    preflight: { state: 'ready', version: '0.3.0', clones: [] },
     pullRequests: [],
     issues: [],
     runs: [],

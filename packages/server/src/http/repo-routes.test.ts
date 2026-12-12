@@ -1,8 +1,9 @@
-import type { PullList, RepoDetail, RepoList } from '@repo-pulse/shared';
+import type { Preflight, PullList, RepoDetail, RepoList } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { clone, daysAgo, pr } from '../data/data.test-support.js';
+import { clone, daysAgo, finding, pr } from '../data/data.test-support.js';
 import { saveClone } from '../git/clone-store.js';
 import { saveWork } from '../github/work-store.js';
+import { saveCheck, writeStatus } from '../preflight/store.js';
 import { appWithData, UNPUSHED } from './data.test-support.js';
 
 describe('GET /api/v1/repos', () => {
@@ -48,6 +49,46 @@ describe('GET /api/v1/repos/:id', () => {
     const response = await appWithData().get('/api/v1/repos/no/such');
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: 'not_found' });
+  });
+});
+
+describe('GET /api/v1/preflight', () => {
+  it('says that preflight was not looked for before the first pass', async () => {
+    const response = await appWithData().get('/api/v1/preflight');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ state: 'unknown', version: null, clones: [] });
+  });
+
+  it('gives what preflight found, clone by clone, and the repository page carries its share', async () => {
+    const { db, get } = appWithData();
+    writeStatus(db, { state: 'ready', version: '0.3.0' }, new Date());
+    saveCheck(db, {
+      clone: 'C:\\code\\atlas-cli',
+      stateKey: 'a'.repeat(64),
+      checkedAt: daysAgo(0),
+      ok: true,
+      findings: [finding()],
+    });
+    const preflight = (await (await get('/api/v1/preflight')).json()) as Preflight;
+    expect(preflight).toMatchObject({ state: 'ready', version: '0.3.0' });
+    expect(preflight.clones.map((entry) => [entry.repo, entry.findings.length])).toEqual([
+      ['rowan-vale/atlas-cli', 1],
+    ]);
+    // What was found holds no line of the file: only where it is and what kind it is.
+    expect(Object.keys(preflight.clones[0]?.findings[0] ?? {}).sort()).toEqual([
+      'fix',
+      'line',
+      'message',
+      'name',
+      'path',
+      'rule',
+      'secret',
+      'severity',
+    ]);
+    const detail = (await (await get('/api/v1/repos/rowan-vale/atlas-cli')).json()) as RepoDetail;
+    expect(detail.preflight.clones).toHaveLength(1);
+    expect(detail.needs[0]?.kind).toBe('secret');
+    expect(detail.row.health.reasons[0]?.signal).toBe('secret');
   });
 });
 

@@ -14,6 +14,7 @@ import { Glyph } from '../ui/glyph';
 import { AgentSessions } from './agent-sessions';
 import { Block, Branches, Clones, Issues, Nothing, Out, People, PullRequests } from './blocks';
 import { CiHistory, CommitWeeks } from './charts';
+import { Findings } from './findings';
 import { branchesOf, peopleOf } from './logic';
 
 const GRADE = {
@@ -233,6 +234,9 @@ export function RepoPage() {
             <Clones clones={detail.clones} now={now} />
           </Block>
           {/* A session is placed by the folder it works in, so only a repository with a clone can have any. */}
+          {detail.clones.length > 0 && (
+            <Findings preflight={detail.preflight} clones={detail.clones} now={now} />
+          )}
           {detail.clones.length > 0 && <AgentSessions repo={row.id} now={now} />}
           <Block id="block-commits" title="Commits">
             <CommitWeeks weeks={row.activity} now={now} />

@@ -9,7 +9,7 @@ import { saveEvents } from '../github/events.js';
 import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork } from '../github/work-store.js';
-import { saveCheck } from '../preflight/store.js';
+import { saveCheck, writeStatus } from '../preflight/store.js';
 import { clone, daysAgo, finding, issue, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
 import { loadRepoDetail, loadRepoRows } from './repos.js';
 
@@ -125,6 +125,7 @@ describe('loadRepoDetail', () => {
     expect(detail?.done.map((item) => item.id)).toEqual(['merged:merged']);
     expect(detail?.moving).toEqual([]);
     expect(detail?.clones.map((entry) => entry.path)).toEqual(['/code/harbor-web']);
+    expect(detail?.preflight).toEqual({ state: 'unknown', version: null, clones: [] });
     expect(detail?.pullRequests.map((entry) => entry.id)).toEqual(['conflict']);
     expect(detail?.issues.map((entry) => entry.id)).toEqual(['open']);
     expect(detail?.runs.map((entry) => entry.id)).toEqual([1]);
@@ -145,6 +146,24 @@ describe('loadRepoDetail', () => {
       feed: [],
     });
     expect(detail?.clones).toHaveLength(1);
+  });
+
+  it('carries what preflight found in the clones of this repository, and of no other', () => {
+    const db = cache();
+    writeStatus(db, { state: 'ready', version: '0.3.0' }, NOW);
+    for (const folder of ['/code/harbor-web', '/code/scratch']) {
+      saveCheck(db, {
+        clone: folder,
+        stateKey: 'a'.repeat(64),
+        checkedAt: NOW.toISOString(),
+        ok: true,
+        findings: [finding()],
+      });
+    }
+    const detail = loadRepoDetail(db, HARBOR, NOW, 'UTC');
+    expect(detail?.preflight).toMatchObject({ state: 'ready', version: '0.3.0' });
+    expect(detail?.preflight.clones.map((entry) => entry.clone)).toEqual(['/code/harbor-web']);
+    expect(detail?.needs[0]).toMatchObject({ kind: 'secret', urgency: 'now' });
   });
 
   it('is null for a repository the cache does not know', () => {

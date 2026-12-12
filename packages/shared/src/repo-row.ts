@@ -3,6 +3,7 @@ import type { TrackedClone } from './clone.js';
 import type { FeedEntry } from './feed.js';
 import type { Health } from './health.js';
 import type { Action, DoneItem, MovingItem, NeedItem } from './overview.js';
+import type { Preflight } from './preflight.js';
 import type { RepoRelation } from './repository.js';
 import type { CheckState, Urgency } from './state.js';
 import type { IsoDateTime } from './time.js';
@@ -72,6 +73,8 @@ export interface RepoDetail {
   hidden: number;
   /** The clones of this repository on this machine. */
   clones: readonly TrackedClone[];
+  /** Whether preflight is there, and what it found in the uncommitted work of those clones. */
+  preflight: Preflight;
   /** The open pull requests and issues here that involve the user, most recently updated first. */
   pullRequests: readonly PullRequest[];
   issues: readonly Issue[];
