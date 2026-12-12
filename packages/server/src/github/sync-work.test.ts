@@ -156,7 +156,7 @@ describe('syncEndedWork', () => {
     });
   });
 
-  it('forgets what ended before the given day', async () => {
+  it('keeps what an earlier sync with a longer look-back stored', async () => {
     const db = openDatabase(':memory:');
     const old = prNode({ id: 'old', state: 'MERGED', mergedAt: '2025-12-01T09:00:00Z' });
     await syncEndedWork(
@@ -164,8 +164,7 @@ describe('syncEndedWork', () => {
       github({ 'is:merged author:@me': [old] }).github,
       new Date('2025-11-01T00:00:00Z'),
     );
-    expect(listPullRequests(db)).toHaveLength(1);
     await syncEndedWork(db, github({}).github, since);
-    expect(listPullRequests(db)).toEqual([]);
+    expect(listPullRequests(db)).toHaveLength(1);
   });
 });

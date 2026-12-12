@@ -16,14 +16,7 @@ import {
   type WorkPage,
   type WorkSearch,
 } from './work-query.js';
-import {
-  listIssues,
-  listPullRequests,
-  removeWork,
-  removeWorkClosedBefore,
-  saveWork,
-  type WorkItem,
-} from './work-store.js';
+import { listIssues, listPullRequests, removeWork, saveWork, type WorkItem } from './work-store.js';
 
 export interface WorkSyncResult {
   /** How many items the searches found. */
@@ -84,7 +77,8 @@ export async function syncOpenWork(
 
 /**
  * Fetches what was merged or closed since `since`, for "done this week" and
- * for the statistics, and forgets what ended before that.
+ * for the statistics. It forgets nothing: a sync that looks back a week must
+ * not drop what a sync that looks back a season has stored.
  */
 export async function syncEndedWork(
   db: DatabaseSync,
@@ -100,9 +94,7 @@ export async function syncEndedWork(
     const involvement = combine(previous, item.involvement);
     found.set(id, { kind, item: { ...item, involvement } } as WorkItem);
   }
-  const result = store(db, found, cached, []);
-  removeWorkClosedBefore(db, since);
-  return result;
+  return store(db, found, cached, []);
 }
 
 async function runSearches(
