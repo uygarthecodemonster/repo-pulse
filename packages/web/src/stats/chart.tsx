@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
 
 /** The same numbers as the chart, as rows. The first column names the row. */
@@ -25,8 +25,14 @@ export interface ChartProps {
  * the picture. The picture and its table have the same height, so nothing
  * around the chart moves when one replaces the other.
  */
+/** A table is never shorter than this, whatever the picture measured. */
+const MIN_TABLE_HEIGHT = 132;
+
 export function Chart({ id, question, answer, table, className, children }: ChartProps) {
-  const [asTable, setAsTable] = useState(false);
+  // The height the picture had when it was swapped for the table, so that the table takes the same room.
+  const [tableHeight, setTableHeight] = useState<number | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const asTable = tableHeight !== null;
   return (
     <section
       aria-labelledby={id}
@@ -48,16 +54,18 @@ export function Chart({ id, question, answer, table, className, children }: Char
             aria-pressed={asTable}
             className="flex-none cursor-pointer rounded-sm text-sm text-muted underline-offset-2 hover:text-fg hover:underline"
             onClick={() => {
-              setAsTable(!asTable);
+              setTableHeight(
+                asTable ? null : Math.max(MIN_TABLE_HEIGHT, body.current?.offsetHeight ?? 0),
+              );
             }}
           >
             {asTable ? 'Show as chart' : 'Show as table'}
           </button>
         )}
       </header>
-      <div className="relative min-h-0 flex-1">
+      <div ref={body} className="min-h-0 flex-1">
         {asTable && table !== undefined ? (
-          <div className="absolute inset-0 overflow-auto">
+          <div className="overflow-auto" style={{ height: tableHeight }}>
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-muted">

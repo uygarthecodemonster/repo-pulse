@@ -293,7 +293,7 @@ function BarRows({ rows, label }: { rows: readonly BarRow[]; label: string }) {
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <span
               className="h-2 min-w-0.5 flex-none rounded-r-sm bg-series-1"
-              style={{ width: `${(row.value / top) * 56}%` }}
+              style={{ width: `${(row.value / top) * 44}%` }}
             />
             <span className="truncate text-muted">{row.said}</span>
           </span>
@@ -391,11 +391,10 @@ export function ReviewChart({ review }: { review: Stats['reviewTurnaround'] }) {
           : `Counted from the request to your review, over ${plural(review.count, 'review')}.`
       }
     >
-      <div className={PICTURE}>
-        {review.medianHours !== null && (
-          <Figure value={spanWords(review.medianHours)} unit="typical" />
-        )}
-      </div>
+      {/* One number needs no room for a picture: the tile is as tall as its row makes it. */}
+      {review.medianHours !== null && (
+        <Figure value={spanWords(review.medianHours)} unit="typical" />
+      )}
     </Chart>
   );
 }

@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, within } from '../test/render';
 import { Chart, Figure, Hover, useMedia } from './chart';
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -36,6 +37,8 @@ describe('Chart', () => {
   });
 
   it('shows the same numbers as a table, and the picture again', async () => {
+    // The test browser lays nothing out, so the picture's height is given here.
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(176);
     render(chart);
     const toggle = screen.getByRole('button', { name: 'Show as table' });
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
@@ -51,6 +54,9 @@ describe('Chart', () => {
     expect(within(table).getByRole('rowheader', { name: '09:00' })).toBeDefined();
     expect(within(table).getByRole('cell', { name: '1,200' })).toBeDefined();
     expect(within(table).getByRole('cell', { name: 'None' })).toBeDefined();
+
+    // The table takes the room the picture had, so nothing around the chart moves.
+    expect(table.parentElement?.style.height).toBe('176px');
 
     const back = screen.getByRole('button', { name: 'Show as chart' });
     expect(back.getAttribute('aria-pressed')).toBe('true');
