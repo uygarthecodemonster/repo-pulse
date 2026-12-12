@@ -810,8 +810,11 @@ export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone(
       const mine = kind === 'push' ? next() < 0.7 : next() < 0.3;
       const actor = mine ? DEMO_VIEWER : person();
       const id = repo?.id ?? 'tidewater/harbor-api';
-      if (kind === 'push')
-        return event(kind, id, actor, at, 'main', null, `${1 + Math.floor(next() * 5)} commits`);
+      if (kind === 'push') {
+        const pushed = 1 + Math.floor(next() * 5);
+        const detail = pushed === 1 ? '1 commit' : `${String(pushed)} commits`;
+        return event(kind, id, actor, at, 'main', null, detail);
+      }
       return event(kind, id, actor, at, `Earlier change ${1 + (index % 18)}`, 700 + (index % 18));
     }),
   ]);
