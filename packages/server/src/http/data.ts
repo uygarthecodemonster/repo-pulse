@@ -13,6 +13,7 @@ import { systemTimeZone } from '../data/calendar.js';
 import { loadNeeds, loadNeedsList, loadOverview } from '../data/overview.js';
 import { clearItemState, setItemState } from '../db/item-state.js';
 import { addActivityRoutes } from './activity-routes.js';
+import { addAgentRoutes } from './agent-routes.js';
 import { addRepoRoutes } from './repo-routes.js';
 import { addStatsRoutes } from './stats-routes.js';
 
@@ -22,6 +23,8 @@ export interface DataSource {
   changed?: (topics: Topic[]) => void;
   now?: () => Date;
   timeZone?: string;
+  /** False when reading agent sessions is turned off, so the page can say so. */
+  agents?: boolean;
 }
 
 /** The cache and the clock, as every group of routes gets them. */
@@ -33,12 +36,13 @@ export type ResolvedSource = Required<Pick<DataSource, 'db' | 'now' | 'timeZone'
  */
 export function addDataRoutes(
   app: Hono,
-  { db, changed, now = () => new Date(), timeZone = systemTimeZone() }: DataSource,
+  { db, changed, now = () => new Date(), timeZone = systemTimeZone(), agents = true }: DataSource,
 ): void {
   const source = { db, now, timeZone };
   addRepoRoutes(app, source);
   addActivityRoutes(app, source);
   addStatsRoutes(app, source);
+  addAgentRoutes(app, source, agents);
 
   /** The `repo` a request is narrowed to, or null for all of them. */
   const repoOf = (value: string | undefined) =>

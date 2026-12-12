@@ -107,6 +107,7 @@ export async function startServer({
         live,
         port: actual,
         webDir,
+        agents: config.claude.enabled,
         settings: () => ({
           settings: listSettings(config, loadedFrom?.sources),
           file: loadedFrom?.file ?? null,
