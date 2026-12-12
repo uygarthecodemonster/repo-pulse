@@ -4,11 +4,15 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { connectLive } from './lib/live';
 import { createQueryClient } from './lib/queries';
 import { OverviewPage } from './overview/overview';
+import { ReposPage } from './repos/repos';
 import { NotFound, Shell, type View } from './shell/shell';
 import { TooltipProvider } from './ui/tooltip';
 
 /** The views, in the order of the navigation. */
-export const VIEWS: readonly View[] = [{ to: '/', label: 'Overview' }];
+export const VIEWS: readonly View[] = [
+  { to: '/', label: 'Overview' },
+  { to: '/repos', label: 'Repositories' },
+];
 
 /** The views and the shell around them, for any router. */
 export function AppRoutes() {
@@ -16,6 +20,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Shell views={VIEWS} />}>
         <Route index element={<OverviewPage />} />
+        <Route path="repos" element={<ReposPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
