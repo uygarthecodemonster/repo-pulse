@@ -61,7 +61,9 @@ export function addPageRoutes(app: Hono, webDir: string | null): void {
     if (webDir === null) return c.text(NOT_BUILT, 503);
 
     const file = fileFor(webDir, c.req.path);
-    if (file !== null && path.extname(file) !== '') {
+    // A repository's own view has its name in the address, and a name may end like a file: `next.js`.
+    const named = c.req.path.startsWith('/repos/');
+    if (file !== null && path.extname(file) !== '' && !named) {
       // Built files carry a hash of their contents in their name, so they never change.
       const hashed = c.req.path.startsWith('/assets/');
       const found = await send(
@@ -71,7 +73,7 @@ export function addPageRoutes(app: Hono, webDir: string | null): void {
       );
       return found ?? next();
     }
-    // An address without an extension is a view of the page.
+    // Any other address is a view of the page.
     const page = await send(c, path.join(webDir, 'index.html'), 'no-cache');
     return page ?? c.text(NOT_BUILT, 503);
   });

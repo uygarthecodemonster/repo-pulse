@@ -40,6 +40,8 @@ describe('the page', () => {
     for (const route of [
       '/repos',
       '/repos/tidewater/harbor-web',
+      '/repos/tidewater/harbor.js',
+      '/repos/rowan-vale/rowan-vale.github.io',
       '/activity?kind=push',
       '/stats/',
     ]) {
