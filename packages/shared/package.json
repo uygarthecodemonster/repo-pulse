@@ -1,0 +1,18 @@
+{
+  "name": "@repo-pulse/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Types and the API contract shared by the repo-pulse server and web app",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

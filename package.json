@@ -1,0 +1,19 @@
+{
+  "name": "repo-pulse-workspace",
+  "private": true,
+  "type": "module",
+  "description": "A local-first dashboard for developers who work with coding agents",
+  "license": "MIT",
+  "packageManager": "pnpm@11.22.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "~6.0.3"
+  }
+}
