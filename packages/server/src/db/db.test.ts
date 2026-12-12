@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { migrate, schemaVersion } from './migrate.js';
 import { MIGRATIONS, type Migration } from './migrations.js';
-import { databaseFile, dataDir, openDatabase } from './open.js';
+import { databaseFile, dataDir, openDatabase, openReadOnly } from './open.js';
 
 const tables = (db: DatabaseSync) =>
   db
@@ -137,6 +137,59 @@ describe('openDatabase', () => {
     // The file is free again, so removing the folder works on Windows too.
     rmSync(dir, { recursive: true });
     dir = undefined;
+  });
+});
+
+describe('openReadOnly', () => {
+  let dir: string | undefined;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = undefined;
+  });
+
+  it('reads what the server wrote, while the server has the cache open, and cannot write', () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'repo-pulse-db-'));
+    const file = databaseFile(dir);
+    const server = openDatabase(file);
+    server
+      .prepare('INSERT INTO sync_state (key, value, updated_at) VALUES (?, ?, ?)')
+      .run('repos.cursor', '"abc"', '2026-03-09T10:00:00.000Z');
+
+    const { db, problem } = openReadOnly(file);
+    expect(problem).toBeUndefined();
+    expect(db?.prepare('SELECT value FROM sync_state').get()).toEqual({ value: '"abc"' });
+    expect(() => db?.exec("DELETE FROM sync_state WHERE key = 'repos.cursor'")).toThrow();
+    db?.close();
+    server.close();
+  });
+
+  it('creates nothing where there is no cache, and says how to get one', () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'repo-pulse-db-'));
+    const file = databaseFile(path.join(dir, 'never'));
+    expect(openReadOnly(file)).toEqual({
+      problem: 'repo-pulse has not run on this machine yet. Start it with: repo-pulse start',
+    });
+    expect(existsSync(path.join(dir, 'never'))).toBe(false);
+  });
+
+  it('leaves a cache with another schema alone, and says which side is behind', () => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'repo-pulse-db-'));
+    const file = databaseFile(dir);
+    const other = new DatabaseSync(file);
+    other.exec('PRAGMA user_version = 99');
+    other.close();
+    expect(openReadOnly(file).problem).toBe(
+      'The cache was written by a newer repo-pulse than this command.',
+    );
+
+    const older = new DatabaseSync(file);
+    older.exec('PRAGMA user_version = 0');
+    older.close();
+    expect(openReadOnly(file).problem).toContain('written by an older repo-pulse');
+    // Nothing was brought up to date behind the server's back.
+    const check = new DatabaseSync(file);
+    expect(schemaVersion(check)).toBe(0);
+    check.close();
   });
 });
 

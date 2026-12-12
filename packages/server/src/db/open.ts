@@ -1,8 +1,9 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathsFor, type ConfigEnvironment } from '../config/paths.js';
-import { migrate } from './migrate.js';
+import { migrate, schemaVersion } from './migrate.js';
+import { MIGRATIONS } from './migrations.js';
 
 /**
  * Where repo-pulse keeps its data: `%LOCALAPPDATA%\repo-pulse` on Windows and
@@ -46,4 +47,36 @@ export function openDatabase(file: string): DatabaseSync {
     throw error;
   }
   return db;
+}
+
+/** The cache, opened for reading only, or one plain sentence on why it cannot be read. */
+export type ReadOnlyCache = { db: DatabaseSync; problem?: never } | { db?: never; problem: string };
+
+/**
+ * Opens the cache for a program that only reads it, such as `rp`. It never
+ * creates the file and never changes the schema: that is the server's job,
+ * and this may run while the server writes.
+ */
+export function openReadOnly(file: string): ReadOnlyCache {
+  if (!existsSync(file)) {
+    return {
+      problem: 'repo-pulse has not run on this machine yet. Start it with: repo-pulse start',
+    };
+  }
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    db.exec('PRAGMA busy_timeout = 1000');
+    const version = schemaVersion(db);
+    if (version === MIGRATIONS.length) return { db };
+    db.close();
+    return {
+      problem:
+        version < MIGRATIONS.length
+          ? 'The cache was written by an older repo-pulse. Start the new one once to bring it up to date: repo-pulse start'
+          : 'The cache was written by a newer repo-pulse than this command.',
+    };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
