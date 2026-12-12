@@ -20,11 +20,13 @@ const WINDOWS = {
   node: 'C:\\Program Files\\nodejs\\node.exe',
   repoPulse: "C:\\Users\\Sam O'Neil\\repo-pulse\\dist\\bin\\repo-pulse.js",
   rp: "C:\\Users\\Sam O'Neil\\repo-pulse\\dist\\bin\\rp.js",
+  hook: '',
 };
 const POSIX = {
   node: '/usr/local/bin/node',
   repoPulse: "/home/sam/it's here/dist/bin/repo-pulse.js",
   rp: "/home/sam/it's here/dist/bin/rp.js",
+  hook: '',
 };
 
 describe('the shell snippet', () => {
@@ -85,7 +87,7 @@ describe('the snippet in a real shell', () => {
     mkdirSync(bin, { recursive: true });
     const rp = path.join(bin, 'rp.js');
     writeFileSync(rp, 'console.log(JSON.stringify(process.argv.slice(2)));\n');
-    return { node: process.execPath, rp, repoPulse: rp };
+    return { node: process.execPath, rp, repoPulse: rp, hook: rp };
   }
 
   it('works in bash, with a quote and a space in the path', (context) => {

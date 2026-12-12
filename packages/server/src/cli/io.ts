@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemEnvironment } from '../config/load.js';
@@ -15,11 +15,12 @@ export interface RunResult {
   stderr: string;
 }
 
-/** The files that start repo-pulse: Node itself, and the two commands. All absolute paths. */
+/** The files that start repo-pulse: Node itself, the two commands, and what an agent's hook runs. All absolute paths. */
 export interface Programs {
   node: string;
   repoPulse: string;
   rp: string;
+  hook: string;
 }
 
 /** The few things a command does to files. Reading goes through the environment. */
@@ -104,11 +105,15 @@ export function systemIo(): Io {
       node: process.execPath,
       repoPulse: fileURLToPath(new URL('../bin/repo-pulse.js', import.meta.url)),
       rp: fileURLToPath(new URL('../bin/rp.js', import.meta.url)),
+      hook: fileURLToPath(new URL('../bin/hook.js', import.meta.url)),
     },
     files: {
       write: (file, content) => {
         mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(file, content);
+        // Written beside the file and then moved over it, so that a file is never left half written.
+        const draft = `${file}.repo-pulse-${String(process.pid)}.tmp`;
+        writeFileSync(draft, content);
+        renameSync(draft, file);
       },
       remove: (file) => {
         rmSync(file, { force: true });

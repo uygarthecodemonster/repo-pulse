@@ -3,6 +3,7 @@ import type { Io } from './io.js';
 import { demo } from './demo.js';
 import { install, uninstall } from './install.js';
 import { open } from './open.js';
+import { installHooks, uninstallHooks } from './claude-hooks.js';
 import { shellInit } from './shell-init.js';
 import { problemOf, start } from './start.js';
 import { status } from './status.js';
@@ -24,6 +25,11 @@ Usage
   repo-pulse shell-init <shell>
                                Print lines for a shell profile: the rp command, and one line when a
                                terminal opens and something needs you. Shells: powershell, bash, zsh
+  repo-pulse claude install-hooks
+                               Let Claude Code tell repo-pulse the moment a session starts, waits for
+                               you or stops. Adds four hooks to Claude Code's settings, after a copy
+  repo-pulse claude uninstall-hooks
+                               Take those hooks out again
   repo-pulse help              Show this
   repo-pulse --version         Show the version`;
 
@@ -90,6 +96,11 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         return await uninstall(io);
       case 'shell-init':
         return shellInit(io, rest[0]);
+      case 'claude':
+        if (rest[0] === 'install-hooks') return installHooks(io);
+        if (rest[0] === 'uninstall-hooks') return uninstallHooks(io);
+        io.err('Say which: repo-pulse claude install-hooks, or repo-pulse claude uninstall-hooks.');
+        return 2;
       default:
         io.err(`"${command}" is not a repo-pulse command.`);
         io.err('Run "repo-pulse help" to see the commands.');

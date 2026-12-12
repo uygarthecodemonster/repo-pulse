@@ -75,6 +75,9 @@ export function fakeIo({
       platform,
       homeDir: !foreign ? dir : platform === 'win32' ? 'C:\\Users\\sam' : '/home/sam',
       readFile(file) {
+        // What a command wrote is what the next one reads.
+        const written = io.written.get(file);
+        if (written !== undefined) return Buffer.from(written).toString('utf8');
         try {
           return readFileSync(file, 'utf8');
         } catch {
@@ -88,16 +91,19 @@ export function fakeIo({
             node: 'C:\\Program Files\\nodejs\\node.exe',
             repoPulse: 'C:\\Tools\\repo-pulse\\dist\\bin\\repo-pulse.js',
             rp: 'C:\\Tools\\repo-pulse\\dist\\bin\\rp.js',
+            hook: 'C:\\Tools\\repo-pulse\\dist\\bin\\hook.js',
           }
         : {
             node: '/usr/local/bin/node',
             repoPulse: '/opt/repo-pulse/dist/bin/repo-pulse.js',
             rp: '/opt/repo-pulse/dist/bin/rp.js',
+            hook: '/opt/repo-pulse/dist/bin/hook.js',
           }
       : {
           node: process.execPath,
           repoPulse: path.join(dir, 'bin', 'repo-pulse.js'),
           rp: path.join(dir, 'bin', 'rp.js'),
+          hook: path.join(dir, 'bin', 'hook.js'),
         },
     files: {
       write: (file, content) => io.written.set(file, content),

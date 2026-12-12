@@ -54,11 +54,13 @@ async function machine(
           node: 'C:\\Program Files\\nodejs\\node.exe',
           repoPulse: "C:\\Users\\sam\\it's here\\dist\\bin\\repo-pulse.js",
           rp: "C:\\Users\\sam\\it's here\\dist\\bin\\rp.js",
+          hook: '',
         }
       : {
           node: '/usr/local/bin/node',
           repoPulse: '/home/sam/repo pulse/dist/bin/repo-pulse.js',
           rp: '/home/sam/repo pulse/dist/bin/rp.js',
+          hook: '',
         };
   made.push(io);
   return Object.assign(io, { port });
@@ -98,7 +100,12 @@ describe('repo-pulse install on Windows', () => {
   it('describes a task that runs hidden, as the user, with ordinary rights, at login', () => {
     const task = taskXml(
       'WORKSHOP\\sam & co',
-      { node: 'C:\\Program Files\\nodejs\\node.exe', repoPulse: "C:\\it's\\repo-pulse.js", rp: '' },
+      {
+        node: 'C:\\Program Files\\nodejs\\node.exe',
+        repoPulse: "C:\\it's\\repo-pulse.js",
+        rp: '',
+        hook: '',
+      },
       'D:\\Windows',
     );
     expect(task).toContain('<?xml version="1.0" encoding="UTF-16"?>');
@@ -338,7 +345,7 @@ describe('repo-pulse install on macOS', () => {
 
   it('describes an agent that starts at login, comes back after a crash and can find gh', () => {
     const agent = plist(
-      { node: '/usr/local/bin/node', repoPulse: '/Users/sam/R&D/repo-pulse.js', rp: '' },
+      { node: '/usr/local/bin/node', repoPulse: '/Users/sam/R&D/repo-pulse.js', rp: '', hook: '' },
       '/opt/homebrew/bin:/usr/bin',
     );
     expect(agent).toContain(`<string>${LABEL}</string>`);
@@ -349,7 +356,7 @@ describe('repo-pulse install on macOS', () => {
     expect(agent).toContain('<key>SuccessfulExit</key>\n    <false/>');
     expect(agent).toContain('<key>PATH</key>\n    <string>/opt/homebrew/bin:/usr/bin</string>');
     expect(agent).not.toMatch(/token/i);
-    expect(plist({ node: 'n', repoPulse: 'r', rp: '' }, undefined)).not.toContain(
+    expect(plist({ node: 'n', repoPulse: 'r', rp: '', hook: '' }, undefined)).not.toContain(
       'EnvironmentVariables',
     );
   });
@@ -411,7 +418,12 @@ describe('repo-pulse install on Linux', () => {
   it('describes a service that starts with the session and comes back after a crash', () => {
     expect(
       unit(
-        { node: '/usr/bin/node', repoPulse: '/home/sam/100% "mine" $HOME/repo-pulse.js', rp: '' },
+        {
+          node: '/usr/bin/node',
+          repoPulse: '/home/sam/100% "mine" $HOME/repo-pulse.js',
+          rp: '',
+          hook: '',
+        },
         '/usr/bin:/home/sam/.local/bin',
       ),
     ).toBe(
@@ -431,7 +443,7 @@ describe('repo-pulse install on Linux', () => {
         '',
       ].join('\n'),
     );
-    expect(unit({ node: 'n', repoPulse: 'r', rp: '' }, '')).not.toContain('Environment=');
+    expect(unit({ node: 'n', repoPulse: 'r', rp: '', hook: '' }, '')).not.toContain('Environment=');
   });
 
   it('follows XDG_CONFIG_HOME, and treats an empty one as not set', () => {
