@@ -1,0 +1,163 @@
+/*
+ * Tokens and resets every mockup direction shares. These are the parts of
+ * DIRECTION.md that do not vary: state colours, scales, motion, focus.
+ * Each direction adds its own neutrals, accent, typeface and layout.
+ */
+
+/* ---- Fonts: open licence, self-hosted, Latin subset ---- */
+@font-face { font-family: 'Atkinson Hyperlegible Next'; src: url('fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'Atkinson Hyperlegible Mono'; src: url('fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'Source Sans 3'; src: url('fonts/source-sans-3-latin-wght-normal.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Source Code Pro'; src: url('fonts/source-code-pro-latin-wght-normal.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: 'Public Sans'; src: url('fonts/public-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
+
+:root {
+  /* Spacing scale */
+  --s-2: 2px; --s-4: 4px; --s-8: 8px; --s-12: 12px; --s-16: 16px;
+  --s-24: 24px; --s-32: 32px; --s-40: 40px; --s-48: 48px; --s-64: 64px;
+
+  /* Type scale: size / line height */
+  --text-xs: 12px; --lh-xs: 16px;
+  --text-sm: 13px; --lh-sm: 18px;
+  --text-base: 14px; --lh-base: 20px;
+  --text-md: 16px; --lh-md: 24px;
+  --text-lg: 20px; --lh-lg: 28px;
+
+  /* Radii */
+  --r-4: 4px; --r-6: 6px; --r-8: 8px; --r-12: 12px;
+
+  /* Motion */
+  --duration-fast: 100ms; --duration-base: 150ms; --duration-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+
+  /* State colours, light */
+  --st-ok: #006966; --st-ok-fg: #045957; --st-ok-bg: #DCF7F5;
+  --st-warn: #AE7102; --st-warn-fg: #7C4B02; --st-warn-bg: #FEEFCF;
+  --st-fail: #BC0002; --st-fail-fg: #A30102; --st-fail-bg: #FFEBE8;
+  --st-run: #2C6CD6; --st-run-fg: #1952AF; --st-run-bg: #E8F1FE;
+  --st-none: #7A7D82;
+
+  /* Heatmap levels 1-4, light: darkest is most */
+  --heat-1: #BDD7F9; --heat-2: #80ADED; --heat-3: #3D7BDB; --heat-4: #1545A2;
+
+  --shadow-popover: 0 1px 2px rgb(0 0 0 / .06), 0 4px 12px rgb(0 0 0 / .08);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --st-ok: #6FE1D7; --st-ok-fg: #6FE1D7; --st-ok-bg: #092D2A;
+  --st-warn: #F5B845; --st-warn-fg: #F8C05A; --st-warn-bg: #34260C;
+  --st-fail: #ED5E37; --st-fail-fg: #FD8868; --st-fail-bg: #3F1A10;
+  --st-run: #719CF5; --st-run-fg: #94B7FE; --st-run-bg: #1A263F;
+  --st-none: #95989D;
+
+  /* Heatmap, dark: lightest is most */
+  --heat-1: #233C69; --heat-2: #3860AC; --heat-3: #5D91E7; --heat-4: #A2CAFE;
+
+  --shadow-popover: 0 1px 2px rgb(0 0 0 / .4), 0 4px 12px rgb(0 0 0 / .5);
+  color-scheme: dark;
+}
+
+/* ---- Reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--lh-base);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+table { border-collapse: collapse; border-spacing: 0; width: 100%; }
+th { font-weight: inherit; text-align: left; }
+svg { display: block; flex: none; }
+
+/* Code-like strings only: branches, hashes, paths, shortcuts. */
+.mono, kbd { font-family: var(--font-mono); font-size: 0.92em; font-variant-ligatures: none; }
+kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 20px; padding: 0 5px;
+  border: 1px solid var(--border); border-radius: var(--r-4);
+  background: var(--bg-surface); color: var(--fg-muted);
+  font-size: var(--text-xs); line-height: 1;
+}
+
+.muted { color: var(--fg-muted); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Focus: visible, in the accent colour, keyboard only. */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-4); }
+
+/* ---- State glyphs: colour comes from the state, shape from mock.js ---- */
+.glyph { --glyph-on: var(--bg-surface); }
+.glyph-ok { color: var(--st-ok); }
+.glyph-warn { color: var(--st-warn); }
+.glyph-fail { color: var(--st-fail); }
+.glyph-run { color: var(--st-run); }
+.glyph-none, .glyph-info { color: var(--st-none); }
+.glyph-wait { color: var(--accent); --glyph-on: var(--on-accent); }
+
+/* Only work in flight moves. */
+.glyph-run { animation: spin 1.1s linear infinite; transform-origin: 50% 50%; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.icon { color: var(--fg-muted); }
+.spark { color: var(--fg-muted); overflow: visible; }
+.spark-end { fill: var(--fg); }
+.strip-0 { fill: var(--bg-inset); }
+.strip-1 { fill: var(--heat-1); }
+.strip-2 { fill: var(--heat-2); }
+.strip-3 { fill: var(--heat-3); }
+.strip-4 { fill: var(--heat-4); }
+
+/* ---- Command palette: a floating layer, so it may carry a shadow. ---- */
+.palette-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: 12vh var(--s-16) 0;
+  background: rgb(0 0 0 / .28);
+}
+.palette-backdrop[hidden] { display: none; }
+.palette {
+  width: min(560px, 100%);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-12);
+  box-shadow: 0 4px 8px rgb(0 0 0 / .08), 0 16px 48px rgb(0 0 0 / .16);
+  overflow: hidden;
+}
+.palette-input {
+  width: 100%; height: 44px; padding: 0 var(--s-16);
+  border: 0; border-bottom: 1px solid var(--border-subtle);
+  background: transparent; font-size: var(--text-md);
+}
+.palette-input::placeholder { color: var(--fg-muted); }
+.palette-input:focus-visible { outline: none; }
+.palette-list { padding: var(--s-4); max-height: 320px; overflow: auto; }
+.palette-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-16);
+  height: 32px; padding: 0 var(--s-12); border-radius: var(--r-6); cursor: pointer;
+}
+.palette-list li[aria-selected='true'] { background: var(--bg-selected); }
+.palette-hint { display: inline-flex; align-items: center; gap: var(--s-4); color: var(--fg-muted); font-size: var(--text-xs); flex: none; }
+.palette-empty { color: var(--fg-muted); cursor: default; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
