@@ -146,4 +146,18 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX commits_by_time ON commits (at);
     `,
   },
+  {
+    version: 7,
+    name: 'activity events',
+    sql: `
+      CREATE TABLE events (
+        id   TEXT PRIMARY KEY,
+        repo TEXT NOT NULL,
+        at   TEXT NOT NULL,
+        data TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX events_by_time ON events (at);
+    `,
+  },
 ];

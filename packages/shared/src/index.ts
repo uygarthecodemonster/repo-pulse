@@ -14,3 +14,4 @@ export * from './repository.js';
 export * from './work.js';
 export * from './ci.js';
 export * from './commit.js';
+export * from './feed.js';

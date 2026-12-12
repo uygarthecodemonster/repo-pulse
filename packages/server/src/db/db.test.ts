@@ -26,6 +26,7 @@ describe('migrate', () => {
       'ci_runs',
       'clones',
       'commits',
+      'events',
       'item_state',
       'repos',
       'sync_state',
