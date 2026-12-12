@@ -6,6 +6,7 @@ import type {
   NeedItem,
   HandledNeed,
   Overview,
+  Stats,
   SyncStatus,
 } from '@repo-pulse/shared';
 import userEvent from '@testing-library/user-event';
@@ -127,6 +128,13 @@ const only = (repo: string): Overview => ({
   moving: FULL.moving.filter((item) => item.repo === repo),
   done: FULL.done.filter((item) => item.repo === repo),
 });
+const STATS = {
+  river: {
+    days: Array.from({ length: 14 }, (_, index) => `2026-03-${String(index + 1).padStart(2, '0')}`),
+    bands: [{ repo: 'tidewater/harbor-api', counts: Array.from({ length: 14 }, () => 2) }],
+    merges: [{ repo: 'tidewater/harbor-api', day: '2026-03-10' }],
+  },
+} as Stats;
 const STATUS: SyncStatus = {
   state: 'idle',
   lastSyncAt: ago(0.05),
@@ -159,6 +167,7 @@ function server(overview: Overview = FULL, status: SyncStatus = STATUS) {
         : { ...only(repo), needs: current.needs.filter((item) => item.repo === repo) };
     },
     '/api/v1/needs': () => ({ needs: current.needs, hidden }),
+    '/api/v1/stats': STATS,
     '/api/v1/status': status,
     '/api/v1/needs/snooze': putAway('snoozed'),
     '/api/v1/needs/dismiss': putAway('dismissed'),
@@ -276,6 +285,17 @@ describe('the overview', () => {
     expect(
       within(finished).getByRole('link', { name: 'All 8 this week' }).getAttribute('href'),
     ).toBe('/activity?me=1');
+  });
+
+  it('draws twelve weeks of commits under the lanes', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    const river = await screen.findByRole('region', { name: 'Twelve weeks' });
+    expect(
+      within(river).getByText('28 commits of yours. Each dot is one of 1 merge.'),
+    ).toBeDefined();
+    expect(within(river).getByRole('img').querySelectorAll('path')).toHaveLength(1);
   });
 });
 

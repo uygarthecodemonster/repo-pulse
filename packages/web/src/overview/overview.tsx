@@ -5,12 +5,13 @@ import { runAction } from '../lib/actions';
 import { plain, useKeys } from '../lib/keys';
 import { useLink } from '../lib/live';
 import { useNow } from '../lib/now';
-import { useOverview, useStatus } from '../lib/queries';
+import { useOverview, useStats, useStatus } from '../lib/queries';
 import { DoneLane } from './done-lane';
 import { Fleet } from './fleet';
 import { Headline } from './headline';
 import { MovingLane } from './moving-lane';
 import { NeedsLane } from './needs-lane';
+import { River } from './river';
 
 const LANES =
   'grid grid-cols-[minmax(0,1.36fr)_minmax(0,1fr)_minmax(0,1fr)] grid-rows-[auto_1fr] items-start gap-4 max-md:grid-cols-2 max-md:grid-rows-none max-sm:grid-cols-1 max-sm:gap-3';
@@ -57,6 +58,7 @@ export function OverviewPage() {
   const filter = params.get('repo');
   const everything = useOverview(null);
   const filtered = useOverview(filter);
+  const stats = useStats().data;
   const status = useStatus().data;
   const link = useLink();
   const now = useNow();
@@ -152,6 +154,9 @@ export function OverviewPage() {
         />
         <MovingLane moving={shown.moving} now={now} />
         <DoneLane done={shown.done} week={shown.week} filtered={filter !== null} now={now} />
+        {stats !== undefined && (
+          <River river={stats.river} filter={filter} className="col-span-2 max-sm:col-span-1" />
+        )}
       </div>
     </>
   );
