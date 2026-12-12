@@ -29,6 +29,15 @@ export interface Config {
     failingCi: boolean;
     comments: boolean;
   };
+  /** What is read from Claude Code on this machine. */
+  claude: {
+    /** Whether agent sessions are read at all. */
+    enabled: boolean;
+    /** Claude Code's own folder, where it keeps its sessions. */
+    dir: string;
+    /** Session titles are text an agent or the user wrote, so they are shown only when turned on. */
+    titles: boolean;
+  };
 }
 
 /** Where a setting's value came from. */

@@ -69,6 +69,7 @@ describe('loadConfig', () => {
     expect(config.scan.roots).toContain('/home/sam/projects');
     expect(config.sync).toEqual({ local: 30, needs: 60, activity: 300, stats: 3600 });
     expect(config.notifications.desktop).toBe(false);
+    expect(config.claude).toEqual({ enabled: true, dir: '/home/sam/.claude', titles: false });
     expect(new Set(Object.values(sources))).toEqual(new Set(['default']));
   });
 
@@ -103,6 +104,11 @@ describe('loadConfig', () => {
         review_requests = false
         failing_ci = false
         comments = false
+
+        [claude]
+        enabled = false
+        dir = "~/agents/claude"
+        titles = true
       `),
     );
     expect(config).toEqual({
@@ -115,6 +121,7 @@ describe('loadConfig', () => {
       },
       sync: { local: 10, needs: 45, activity: 120, stats: 7200 },
       notifications: { desktop: true, reviewRequests: false, failingCi: false, comments: false },
+      claude: { enabled: false, dir: '/home/sam/agents/claude', titles: true },
     });
     expect(new Set(Object.values(sources))).toEqual(new Set(['file']));
   });
@@ -172,6 +179,25 @@ describe('loadConfig', () => {
         `REPO_PULSE_PORT must be a port from 1024 to 65535, not "${bad}".`,
       );
     }
+  });
+
+  it('looks for Claude Code where Claude Code itself looks, unless the file says where', () => {
+    const moved = loadConfig(linux(null, { CLAUDE_CONFIG_DIR: '/srv/claude' }));
+    expect(moved.config.claude.dir).toBe('/srv/claude');
+    expect(moved.sources['claude.dir']).toBe('environment');
+
+    const set = loadConfig(
+      linux('[claude]\ndir = "/opt/claude"', { CLAUDE_CONFIG_DIR: '/srv/claude' }),
+    );
+    expect(set.config.claude.dir).toBe('/opt/claude');
+    expect(set.sources['claude.dir']).toBe('file');
+
+    expect(loadConfig(linux(null, { CLAUDE_CONFIG_DIR: '' })).config.claude.dir).toBe(
+      '/home/sam/.claude',
+    );
+    expect(() => loadConfig(linux('[claude]\ndir = "claude"'))).toThrow(
+      'claude.dir: "claude" must be an absolute path or start with ~',
+    );
   });
 
   it('rejects a scan root that is neither absolute nor under ~', () => {

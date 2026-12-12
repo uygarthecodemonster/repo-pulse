@@ -179,4 +179,26 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX need_log_by_cleared ON need_log (cleared_at);
     `,
   },
+  {
+    version: 9,
+    name: 'agent sessions',
+    sql: `
+      -- One row per transcript file of a coding agent. The tally holds
+      -- numbers, tool names, times and folders, and nothing that a person
+      -- or an agent wrote. size, modified_ms and read_to say how far the
+      -- file has been read, so that only what is added is read again.
+      CREATE TABLE agent_sessions (
+        file        TEXT PRIMARY KEY,
+        id          TEXT NOT NULL,
+        size        INTEGER NOT NULL,
+        modified_ms INTEGER NOT NULL,
+        read_to     INTEGER NOT NULL,
+        with_titles INTEGER NOT NULL,
+        last_at     TEXT,
+        tally       TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX agent_sessions_by_time ON agent_sessions (last_at);
+    `,
+  },
 ];

@@ -17,6 +17,9 @@ const READ: Record<string, (config: Config) => SettingValue> = {
   'notifications.review_requests': (c) => c.notifications.reviewRequests,
   'notifications.failing_ci': (c) => c.notifications.failingCi,
   'notifications.comments': (c) => c.notifications.comments,
+  'claude.enabled': (c) => c.claude.enabled,
+  'claude.dir': (c) => c.claude.dir,
+  'claude.titles': (c) => c.claude.titles,
 };
 
 /**

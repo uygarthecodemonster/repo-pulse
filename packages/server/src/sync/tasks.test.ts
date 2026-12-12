@@ -1,6 +1,8 @@
 import path from 'node:path';
 import type { Config } from '@repo-pulse/shared';
 import { afterAll, describe, expect, it } from 'vitest';
+import { at, ClaudeDir, prompt } from '../claude/claude.test-support.js';
+import { listSessions } from '../claude/session-store.js';
 import { defaultConfig } from '../config/schema.js';
 import { openDatabase } from '../db/open.js';
 import { TempRepos } from '../git/temp-repo.test-support.js';
@@ -92,11 +94,20 @@ function world() {
   return fakeGitHub(graphql, rest);
 }
 
-function setup(fake = world(), changes: Partial<Config['sync']> = {}) {
+function setup(
+  fake = world(),
+  changes: Partial<Config['sync']> = {},
+  claude: Config['claude'] = {
+    enabled: true,
+    dir: path.join(repos.root, 'no-claude'),
+    titles: false,
+  },
+) {
   const db = openDatabase(':memory:');
   const config = defaultConfig();
   config.scan.roots = [empty];
   config.sync = { ...config.sync, ...changes };
+  config.claude = claude;
   const session = new GitHubSession(
     () =>
       Promise.resolve({ token: new Secret('synthetic-value-for-tests'), source: 'gh' as const }),
@@ -133,11 +144,32 @@ describe('createSyncTasks', () => {
     const { tasks } = setup(world(), { local: 5, needs: 30, activity: 60, stats: 300 });
     expect(tasks.map((task) => [task.name, task.intervalMs, task.github])).toEqual([
       ['local', 5_000, false],
+      ['agents', 15_000, false],
       ['repositories', 60_000, true],
       ['needs', 30_000, true],
       ['activity', 60_000, true],
       ['statistics', 300_000, true],
     ]);
+  });
+
+  it('reads agent sessions and reports them only when a transcript changed', async () => {
+    const claude = new ClaudeDir();
+    try {
+      const { db, tasks } = setup(world(), {}, { enabled: true, dir: claude.root, titles: false });
+      const run = () => tasks.find((task) => task.name === 'agents')?.run();
+      expect(await run()).toEqual([]);
+      claude.write([prompt({ at: at(0) })]);
+      expect(await run()).toEqual(['agents']);
+      expect(await run()).toEqual([]);
+      expect(listSessions(db, new Date(0)).map((session) => session.tally.turns)).toEqual([1]);
+    } finally {
+      claude.remove();
+    }
+  });
+
+  it('leaves Claude Code alone when that is turned off', () => {
+    const { tasks } = setup(world(), {}, { enabled: false, dir: 'nowhere', titles: false });
+    expect(tasks.map((task) => task.name)).not.toContain('agents');
   });
 
   it('scans local folders and reports clones only when something changed', async () => {

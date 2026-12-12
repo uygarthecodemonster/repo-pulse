@@ -17,6 +17,9 @@ const ABOUT: Record<string, string> = {
   'notifications.review_requests': 'Notify about a new review request',
   'notifications.failing_ci': 'Notify when CI fails on a branch of yours',
   'notifications.comments': 'Notify about a new comment on a pull request of yours',
+  'claude.enabled': 'Read agent sessions from Claude Code on this machine',
+  'claude.dir': 'The folder where Claude Code keeps its sessions',
+  'claude.titles': 'Show the titles of sessions',
 };
 
 const SECTION: Record<string, string> = {
@@ -25,6 +28,7 @@ const SECTION: Record<string, string> = {
   github: 'GitHub',
   sync: 'Sync',
   notifications: 'Notifications',
+  claude: 'Claude Code',
 };
 
 export interface SettingSection {

@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Config, Topic } from '@repo-pulse/shared';
+import { scanSessions } from '../claude/scan-sessions.js';
+import { removeSessionsBefore } from '../claude/session-store.js';
 import { refreshClones } from '../git/refresh.js';
 import { removeRunsExcept } from '../github/ci-runs.js';
 import { removeEventsBefore } from '../github/events.js';
@@ -34,7 +36,12 @@ export const WINDOWS = {
   feedDays: 30,
   /** Commits, for a heatmap of one year that starts on a full week. */
   commitDays: 372,
+  /** Agent sessions, for as long as the commits they are compared with. */
+  sessionDays: 372,
 } as const;
+
+/** How often the transcripts of agent sessions are looked at. Looking is cheap: only files that grew are read. */
+export const AGENT_SCAN_SECONDS = 15;
 
 /** At most this many repositories are polled for runs and events on each round. */
 export const MAX_ACTIVE_REPOS = 40;
@@ -72,6 +79,20 @@ export function createSyncTasks({
   const ago = (days: number) => new Date(now().getTime() - days * DAY);
   const seconds = (value: number) => value * 1000;
 
+  const agents: SyncTask[] = config.claude.enabled
+    ? [
+        {
+          name: 'agents',
+          intervalMs: seconds(AGENT_SCAN_SECONDS),
+          github: false,
+          run: async () => {
+            const result = await scanSessions(db, config.claude);
+            return result.read > 0 ? ['agents'] : [];
+          },
+        },
+      ]
+    : [];
+
   return [
     {
       name: 'local',
@@ -82,6 +103,7 @@ export function createSyncTasks({
         return result.changed.length > 0 || result.removed > 0 ? ['clones'] : [];
       },
     },
+    ...agents,
     {
       name: 'repositories',
       intervalMs: seconds(config.sync.activity),
@@ -139,6 +161,7 @@ export function createSyncTasks({
           // The only place old data is dropped, so the frequent tasks never lose anything.
           removeWorkClosedBefore(db, ago(WINDOWS.endedDays));
           removeEventsBefore(db, ago(WINDOWS.feedDays));
+          removeSessionsBefore(db, ago(WINDOWS.sessionDays));
           removeRunsExcept(
             db,
             repos.map((repo) => repo.id),

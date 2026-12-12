@@ -23,6 +23,7 @@ describe('migrate', () => {
     expect(migrate(db)).toEqual(MIGRATIONS.map((m) => m.version));
     expect(schemaVersion(db)).toBe(MIGRATIONS.length);
     expect(tables(db)).toEqual([
+      'agent_sessions',
       'ci_runs',
       'clones',
       'commits',

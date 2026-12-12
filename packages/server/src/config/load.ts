@@ -49,7 +49,17 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
     sources['port'] = 'environment';
   }
 
-  config.scan.roots = config.scan.roots.map((root) => absoluteRoot(root, file, environment));
+  // Claude Code itself looks at this variable for its folder, so repo-pulse follows it.
+  const claudeDir = environment.env['CLAUDE_CONFIG_DIR'];
+  if (sources['claude.dir'] === 'default' && claudeDir !== undefined && claudeDir !== '') {
+    config.claude.dir = claudeDir;
+    sources['claude.dir'] = 'environment';
+  }
+
+  config.scan.roots = config.scan.roots.map((root) =>
+    absolute(root, 'scan.roots', file, environment),
+  );
+  config.claude.dir = absolute(config.claude.dir, 'claude.dir', file, environment);
   return { config, sources, file: { path: file, found: text !== null } };
 }
 
@@ -106,11 +116,16 @@ function flatten(file: ConfigFile): Record<string, unknown> {
   return flat;
 }
 
-function absoluteRoot(root: string, file: string, environment: ConfigEnvironment): string {
-  const expanded = expandHome(root, environment);
+function absolute(
+  folder: string,
+  setting: string,
+  file: string,
+  environment: ConfigEnvironment,
+): string {
+  const expanded = expandHome(folder, environment);
   if (!pathsFor(environment.platform).isAbsolute(expanded)) {
     throw new ConfigError(
-      `${file}: scan.roots: "${root}" must be an absolute path or start with ~`,
+      `${file}: ${setting}: "${folder}" must be an absolute path or start with ~`,
     );
   }
   return expanded;

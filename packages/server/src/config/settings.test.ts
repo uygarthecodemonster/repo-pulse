@@ -26,6 +26,9 @@ describe('listSettings', () => {
       'notifications.review_requests': false,
       'notifications.failing_ci': false,
       'notifications.comments': false,
+      'claude.enabled': false,
+      'claude.dir': '/home/rowan/.claude-work',
+      'claude.titles': true,
     };
     expect(Object.keys(samples)).toEqual(Object.keys(SETTINGS));
     const config = defaultConfig();

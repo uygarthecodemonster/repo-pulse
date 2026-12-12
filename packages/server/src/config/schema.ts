@@ -42,6 +42,13 @@ export const fileSchema = z.strictObject({
       comments: z.boolean().optional(),
     })
     .optional(),
+  claude: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+      dir: z.string().min(1).optional(),
+      titles: z.boolean().optional(),
+    })
+    .optional(),
 });
 export type ConfigFile = z.infer<typeof fileSchema>;
 
@@ -66,6 +73,7 @@ export function defaultConfig(): Config {
     github: { include: [], hide: [], showArchived: false },
     sync: { local: 30, needs: 60, activity: 300, stats: 3600 },
     notifications: { desktop: false, reviewRequests: true, failingCi: true, comments: true },
+    claude: { enabled: true, dir: '~/.claude', titles: false },
   };
 }
 
@@ -85,4 +93,7 @@ export const SETTINGS: Record<string, (config: Config, value?: unknown) => void>
   'notifications.review_requests': (c, v) => void (c.notifications.reviewRequests = v as boolean),
   'notifications.failing_ci': (c, v) => void (c.notifications.failingCi = v as boolean),
   'notifications.comments': (c, v) => void (c.notifications.comments = v as boolean),
+  'claude.enabled': (c, v) => void (c.claude.enabled = v as boolean),
+  'claude.dir': (c, v) => void (c.claude.dir = v as string),
+  'claude.titles': (c, v) => void (c.claude.titles = v as boolean),
 };
