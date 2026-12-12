@@ -1,0 +1,109 @@
+import http from 'node:http';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import type { SyncStatus } from '@repo-pulse/shared';
+import { afterAll, describe, expect, it } from 'vitest';
+import { defaultConfig } from './config/schema.js';
+import { TempRepos } from './git/temp-repo.test-support.js';
+import { GitHubSession } from './github/session.js';
+import { startServer, type Server } from './server.js';
+
+const repos = new TempRepos();
+afterAll(() => {
+  repos.remove();
+});
+
+const signedOut = () => new GitHubSession(() => Promise.resolve(null));
+
+function config() {
+  const value = defaultConfig();
+  value.scan.roots = [path.join(repos.root, 'projects')];
+  return value;
+}
+
+/** A GET with full control over the headers, which `fetch` does not give. */
+function get(server: Server, route: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    http
+      .get({ host: '127.0.0.1', port: server.port, path: route }, (response) => {
+        let body = '';
+        response.on('data', (chunk: Buffer) => (body += chunk.toString()));
+        response.on('end', () => {
+          resolve({ status: response.statusCode ?? 0, body });
+        });
+      })
+      .on('error', reject);
+  });
+}
+
+async function statusWhen(
+  server: Server,
+  done: (status: SyncStatus) => boolean,
+): Promise<SyncStatus> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const status = JSON.parse((await get(server, '/api/v1/status')).body) as SyncStatus;
+    if (done(status)) return status;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('the status never got there');
+}
+
+describe('startServer', () => {
+  it('serves the API and runs the local scan without a GitHub token', async () => {
+    repos.init('projects/sample');
+    const server = await startServer({
+      config: config(),
+      dataDir: ':memory:',
+      version: '1.2.3',
+      port: 0,
+      session: signedOut(),
+    });
+    try {
+      expect(server.url).toBe(`http://127.0.0.1:${String(server.port)}`);
+      expect(JSON.parse((await get(server, '/api/v1/meta')).body)).toMatchObject({
+        name: 'repo-pulse',
+        version: '1.2.3',
+      });
+
+      const status = await statusWhen(server, (value) => value.state === 'signed-out');
+      expect(status.problem).toBe('Not signed in to GitHub. Run "gh auth login".');
+      expect(status.tasks.find((task) => task.name === 'local')).toMatchObject({ ok: true });
+      expect(status.lastSyncAt).toBeNull();
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('creates the folder for the cache, and frees the port when closed', async () => {
+    const dataDir = path.join(repos.root, 'data', 'nested');
+    const first = await startServer({
+      config: config(),
+      dataDir,
+      version: '1',
+      port: 0,
+      session: signedOut(),
+    });
+    const port = first.port;
+    expect(existsSync(path.join(dataDir, 'repo-pulse.db'))).toBe(true);
+
+    await expect(
+      startServer({
+        config: config(),
+        dataDir: ':memory:',
+        version: '1',
+        port,
+        session: signedOut(),
+      }),
+    ).rejects.toThrow(/already in use/);
+    await first.close();
+
+    const second = await startServer({
+      config: config(),
+      dataDir,
+      version: '1',
+      port,
+      session: signedOut(),
+    });
+    await second.close();
+  });
+});
