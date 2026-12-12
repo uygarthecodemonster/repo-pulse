@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LABEL, plist, plistFile } from './autostart/macos.js';
+import { unit, unitFile } from './autostart/linux.js';
 import { saidBy, xml } from './autostart/autostart.js';
 import { taskXml } from './autostart/windows.js';
 import { fakeIo, freePort, until, type FakeIo, type FakeIoOptions } from './cli.test-support.js';
@@ -245,6 +246,86 @@ describe('repo-pulse install on macOS', () => {
     expect(io.lines.at(-1)).toBe(
       'repo-pulse no longer starts when you log in (removed the agent "local.repo-pulse").',
     );
+  });
+});
+
+describe('repo-pulse install on Linux', () => {
+  const file = '/home/sam/.config/systemd/user/repo-pulse.service';
+
+  it('writes a user service, and enables and starts it', async () => {
+    const io = await machine('linux');
+    expect(await runCli(['install'], io)).toBe(0);
+    expect(io.written.get(file)).toBe(
+      unit(io.programs, '/usr/local/bin:/usr/bin:/opt/homebrew/bin'),
+    );
+    expect(io.ran).toEqual([
+      'systemctl --user daemon-reload',
+      'systemctl --user enable --now repo-pulse.service',
+    ]);
+    expect(io.lines.slice(0, 2)).toEqual([
+      'repo-pulse now starts when you log in (systemd user service "repo-pulse.service").',
+      'Started it.',
+    ]);
+  });
+
+  it('describes a service that starts with the session and comes back after a crash', () => {
+    expect(
+      unit(
+        { node: '/usr/bin/node', repoPulse: '/home/sam/100% "mine" $HOME/repo-pulse.js', rp: '' },
+        '/usr/bin:/home/sam/.local/bin',
+      ),
+    ).toBe(
+      [
+        '[Unit]',
+        'Description=repo-pulse, the local dashboard for your repositories',
+        'After=network-online.target',
+        '',
+        '[Service]',
+        'ExecStart="/usr/bin/node" "/home/sam/100%% \\"mine\\" $$HOME/repo-pulse.js" start',
+        'Restart=on-failure',
+        'RestartSec=10',
+        'Environment="PATH=/usr/bin:/home/sam/.local/bin"',
+        '',
+        '[Install]',
+        'WantedBy=default.target',
+        '',
+      ].join('\n'),
+    );
+    expect(unit({ node: 'n', repoPulse: 'r', rp: '' }, '')).not.toContain('Environment=');
+  });
+
+  it('follows XDG_CONFIG_HOME, and treats an empty one as not set', () => {
+    expect(unitFile({ env: { XDG_CONFIG_HOME: '/cfg' }, homeDir: '/home/sam' })).toBe(
+      '/cfg/systemd/user/repo-pulse.service',
+    );
+    expect(unitFile({ env: { XDG_CONFIG_HOME: '' }, homeDir: '/home/sam' })).toBe(file);
+  });
+
+  it('leaves nothing behind when systemd refuses', async () => {
+    const io = await machine('linux', {
+      programs: { 'enable --now': { code: 1, stderr: 'Failed to connect to bus\n' } },
+    });
+    expect(await runCli(['install'], io)).toBe(1);
+    expect(io.errors).toEqual(['systemd did not take the service: Failed to connect to bus']);
+    expect(io.written.size).toBe(0);
+
+    const noBus = await machine('linux', { programs: { 'daemon-reload': { code: 1 } } });
+    expect(await runCli(['install'], noBus)).toBe(1);
+    expect(noBus.ran).toEqual(['systemctl --user daemon-reload']);
+  });
+
+  it('uninstalls by disabling the service and removing its file', async () => {
+    const io = await machine('linux');
+    expect(await runCli(['uninstall'], io)).toBe(0);
+    expect(io.lines).toEqual(['repo-pulse was not set to start when you log in.']);
+
+    io.written.set(file, 'x');
+    expect(await runCli(['uninstall'], io)).toBe(0);
+    expect(io.ran).toEqual([
+      'systemctl --user disable --now repo-pulse.service',
+      'systemctl --user daemon-reload',
+    ]);
+    expect(io.written.size).toBe(0);
   });
 });
 
