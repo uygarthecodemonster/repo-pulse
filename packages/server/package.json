@@ -10,7 +10,8 @@
   ],
   "bin": {
     "repo-pulse": "dist/bin/repo-pulse.js",
-    "rp": "dist/bin/rp.js"
+    "rp": "dist/bin/rp.js",
+    "repo-pulse-hook": "dist/bin/hook.js"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
