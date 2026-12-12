@@ -89,10 +89,10 @@ describe('repo-pulse start', () => {
     const io = await machine();
     writeFileSync(path.join(io.dir, 'config.toml'), '[sync]\nlocal = "often"\n');
 
-    for (const command of ['start', 'status']) {
+    for (const command of ['start', 'status', 'open']) {
       expect(await runCli([command], io)).toBe(2);
     }
-    expect(io.errors).toHaveLength(2);
+    expect(io.errors).toHaveLength(3);
     expect(io.errors[0]).toContain('sync.local');
     expect(io.servers).toHaveLength(0);
     expect(io.launched).toEqual([]);
@@ -182,6 +182,51 @@ describe('repo-pulse status', () => {
       `repo-pulse 9.9.9 is running at http://127.0.0.1:${io.port}`,
       '  Sync     could not be read just now',
     ]);
+  });
+});
+
+describe('repo-pulse open', () => {
+  it('says how to start it when it is not running, and opens nothing', async () => {
+    const io = await machine();
+    expect(await runCli(['open'], io)).toBe(1);
+    expect(io.errors).toEqual([
+      `repo-pulse is not running on http://127.0.0.1:${io.port}. Start it with: repo-pulse start`,
+    ]);
+    expect(io.launched).toEqual([]);
+  });
+
+  it.each([
+    ['win32', 'rundll32.exe url.dll,FileProtocolHandler'],
+    ['darwin', 'open'],
+    ['linux', 'xdg-open'],
+  ] as const)('opens the browser the way %s does', async (platform, program) => {
+    const io = await machine({ platform });
+    const { done } = await running(io, 'start');
+    const url = `http://127.0.0.1:${io.port}`;
+
+    expect(await runCli(['open'], io)).toBe(0);
+    expect(await runCli(['open', 'repos'], io)).toBe(0);
+    expect(io.launched).toEqual([`${program} ${url}/`, `${program} ${url}/repos`]);
+    expect(io.lines.at(-1)).toBe(`Opened ${url}/repos`);
+
+    io.stop();
+    await done;
+  });
+
+  it('only ever opens its own address, whatever is typed', async () => {
+    const io = await machine({ platform: 'linux' });
+    const { done } = await running(io, 'start');
+    const url = `http://127.0.0.1:${io.port}`;
+
+    await runCli(['open', '//elsewhere.example/stats?range=year'], io);
+    await runCli(['open', 'https://elsewhere.example/'], io);
+    expect(io.launched).toEqual([
+      `xdg-open ${url}/stats?range=year`,
+      `xdg-open ${url}/https://elsewhere.example/`,
+    ]);
+
+    io.stop();
+    await done;
   });
 });
 
