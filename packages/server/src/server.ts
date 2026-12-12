@@ -1,6 +1,9 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Config, LiveEvent } from '@repo-pulse/shared';
 import { trackNeeds } from './data/track-needs.js';
+import { seedDemo } from './demo/seed.js';
 import { databaseFile, openDatabase } from './db/open.js';
 import { LAST_SYNC_KEY, readSyncState, writeSyncState } from './db/sync-state.js';
 import { GitHubSession } from './github/session.js';
@@ -8,7 +11,7 @@ import { resolveToken } from './github/token.js';
 import { createApp } from './http/app.js';
 import { listen, type RunningServer } from './http/listen.js';
 import { Bus } from './sync/bus.js';
-import { Scheduler } from './sync/scheduler.js';
+import { Scheduler, type SyncTask } from './sync/scheduler.js';
 import { createSyncTasks } from './sync/tasks.js';
 
 export interface ServerOptions {
@@ -22,10 +25,31 @@ export interface ServerOptions {
   session?: GitHubSession;
   /** Told about errors a route did not handle. */
   onError?: (error: unknown) => void;
+  /** The folder that holds the built page. By default the web package's build output. */
+  webDir?: string | null;
+  /**
+   * Show the demo's invented data. Nothing is read from disk or from GitHub,
+   * and nothing is kept when the server stops.
+   */
+  demo?: boolean;
 }
 
 export interface Server extends RunningServer {
   scheduler: Scheduler;
+}
+
+/** The demo has nothing to fetch. Its one task only keeps "last synced" fresh, as a quiet sync would. */
+const DEMO_TASK: SyncTask = {
+  name: 'demo',
+  intervalMs: 30_000,
+  github: true,
+  run: () => Promise.resolve([]),
+};
+
+/** Where the built page is, next to this package, or null when it has not been built. */
+function builtPage(): string | null {
+  const dir = fileURLToPath(new URL('../../web/dist', import.meta.url));
+  return existsSync(path.join(dir, 'index.html')) ? dir : null;
 }
 
 /**
@@ -38,17 +62,23 @@ export async function startServer({
   dataDir,
   version,
   port = config.port,
-  session = new GitHubSession(() => resolveToken({ env: process.env })),
+  demo = false,
+  // The demo never looks for a token.
+  session = new GitHubSession(() =>
+    demo ? Promise.resolve(null) : resolveToken({ env: process.env }),
+  ),
   onError,
+  webDir = builtPage(),
 }: ServerOptions): Promise<Server> {
-  const inMemory = dataDir === ':memory:';
+  const inMemory = demo || dataDir === ':memory:';
   if (!inMemory) mkdirSync(dataDir, { recursive: true });
-  const db = openDatabase(inMemory ? dataDir : databaseFile(dataDir));
+  const db = openDatabase(inMemory ? ':memory:' : databaseFile(dataDir));
+  if (demo) seedDemo(db, new Date());
 
   const bus = new Bus<LiveEvent>();
   const lastSyncAt = readSyncState(db, LAST_SYNC_KEY);
   const scheduler = new Scheduler({
-    tasks: createSyncTasks({ db, config, session }),
+    tasks: demo ? [DEMO_TASK] : createSyncTasks({ db, config, session }),
     bus,
     budgets: () => session.budgets(),
     onSynced: (at) => {
@@ -65,7 +95,7 @@ export async function startServer({
   let running: RunningServer;
   try {
     running = await listen(port, (actual) =>
-      createApp({ db, version, live, port: actual, ...(onError && { onError }) }),
+      createApp({ db, version, live, port: actual, webDir, ...(onError && { onError }) }),
     );
   } catch (error) {
     db.close();

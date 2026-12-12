@@ -1,7 +1,7 @@
 import http from 'node:http';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { SyncStatus } from '@repo-pulse/shared';
+import type { Overview, SyncStatus } from '@repo-pulse/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defaultConfig } from './config/schema.js';
 import { TempRepos } from './git/temp-repo.test-support.js';
@@ -105,5 +105,50 @@ describe('startServer', () => {
       session: signedOut(),
     });
     await second.close();
+  });
+
+  it('shows the demo without reading the disk or asking for a token', async () => {
+    const dataDir = path.join(repos.root, 'never-created');
+    const server = await startServer({
+      config: config(),
+      dataDir,
+      version: '1',
+      port: 0,
+      demo: true,
+      webDir: null,
+    });
+    try {
+      const status = await statusWhen(server, (value) => value.state === 'idle');
+      expect(status).toMatchObject({ problem: null, tasks: [{ name: 'demo', ok: true }] });
+      expect(status.lastSyncAt).not.toBeNull();
+
+      const overview = JSON.parse((await get(server, '/api/v1/overview')).body) as Overview;
+      expect(overview.needs.length).toBeGreaterThan(5);
+      expect(overview.fleet.map((tile) => tile.name)).toContain('harbor-web');
+      expect(existsSync(dataDir)).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('serves the built page from the folder it is given', async () => {
+    const webDir = path.join(repos.root, 'web');
+    mkdirSync(webDir, { recursive: true });
+    writeFileSync(path.join(webDir, 'index.html'), '<!doctype html><title>repo-pulse</title>');
+    const server = await startServer({
+      config: config(),
+      dataDir: ':memory:',
+      version: '1',
+      port: 0,
+      session: signedOut(),
+      webDir,
+    });
+    try {
+      const page = await get(server, '/repos');
+      expect(page.status).toBe(200);
+      expect(page.body).toContain('<title>repo-pulse</title>');
+    } finally {
+      await server.close();
+    }
   });
 });
