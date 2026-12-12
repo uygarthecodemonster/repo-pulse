@@ -25,9 +25,9 @@ const clients: Client[] = [];
 beforeAll(() => {
   db = openDatabase(':memory:');
   seedDemo(db, NOW, 'UTC');
-  // Two agent sessions in a clone of the demo: one that waits for the user, one that finished.
-  const clone = listClones(db).find((entry) => entry.repoId !== null);
-  if (clone?.repoId == null) throw new Error('the demo has no clone of a repository');
+  // Two agent sessions in a clone where the demo has none: one that waits for the user, one that finished.
+  const clone = listClones(db).find((entry) => entry.repoId === 'rowan-vale/dotfiles');
+  if (clone?.repoId == null) throw new Error('the demo has no clone of that repository');
   cloned = clone.repoId;
   const session = (id: string, last: 'tool-use' | 'end-turn', lastAt: string) => {
     saveSession(db, {
@@ -134,13 +134,13 @@ describe('the MCP server', () => {
   it('needs_you lists what waits for the user, the waiting agent first, with a next step and a link each', async () => {
     const client = await connect();
     const { data, text } = await call(client, 'needs_you');
-    expect(data).toMatchObject({ as_of: expect.any(String) as string, total: 13, now: 3 });
+    expect(data).toMatchObject({ as_of: expect.any(String) as string, total: 14, now: 4 });
     const needs = list(data['needs']);
-    expect(needs).toHaveLength(13);
-    expect(needs[0]).toMatchObject({
+    expect(needs).toHaveLength(14);
+    expect(needs[0]).toMatchObject({ urgency: 'now', kind: 'agent-waiting' });
+    expect(needs.find((need) => need['repo'] === cloned)).toMatchObject({
       urgency: 'now',
       kind: 'agent-waiting',
-      repo: cloned,
       since: ago(11),
       next_step: 'Open in editor',
       link: `http://127.0.0.1:4242/repos/${cloned}`,
@@ -156,7 +156,7 @@ describe('the MCP server', () => {
 
     const few = await call(client, 'needs_you', { limit: 2 });
     expect(list(few.data['needs'])).toHaveLength(2);
-    expect(few.data['total']).toBe(13);
+    expect(few.data['total']).toBe(14);
 
     const here = await call(client, 'needs_you', { repo: cloned.split('/')[1] });
     expect(list(here.data['needs']).every((need) => need['repo'] === cloned)).toBe(true);
@@ -283,8 +283,9 @@ describe('the MCP server', () => {
 
   it('agent_activity lists the sessions, the waiting one first, with metadata only', async () => {
     const client = await connect();
-    const { data } = await call(client, 'agent_activity');
+    const { data } = await call(client, 'agent_activity', { repo: cloned });
     expect(data).toMatchObject({ waiting_for_user: 1, working: 0 });
+    expect(data['this_week']).toBeUndefined();
     expect(list(data['sessions'])).toEqual([
       {
         state: 'waiting',
@@ -310,9 +311,19 @@ describe('the MCP server', () => {
         resume: 'claude --resume finished',
       },
     ]);
-    expect(data['this_week']).toMatchObject({ agent_hours: 2.1, sessions: 2 });
-    const elsewhere = await call(client, 'agent_activity', { repo: 'tidewater/harbor-web' });
-    expect(elsewhere.data['this_week']).toBeUndefined();
+    // With the demo's own sessions: one more that waits, and one at work.
+    const all = await call(client, 'agent_activity');
+    expect(all.data).toMatchObject({ waiting_for_user: 2, working: 1 });
+    expect(
+      list(all.data['sessions'])
+        .slice(0, 3)
+        .map((session) => session['state']),
+    ).toEqual(['waiting', 'waiting', 'working']);
+    expect(all.data['this_week']).toMatchObject({
+      agent_hours: expect.any(Number) as number,
+      commits_likely_by_an_agent: expect.any(Number) as number,
+      note: expect.stringContaining('estimate') as string,
+    });
   });
 
   it('weekly_summary adds the week up', async () => {
@@ -322,8 +333,8 @@ describe('the MCP server', () => {
       week_starts: '2026-03-02',
       commits: expect.any(Number) as number,
       pull_requests_merged: expect.any(Number) as number,
-      still_needs_you: 13,
-      agent_hours: 2.1,
+      still_needs_you: 14,
+      agent_hours: expect.any(Number) as number,
     });
     expect(list(data['by_day'])).toHaveLength(7);
     expect(list(data['finished']).length).toBeGreaterThan(0);
@@ -397,7 +408,7 @@ describe('repo-pulse mcp', () => {
     await client.connect(clientSide);
 
     const needs = await call(client, 'needs_you', { limit: 1 });
-    expect(needs.data).toMatchObject({ total: 12, dashboard: 'http://127.0.0.1:5151/' });
+    expect(needs.data).toMatchObject({ total: 13, dashboard: 'http://127.0.0.1:5151/' });
     // The cache is opened for each call and closed again, so the file is free in between.
     expect((await call(client, 'unpushed_work')).data['total']).toBe(2);
 

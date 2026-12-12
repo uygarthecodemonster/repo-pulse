@@ -13,13 +13,13 @@ describe('rp', () => {
   it('says in one line what needs you, what is unpushed and where CI is failing', async () => {
     const run = await rp([]);
     expect(run.code).toBe(0);
-    expect(run.lines).toEqual(['12 need you · 2 repos with unpushed work · CI failing in 2']);
+    expect(run.lines).toEqual(['13 need you · 2 repos with unpushed work · CI failing in 2']);
   });
 
   it('gives the same as numbers for a script', async () => {
     expect(json(await rp(['--json'])) as Summary).toEqual({
-      needs: 12,
-      now: 2,
+      needs: 13,
+      now: 3,
       unpushedRepos: 2,
       failingCiRepos: 2,
       lastSyncAt: NOW.toISOString(),
@@ -52,13 +52,16 @@ describe('rp', () => {
 describe('rp needs', () => {
   it('lists everything that needs you, the most urgent first', async () => {
     const run = await rp(['needs']);
-    expect(run.lines).toHaveLength(13);
+    expect(run.lines).toHaveLength(14);
     expect(run.lines[0]).toMatch(/^When\s+Repository\s+What\s+For\s+Next step$/);
-    expect(run.lines[1]).toMatch(/^Now\s+tidewater\/harbor-web\s+Migrate checkout form/);
+    // A waiting agent comes before everything else.
+    expect(run.lines[1]).toMatch(/^Now\s+tidewater\/harbor-api\s+Agent waiting in harbor-api/);
+    expect(run.lines[2]).toMatch(/^Now\s+tidewater\/harbor-web\s+Migrate checkout form/);
     expect(run.lines.at(-1)).toMatch(/^Later /);
     const needs = json(await rp(['needs', '--json'])) as NeedItem[];
-    expect(needs).toHaveLength(12);
-    expect(needs[0]?.primary.target).toMatch(/^https:\/\/github\.com\//);
+    expect(needs).toHaveLength(13);
+    expect(needs[0]?.kind).toBe('agent-waiting');
+    expect(needs[1]?.primary.target).toMatch(/^https:\/\/github\.com\//);
   });
 });
 

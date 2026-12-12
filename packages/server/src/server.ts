@@ -1,9 +1,11 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { Config, EffectiveConfig, LiveEvent } from '@repo-pulse/shared';
 import { listSettings } from './config/settings.js';
 import { trackNeeds } from './data/track-needs.js';
+import { keepDemoAgentWorking } from './demo/agents.js';
 import { seedDemo } from './demo/seed.js';
 import { databaseFile, openDatabase } from './db/open.js';
 import { LAST_SYNC_KEY, readSyncState, writeSyncState } from './db/sync-state.js';
@@ -43,13 +45,19 @@ export interface Server extends RunningServer {
   scheduler: Scheduler;
 }
 
-/** The demo has nothing to fetch. Its one task only keeps "last synced" fresh, as a quiet sync would. */
-const DEMO_TASK: SyncTask = {
+/**
+ * The demo has nothing to fetch. Its one task keeps "last synced" fresh, as a
+ * quiet sync would, and keeps the demo's working agent at work.
+ */
+const demoTask = (db: DatabaseSync): SyncTask => ({
   name: 'demo',
   intervalMs: 30_000,
   github: true,
-  run: () => Promise.resolve([]),
-};
+  run: () => {
+    keepDemoAgentWorking(db, new Date());
+    return Promise.resolve([]);
+  },
+});
 
 /** Where the built page is, next to this package, or null when it has not been built. */
 function builtPage(): string | null {
@@ -84,7 +92,7 @@ export async function startServer({
   const bus = new Bus<LiveEvent>();
   const lastSyncAt = readSyncState(db, LAST_SYNC_KEY);
   const scheduler = new Scheduler({
-    tasks: demo ? [DEMO_TASK] : createSyncTasks({ db, config, session }),
+    tasks: demo ? [demoTask(db)] : createSyncTasks({ db, config, session }),
     bus,
     budgets: () => session.budgets(),
     onSynced: (at) => {

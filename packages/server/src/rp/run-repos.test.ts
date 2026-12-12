@@ -42,7 +42,7 @@ describe('rp repo', () => {
   it('asks which one is meant when the name fits several', async () => {
     const run = await rp(['repo', 'harbor']);
     expect(run.code).toBe(2);
-    expect(run.errors).toEqual(['"harbor" could be: tidewater/harbor-web, tidewater/harbor-api']);
+    expect(run.errors).toEqual(['"harbor" could be: tidewater/harbor-api, tidewater/harbor-web']);
   });
 
   it('says so when no repository matches, or none was named', async () => {

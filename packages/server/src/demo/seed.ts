@@ -18,6 +18,7 @@ import { saveEvents } from '../github/events.js';
 import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork, type WorkItem } from '../github/work-store.js';
+import { seedDemoAgents } from './agents.js';
 
 /*
  * The demo's world. Every person, organisation, repository, pull request and
@@ -673,10 +674,9 @@ export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone(
   ] as const) {
     for (let index = 0; index < count; index++) commit(repo, Date.parse(thisWeek(next())));
   }
-  saveCommits(
-    db,
-    commits.filter((entry) => Date.parse(entry.at) <= now.getTime()),
-  );
+  const made = commits.filter((entry) => Date.parse(entry.at) <= now.getTime());
+  saveCommits(db, made);
+  seedDemoAgents(db, now, made);
 
   /* ---- The feed: what happened lately ---- */
   let eventId = 1;

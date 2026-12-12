@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadFeed } from '../data/activity.js';
+import { loadAgents } from '../data/load-agents.js';
 import { loadStats } from '../data/load-stats.js';
 import { loadOverview } from '../data/overview.js';
 import { loadRepoRows } from '../data/repos.js';
@@ -27,8 +28,9 @@ const count = <T>(items: readonly T[], key: (item: T) => string) =>
 describe('seedDemo', () => {
   it('shows every state of work, with a few things that cannot wait', () => {
     const overview = loadOverview(demo(THURSDAY), { now: THURSDAY, timeZone: 'UTC' });
-    expect(count(overview.needs, (need) => need.urgency)).toEqual({ now: 2, soon: 8, later: 2 });
+    expect(count(overview.needs, (need) => need.urgency)).toEqual({ now: 3, soon: 8, later: 2 });
     expect(count(overview.needs, (need) => need.kind)).toEqual({
+      'agent-waiting': 1,
       'review-requested': 3,
       'checks-failing': 1,
       conflict: 1,
@@ -40,6 +42,7 @@ describe('seedDemo', () => {
       'stale-pr': 1,
     });
     expect(count(overview.moving, (item) => item.kind)).toEqual({
+      'agent-working': 1,
       'ci-running': 1,
       'ready-to-merge': 1,
       'in-review': 2,
@@ -58,7 +61,7 @@ describe('seedDemo', () => {
       1,
     );
     expect(count(overview.fleet, (tile) => tile.state)).toMatchObject({
-      now: 2,
+      now: 3,
       moving: 1,
       asleep: 1,
     });
@@ -95,6 +98,44 @@ describe('seedDemo', () => {
     expect(feed.length).toBeGreaterThan(80);
     expect(feed.some((entry) => entry.involvesMe)).toBe(true);
     expect(feed.every((entry) => Date.parse(entry.at) <= THURSDAY.getTime())).toBe(true);
+  });
+
+  it('shows agents in every state, and twelve weeks of their work', () => {
+    const agents = loadAgents(demo(THURSDAY), THURSDAY, 'UTC');
+    expect(count(agents.sessions, (session) => session.state)).toMatchObject({
+      waiting: 1,
+      working: 1,
+      failed: 1,
+      unknown: 1,
+      done: expect.any(Number) as number,
+    });
+    expect(agents.sessions[0]).toMatchObject({
+      state: 'waiting',
+      repo: 'tidewater/harbor-api',
+      branch: 'feat/idempotency-keys',
+      title: null,
+    });
+    expect(agents.sessions.every((session) => session.repo !== null)).toBe(true);
+    expect(agents.unrecognised).toBe(0);
+    // Every week but the weeks of rest has agent hours, and no week is unbelievable.
+    expect(agents.weeks.filter((week) => week.hours > 0).length).toBeGreaterThan(8);
+    expect(Math.max(...agents.weeks.map((week) => week.hours))).toBeLessThan(40);
+    // Part of the work is the agents', part is not.
+    const made = agents.weeks.reduce((sum, week) => sum + week.agentCommits, 0);
+    const other = agents.weeks.reduce((sum, week) => sum + week.otherCommits, 0);
+    expect(made / (made + other)).toBeGreaterThan(0.2);
+    expect(made / (made + other)).toBeLessThan(0.7);
+    expect(agents.timeline.rows.length).toBeGreaterThan(3);
+
+    // Minutes into a week, nothing lies in the future or runs backwards.
+    const early = loadAgents(demo(MONDAY), MONDAY, 'UTC');
+    for (const row of early.timeline.rows) {
+      for (const span of row.spans) {
+        expect(span.from <= span.to).toBe(true);
+        expect(span.to <= MONDAY.toISOString()).toBe(true);
+      }
+    }
+    expect(early.sessions.every((session) => session.activeMs >= 0)).toBe(true);
   });
 
   it('is the same every time', () => {
