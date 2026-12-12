@@ -7,6 +7,7 @@ import { createQueryClient } from './lib/queries';
 import { OverviewPage } from './overview/overview';
 import { RepoPage } from './repo/repo';
 import { ReposPage } from './repos/repos';
+import { StatsPage } from './stats/stats';
 import { NotFound, Shell, type View } from './shell/shell';
 import { TooltipProvider } from './ui/tooltip';
 
@@ -15,6 +16,7 @@ export const VIEWS: readonly View[] = [
   { to: '/', label: 'Overview' },
   { to: '/repos', label: 'Repositories' },
   { to: '/activity', label: 'Activity' },
+  { to: '/stats', label: 'Statistics' },
 ];
 
 /** The views and the shell around them, for any router. */
@@ -26,6 +28,7 @@ export function AppRoutes() {
         <Route path="repos" element={<ReposPage />} />
         <Route path="repos/*" element={<RepoPage />} />
         <Route path="activity" element={<ActivityPage />} />
+        <Route path="stats" element={<StatsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
