@@ -57,6 +57,10 @@ describe('Chart', () => {
 
     // The table takes the room the picture had, so nothing around the chart moves.
     expect(table.parentElement?.style.height).toBe('176px');
+    // A long table scrolls inside that room, so the keyboard can get to it.
+    const box = screen.getByRole('group', { name: 'When do I commit? As a table' });
+    expect(box.tabIndex).toBe(0);
+    expect(box).toBe(table.parentElement);
 
     const back = screen.getByRole('button', { name: 'Show as chart' });
     expect(back.getAttribute('aria-pressed')).toBe('true');

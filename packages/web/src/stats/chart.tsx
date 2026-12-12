@@ -65,7 +65,15 @@ export function Chart({ id, question, answer, table, className, children }: Char
       </header>
       <div ref={body} className="min-h-0 flex-1">
         {asTable && table !== undefined ? (
-          <div className="overflow-auto" style={{ height: tableHeight }}>
+          // A table longer than the picture scrolls in its place, so the keyboard has to be able to get to it.
+          <div
+            role="group"
+            aria-label={`${question} As a table`}
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            tabIndex={0}
+            className="overflow-auto"
+            style={{ height: tableHeight }}
+          >
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line text-left text-muted">
