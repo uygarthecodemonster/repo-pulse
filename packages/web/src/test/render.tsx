@@ -9,10 +9,12 @@ import { TooltipProvider } from '../ui/tooltip';
 // Each test starts from an empty page.
 afterEach(cleanup);
 
-// The test browser has no dialogs of its own: opening one only marks it open.
+// The test browser has no dialogs of its own: opening one marks it open and,
+// as a browser does, puts the keyboard on the first thing in it that takes it.
 if (typeof HTMLDialogElement !== 'undefined') {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
+    this.querySelector<HTMLElement>('input, button, a[href], [tabindex]')?.focus();
   };
   HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
     this.removeAttribute('open');

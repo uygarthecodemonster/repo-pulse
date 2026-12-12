@@ -1,5 +1,5 @@
 import { Menu as MenuIcon, Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { cn } from '../lib/cn';
 import {
@@ -13,12 +13,10 @@ import {
 import { IconButton } from '../ui/button';
 import { Menu, MenuChoice, MenuLabel, MenuSeparator } from '../ui/menu';
 import { FreshnessMark } from './freshness';
+import { ShortcutList, useShellKeys, type KeyedView } from './shortcuts';
 import { Toaster } from './toaster';
 
-export interface View {
-  to: string;
-  label: string;
-}
+export type View = KeyedView;
 
 const THEME: Record<ThemeChoice, { label: string; icon: LucideIcon }> = {
   system: { label: 'Same as the system', icon: Monitor },
@@ -81,12 +79,17 @@ function ViewMenu({ views }: { views: readonly View[] }) {
 
 export interface ShellProps {
   views: readonly View[];
-  /** What sits between the views and the freshness mark, such as the search button. */
+  /** What sits between the views and the freshness mark. */
   tools?: ReactNode;
 }
 
 /** What is around every view: the views to go to, how fresh the data is, and the theme. */
 export function Shell({ views, tools }: ShellProps) {
+  const [help, setHelp] = useState(false);
+  const showHelp = () => {
+    setHelp(true);
+  };
+  useShellKeys(views, showHelp);
   return (
     <>
       <a
@@ -135,6 +138,13 @@ export function Shell({ views, tools }: ShellProps) {
       <main id="main" className="mx-auto max-w-[1440px] px-6 pt-4 pb-6 max-sm:px-4">
         <Outlet />
       </main>
+      <ShortcutList
+        views={views}
+        open={help}
+        onClose={() => {
+          setHelp(false);
+        }}
+      />
       <Toaster />
     </>
   );

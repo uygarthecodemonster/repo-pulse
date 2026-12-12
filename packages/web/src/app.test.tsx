@@ -99,8 +99,8 @@ describe('describeFreshness', () => {
 });
 
 const VIEWS = [
-  { to: '/', label: 'Overview' },
-  { to: '/repos', label: 'Repositories' },
+  { to: '/', label: 'Overview', goKey: 'o' },
+  { to: '/repos', label: 'Repositories', goKey: 'r' },
 ];
 const shell = (at = '/') =>
   renderPage(

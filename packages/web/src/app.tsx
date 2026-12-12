@@ -14,11 +14,11 @@ import { TooltipProvider } from './ui/tooltip';
 
 /** The views, in the order of the navigation. */
 export const VIEWS: readonly View[] = [
-  { to: '/', label: 'Overview' },
-  { to: '/repos', label: 'Repositories' },
-  { to: '/activity', label: 'Activity' },
-  { to: '/stats', label: 'Statistics' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/', label: 'Overview', goKey: 'o' },
+  { to: '/repos', label: 'Repositories', goKey: 'r' },
+  { to: '/activity', label: 'Activity', goKey: 'a' },
+  { to: '/stats', label: 'Statistics', goKey: 's' },
+  { to: '/settings', label: 'Settings', goKey: ',' },
 ];
 
 /** The views and the shell around them, for any router. */
