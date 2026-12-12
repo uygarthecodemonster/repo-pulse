@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import type { Io } from './io.js';
 import { demo } from './demo.js';
 import { open } from './open.js';
+import { shellInit } from './shell-init.js';
 import { problemOf, start } from './start.js';
 import { status } from './status.js';
 import { readVersion } from './version.js';
@@ -15,6 +16,9 @@ Usage
   repo-pulse demo              Run the dashboard with invented data, next to the real one
                                  --port <n>   the port to use, by default the one after the real one
                                  --no-open    do not open the browser
+  repo-pulse shell-init <shell>
+                               Print lines for a shell profile: the rp command, and one line when a
+                               terminal opens and something needs you. Shells: powershell, bash, zsh
   repo-pulse help              Show this
   repo-pulse --version         Show the version`;
 
@@ -73,6 +77,8 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         return await open(io, rest[0]);
       case 'demo':
         return await demo(io, { port: portOf(values.port), open: !values['no-open'] });
+      case 'shell-init':
+        return shellInit(io, rest[0]);
       default:
         io.err(`"${command}" is not a repo-pulse command.`);
         io.err('Run "repo-pulse help" to see the commands.');

@@ -76,6 +76,23 @@ export function fakeIo({
         }
       },
     },
+    programs: foreign
+      ? platform === 'win32'
+        ? {
+            node: 'C:\\Program Files\\nodejs\\node.exe',
+            repoPulse: 'C:\\Tools\\repo-pulse\\dist\\bin\\repo-pulse.js',
+            rp: 'C:\\Tools\\repo-pulse\\dist\\bin\\rp.js',
+          }
+        : {
+            node: '/usr/local/bin/node',
+            repoPulse: '/opt/repo-pulse/dist/bin/repo-pulse.js',
+            rp: '/opt/repo-pulse/dist/bin/rp.js',
+          }
+      : {
+          node: process.execPath,
+          repoPulse: path.join(dir, 'bin', 'repo-pulse.js'),
+          rp: path.join(dir, 'bin', 'rp.js'),
+        },
     now: () => now,
     fetch: (input, init) => fetch(input, init),
     run: (file, args) => {

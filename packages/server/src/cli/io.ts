@@ -1,4 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { systemEnvironment } from '../config/load.js';
 import type { ConfigEnvironment } from '../config/paths.js';
 import { GitHubSession } from '../github/session.js';
@@ -12,6 +13,13 @@ export interface RunResult {
   stderr: string;
 }
 
+/** The files that start repo-pulse: Node itself, and the two commands. All absolute paths. */
+export interface Programs {
+  node: string;
+  repoPulse: string;
+  rp: string;
+}
+
 /**
  * Everything a command touches outside itself: the terminal, the machine's
  * settings, the clock, the network and other programs. A test stands in for
@@ -21,6 +29,8 @@ export interface Io {
   out: (line: string) => void;
   err: (line: string) => void;
   environment: ConfigEnvironment;
+  /** Where this installation's own programs are, for what has to start them later. */
+  programs: Programs;
   now: () => Date;
   fetch: typeof fetch;
   /** Runs a program and waits for it. Never through a shell, so no argument is ever interpreted. */
@@ -78,6 +88,11 @@ export function systemIo(): Io {
       process.stderr.write(`${line}\n`);
     },
     environment: systemEnvironment(),
+    programs: {
+      node: process.execPath,
+      repoPulse: fileURLToPath(new URL('../bin/repo-pulse.js', import.meta.url)),
+      rp: fileURLToPath(new URL('../bin/rp.js', import.meta.url)),
+    },
     now: () => new Date(),
     fetch: (input, init) => fetch(input, init),
     run,
