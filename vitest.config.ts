@@ -12,6 +12,8 @@ export default defineConfig({
   test: {
     // A test of the page names its own environment, since only those need a document.
     include: ['packages/*/src/**/*.test.{ts,tsx}'],
+    // Style sheets are empty in tests, except the tokens, whose values a test checks.
+    css: { include: [/tokens\.css/] },
     // Tests that start git take seconds, not milliseconds, on a busy Windows machine.
     testTimeout: 30_000,
     coverage: {
