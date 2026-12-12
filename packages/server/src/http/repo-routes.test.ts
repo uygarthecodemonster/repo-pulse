@@ -1,0 +1,51 @@
+import type { RepoDetail, RepoList } from '@repo-pulse/shared';
+import { describe, expect, it } from 'vitest';
+import { clone } from '../data/data.test-support.js';
+import { saveClone } from '../git/clone-store.js';
+import { appWithData, UNPUSHED } from './data.test-support.js';
+
+describe('GET /api/v1/repos', () => {
+  it('lists the repositories with their health, the most urgent first', async () => {
+    const response = await appWithData().get('/api/v1/repos');
+    expect(response.status).toBe(200);
+    const { repos } = (await response.json()) as RepoList;
+    expect(repos.map((row) => [row.id, row.needs, row.health.score])).toEqual([
+      ['tidewater/harbor-web', 1, 90],
+      ['rowan-vale/atlas-cli', 1, 90],
+    ]);
+  });
+});
+
+describe('GET /api/v1/repos/:id', () => {
+  it('answers with one repository, whatever the case of its name', async () => {
+    const response = await appWithData().get('/api/v1/repos/Rowan-Vale/Atlas-CLI');
+    expect(response.status).toBe(200);
+    const detail = (await response.json()) as RepoDetail;
+    expect(detail.row.id).toBe('rowan-vale/atlas-cli');
+    expect(detail.needs.map((need) => need.id)).toEqual([UNPUSHED]);
+    expect(detail.clones).toHaveLength(1);
+  });
+
+  it('finds a local-only clone by its folder, keeping the case of the path', async () => {
+    const { db, get } = appWithData();
+    saveClone(
+      db,
+      clone({ repoId: null, path: 'C:\\Code\\Scratch', name: 'Scratch', hasRemote: false }),
+    );
+    const response = await get(`/api/v1/repos/${encodeURIComponent('local:C:\\Code\\Scratch')}`);
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as RepoDetail).row).toMatchObject({
+      relation: 'local',
+      name: 'Scratch',
+    });
+    expect(
+      (await get(`/api/v1/repos/${encodeURIComponent('local:c:\\code\\scratch')}`)).status,
+    ).toBe(404);
+  });
+
+  it('answers 404 for a repository the cache does not know', async () => {
+    const response = await appWithData().get('/api/v1/repos/no/such');
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'not_found' });
+  });
+});

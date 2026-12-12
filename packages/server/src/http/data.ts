@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { systemTimeZone } from '../data/calendar.js';
 import { loadNeeds, loadNeedsList, loadOverview } from '../data/overview.js';
 import { clearItemState, setItemState } from '../db/item-state.js';
+import { addRepoRoutes } from './repo-routes.js';
 
 export interface DataSource {
   db: DatabaseSync;
@@ -21,6 +22,9 @@ export interface DataSource {
   timeZone?: string;
 }
 
+/** The cache and the clock, as every group of routes gets them. */
+export type ResolvedSource = Required<Pick<DataSource, 'db' | 'now' | 'timeZone'>>;
+
 /**
  * The routes a page reads its data from. Every one answers from the cache
  * alone, so none of them can be slowed down or broken by the network.
@@ -29,6 +33,9 @@ export function addDataRoutes(
   app: Hono,
   { db, changed, now = () => new Date(), timeZone = systemTimeZone() }: DataSource,
 ): void {
+  const source = { db, now, timeZone };
+  addRepoRoutes(app, source);
+
   /** The `repo` a request is narrowed to, or null for all of them. */
   const repoOf = (value: string | undefined) =>
     value === undefined || value === '' ? null : value;
