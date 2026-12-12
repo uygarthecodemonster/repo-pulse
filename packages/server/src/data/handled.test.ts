@@ -24,7 +24,7 @@ const state = (itemId: string, createdAt: string, until: string | null = null): 
 });
 const split = (needs: NeedItem[], states: ItemState[]) => {
   const { shown, hidden } = splitHandled(needs, states, NOW);
-  return { shown: shown.map((item) => item.id), hidden: hidden.map((item) => item.id) };
+  return { shown: shown.map((item) => item.id), hidden: hidden.map((item) => item.need.id) };
 };
 
 describe('splitHandled', () => {
@@ -60,5 +60,18 @@ describe('splitHandled', () => {
       shown: ['a'],
       hidden: [],
     });
+  });
+
+  it('says how each hidden item was put away', () => {
+    const tomorrow = new Date(NOW.getTime() + 86_400_000).toISOString();
+    const { hidden } = splitHandled(
+      [need('a', daysAgo(2)), need('b', daysAgo(2))],
+      [state('a', daysAgo(1)), state('b', daysAgo(1), tomorrow)],
+      NOW,
+    );
+    expect(hidden.map(({ state: how, until }) => [how, until])).toEqual([
+      ['dismissed', null],
+      ['snoozed', tomorrow],
+    ]);
   });
 });

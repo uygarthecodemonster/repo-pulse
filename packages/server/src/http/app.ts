@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { LAST_SYNC_KEY, readSyncState } from '../db/sync-state.js';
 import { securityHeaders } from '../security/headers.js';
 import { localOnly, type LocalOnlyOptions } from '../security/local-only.js';
+import { addDataRoutes } from './data.js';
 import { addLiveRoutes, type LiveSource } from './live.js';
 
 export interface AppOptions extends LocalOnlyOptions {
@@ -14,13 +15,25 @@ export interface AppOptions extends LocalOnlyOptions {
   live: LiveSource;
   /** Told about errors a route did not handle. The response never carries their details. */
   onError?: (error: unknown) => void;
+  /** The clock, for tests. */
+  now?: () => Date;
+  /** The time zone the user's days and weeks are counted in. By default the machine's. */
+  timeZone?: string;
 }
 
 /**
  * The HTTP application. Every request passes the local-only check first, and
  * every response, refusals included, leaves with the security headers.
  */
-export function createApp({ db, version, live, onError, ...local }: AppOptions): Hono {
+export function createApp({
+  db,
+  version,
+  live,
+  onError,
+  now,
+  timeZone,
+  ...local
+}: AppOptions): Hono {
   const app = new Hono();
   app.use(securityHeaders());
   app.use(localOnly(local));
@@ -36,6 +49,7 @@ export function createApp({ db, version, live, onError, ...local }: AppOptions):
   });
 
   addLiveRoutes(app, live);
+  addDataRoutes(app, { db, ...(now && { now }), ...(timeZone !== undefined && { timeZone }) });
 
   app.notFound((c) => c.json<ApiError>({ error: 'not_found' }, 404));
   app.onError((error, c) => {

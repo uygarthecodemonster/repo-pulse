@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { NeedItem, Overview } from '@repo-pulse/shared';
+import type { NeedItem, NeedsList, Overview } from '@repo-pulse/shared';
 import { listItemStates } from '../db/item-state.js';
 import { readSyncState } from '../db/sync-state.js';
 import { listClones } from '../git/clone-store.js';
@@ -43,6 +43,16 @@ export function loadNeeds(db: DatabaseSync, now: Date): NeedItem[] {
   });
 }
 
+/** What needs the user, split into what is shown and what they put away. */
+export function loadNeedsList(db: DatabaseSync, now: Date, repo: string | null = null): NeedsList {
+  const { shown, hidden } = splitHandled(loadNeeds(db, now), listItemStates(db), now);
+  if (repo === null) return { needs: shown, hidden };
+  return {
+    needs: shown.filter((need) => need.repo === repo),
+    hidden: hidden.filter((entry) => entry.need.repo === repo),
+  };
+}
+
 /**
  * Builds the overview page from the cache alone. Nothing here waits for the
  * network, which is what lets the page paint at once.
@@ -83,6 +93,6 @@ export function loadOverview(
     done: doneHere,
     fleet: buildFleet({ repos, clones, needs: shown, moving, now }),
     week: buildWeek(doneHere, here(listCommits(db, weekStart)), now, timeZone),
-    hidden: here(hidden).length,
+    hidden: here(hidden.map((entry) => entry.need)).length,
   };
 }

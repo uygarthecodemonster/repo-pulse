@@ -143,3 +143,18 @@ export function countByUrgency(
   for (const need of needs) counts[need.urgency] += 1;
   return counts;
 }
+
+/** Something that needs the user and that they put away for now, or for good. */
+export interface HandledNeed {
+  need: NeedItem;
+  state: 'snoozed' | 'dismissed';
+  /** For a snooze: when it ends. */
+  until: IsoDateTime | null;
+}
+
+/** `GET /api/v1/needs`: what needs the user, and what they put away. */
+export interface NeedsList {
+  /** Ranked, most urgent first. */
+  needs: readonly NeedItem[];
+  hidden: readonly HandledNeed[];
+}
