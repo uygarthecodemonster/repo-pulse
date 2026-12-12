@@ -12,3 +12,4 @@ export * from './api.js';
 export * from './clone.js';
 export * from './repository.js';
 export * from './work.js';
+export * from './ci.js';

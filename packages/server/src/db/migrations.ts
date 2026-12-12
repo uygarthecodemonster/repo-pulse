@@ -114,4 +114,19 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX work_items_by_repo ON work_items (repo);
     `,
   },
+  {
+    version: 5,
+    name: 'workflow runs',
+    sql: `
+      CREATE TABLE ci_runs (
+        id         INTEGER PRIMARY KEY,
+        repo       TEXT NOT NULL,
+        state      TEXT NOT NULL CHECK (state IN ('failing', 'running', 'passing', 'none')),
+        started_at TEXT NOT NULL,
+        data       TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX ci_runs_by_repo ON ci_runs (repo, started_at);
+    `,
+  },
 ];

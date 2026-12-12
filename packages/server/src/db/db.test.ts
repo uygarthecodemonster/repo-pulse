@@ -22,7 +22,14 @@ describe('migrate', () => {
     expect(schemaVersion(db)).toBe(0);
     expect(migrate(db)).toEqual(MIGRATIONS.map((m) => m.version));
     expect(schemaVersion(db)).toBe(MIGRATIONS.length);
-    expect(tables(db)).toEqual(['clones', 'item_state', 'repos', 'sync_state', 'work_items']);
+    expect(tables(db)).toEqual([
+      'ci_runs',
+      'clones',
+      'item_state',
+      'repos',
+      'sync_state',
+      'work_items',
+    ]);
   });
 
   it('does nothing when the schema is already up to date', () => {
