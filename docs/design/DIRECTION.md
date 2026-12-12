@@ -53,6 +53,7 @@ Nothing is shown as a problem unless something can be done about it. Each proble
 - **Read-only, honestly.** repo-pulse never writes to GitHub. An action is a deep link, a command on the clipboard, or a local open. Copying confirms with "Copied".
 - **Handled things leave, with undo.** Snooze, dismiss and mark-as-seen act at once and can be undone. A snoozed thing returns on new activity. There are no confirmation dialogs for reversible actions.
 - **A secret is named, never shown:** its type, file and line.
+- **A decision that belongs to another tool is answered there.** An approval asked by an agent team is a link to the page where it is answered. repo-pulse shows no approve or deny button for anything it does not own.
 
 - Sources: actionable alerts, the four parts of an alert, one primary button, label scent, deep links, undo over confirmation (R16).
 
@@ -111,9 +112,17 @@ The interface always says how old its data is. Reads come from the local cache, 
 
 - Sources: R7.
 
-### P11. Agents get an honest, fixed vocabulary
+### P11. Agents get an honest, fixed vocabulary (changed)
 
 A session is Working, Waiting for you, Done, Failed or Unknown. "Done" is never inferred from silence. Waiting for you outranks everything except a leaked secret. Only metadata is ever shown.
+
+Agents that work in teams add three words, and no new colour:
+
+- **Waiting on its team:** queued or blocked by another agent. It is moving, not the user's problem.
+- **Paused:** held on purpose, by the user or by a budget.
+- **Stalled:** marked as running, with no progress for a while. It is the honest name for silence, and it needs the user.
+
+Whether something is waiting for the user is taken from the tool that manages the team, never guessed from an agent's own state: an agent's question usually goes to its lead first.
 
 - Sources: R8.
 
@@ -351,6 +360,7 @@ The overview is described in full in section 5; the rules it follows are here.
 - **Waiting for you on top**, then working, then recent.
 - **Session row:** state glyph and word, repository, branch, elapsed time, tool-call count. Expanding a row shows its timeline of metadata.
 - Below: agent hours per week, and commits split into likely agent-made and other, labelled as an estimate.
+- **Teams** (later, see [Room for Conductor](#room-for-conductor)): sessions that belong to one mission are one group, drawn as an outline of at most three levels under the mission's name, state and budgets.
 
 ### Weekly review and Settings
 
@@ -396,7 +406,7 @@ Each rule is checkable against a screenshot or the source. Rules marked "changed
 | 31 | An empty state with no status, reason or next step | Say why it is empty and what will appear |
 | 32 | The escape templates: cream with a serif and terracotta; black with one neon accent; zero-radius broadsheet; monospace as costume | One signature element made of data |
 | 33 | A decorative keyboard hint | Hints only where the key works |
-| 34 | Message contents, prompts or tool output from an agent session | Metadata only |
+| 34 | Message contents, prompts or tool output from an agent session, or text an agent wrote | Metadata only: ids, names, states, numbers, times and links |
 | 35 | (new) A problem with no action, or a button that says "View" or "Details" | A verb and its object, to the exact place (R16) |
 | 36 | (new) Red on anything that is not "act now" | Amber for soon, a grey outline for later (R15) |
 | 37 | (new) More than one filled primary button in one area | One primary, the rest outlined or plain (R16) |
@@ -408,6 +418,9 @@ Each rule is checkable against a screenshot or the source. Rules marked "changed
 | 43 | (new) A joke where something is wrong | Plain words (R18) |
 | 44 | (new) A secret's value, anywhere | Its type, file and line (R16) |
 | 45 | (new) An overview that needs reading to tell wrong from moving from done | Three zones that survive a blur (R15) |
+| 46 | (new) A button that approves, answers, starts or stops something another tool owns | A link to the page where it is answered |
+| 47 | (new) A project the user set aside shown as a problem, a gap or a warning | Draw it dimmed, with its pause mark, and count nothing against it |
+| 48 | (new) A budget as a gauge, a ring or a colour alone | Used against the limit, as a number and a bar |
 
 ## 5. The chosen direction
 
@@ -451,9 +464,52 @@ The lowest secondary-text contrast is 5.1:1, on a selected surface.
 
 The sentence, the lit fleet and the three lanes read as one object: the same three colours, in the same order, at three sizes. Everything else stays quiet.
 
+### Room for Conductor
+
+Conductor is a separate project that launches and manages teams of agents across the user's projects. repo-pulse will later be the one place where its work is monitored. **Nothing here is built yet.** This section fixes where each thing goes, so that it lands in the existing page and not beside it. The words follow the integration contract proposed in the Conductor repository (version 1, still a proposal).
+
+**The rule that shapes everything: repo-pulse watches, Conductor acts.** repo-pulse reads Conductor's status and links into it. It never approves, answers, starts or stops anything, and it shows no text an agent wrote. That is the same promise repo-pulse already makes about GitHub.
+
+**No new state, no new colour, no new page.** Every Conductor thing is already one of the three states of work:
+
+| Conductor | Where it goes | How it is drawn |
+|---|---|---|
+| A pending approval or question | Needs you, **now** | A card, like an agent waiting. Evidence: the mission, the agent and the class of risk. Reason: when it will be denied if unanswered. Action: "Answer in Conductor" |
+| A failed mission | Needs you, **soon** | A row. Reason: the fixed code for why it failed. Action: "Open mission" |
+| A stalled mission | Needs you, **soon** | A row. Evidence: time since the last progress. Action: "Open mission" |
+| A mission held at its budget | Needs you, **soon** | A row. Evidence: what was used against which limit. Action: "Open mission" |
+| A result ready to review | Needs you, **soon** | A row, like a review requested. Evidence: files changed and whether checks passed. Action: "Review result" |
+| A running mission | Moving, with the work in flight | One row per mission, not per agent: the turning ring, agents done of total as its bar, spend against its limit, time since the last progress |
+| A mission waiting on its own team, or paused by the user | Moving, below the work in flight | A row with the word and no ring |
+| A finished mission, accepted or merged | Done this week | A row, and one mark in the week's picture, drawn apart from commits like a merge is |
+| A project gone quiet | Needs you, **can wait** | A row with the grey outline. Evidence: how long it has been quiet and what was left open. Actions: "Open in editor", "Set aside" |
+| A project set aside on purpose | The fleet only | A dimmed tile with a pause mark. It raises nothing and counts for nothing |
+
+**Many approvals are one thing.** A team can ask several questions at once. They are grouped by mission into one card ("3 approvals waiting") that links to Conductor's list, so a busy team cannot turn the page red (P2).
+
+**The fleet's unit is a project.** A tile is a project, which today is one repository. A project with a running mission is blue, like any work in flight, and shows how many agents are live. Clicking the tile filters the page to that project, missions included.
+
+**Swarm trees live in the Agents view,** and one click from a mission row. A team is an outline, not a node-and-arrow diagram: the lead, its specialists, their workers, three levels at most, each line with the state glyph and word, the agent's short name, elapsed time and spend. An outline holds twelve agents in twelve lines, reads top to bottom, and works on a phone.
+
+**Budgets are numbers with context (P8).** Each is shown as used against its limit, as text and as a thin bar: spend, tokens, time and agents. Spend is labelled as an estimate. A bar is neutral until the budget holds the mission; then the mission needs the user and is amber. There is no warning colour before that, because a budget that is being used is not a problem.
+
+**Neglect, and setting a project aside.** These are two halves of one thing.
+
+- **Neglect** is a project that has been quiet for longer than its threshold and was not set aside. It is the lowest urgency, it is raised once for a project and not once a day, and it always offers "Set aside" beside its action. It never becomes amber or red by getting older. Quiet is not a failure (P5); the item exists so that a project is quiet on purpose and not by accident.
+- **Set aside** is the user saying "not now". It is stored in repo-pulse's own database and changes nothing anywhere else. It takes effect at once and can be undone (P4). It lasts until a date, or until the user works in the project again, whichever was chosen. While it lasts the project raises nothing, its tile is dimmed, and its quiet weeks are drawn as nothing in every progress picture.
+
+**Freshness (P10).** Conductor's data has its own age, shown beside the sync time. When Conductor is not running the page says "Conductor not connected", keeps the last known missions with their age, and everything else works.
+
+**Links.** Every Conductor object carries its own link, and repo-pulse uses that link as given. The one link repo-pulse builds itself is "Send a team" on a problem or a project, which opens Conductor's new-mission form prefilled and starts nothing. It is never offered for a secret.
+
+What this asks of the code now, before any of it is built: an item's action is a link, a copy or a local open and nothing else; items belong to a project by `owner/name`; and the local API is versioned from its first route.
+
 ### Still open
 
 - **The Orbit picture** is kept as a candidate for the weekly review page, where a picture to look at for a while is the point. It is not part of the overview.
+- **Conductor's read token.** The proposed contract has the user paste a status token into repo-pulse. repo-pulse takes no secret through its interface, so the token should come from an environment variable or the system's credential store, like the Telegram token. To settle with Conductor.
+- **The neglect threshold.** Three weeks is the proposed default, with a setting per project. Whether it should instead follow each project's own rhythm is open.
+- **Words for agent states.** Conductor's draft calls them Working, Your turn, Finished and Uncertain; this document uses Working, Waiting for you, Done, Failed and Unknown. One set has to win before either side ships.
 - **"Go to session"** depends on whether a running agent's terminal can be brought to the front. Until that is tested, the action falls back to copying the resume command (R20).
 
 ## 6. Review checklist
@@ -463,7 +519,7 @@ Every finished view is screenshotted in light, in dark and at phone width, and c
 1. **Blur test.** With a 10px blur, can wrong, moving and done still be told apart, and is what cannot wait the most prominent thing?
 2. **Two-second test.** After a two-second look, can the three counts be reported?
 3. **Action test.** Does every problem on screen show a button that names a verb and its object, and does `Enter` run the selected one?
-4. **Never-do list.** Each of the 45 rules, against the screenshot.
+4. **Never-do list.** Each of the 48 rules, against the screenshot.
 5. **Tokens.** No colour, size, radius or duration outside section 2.
 6. **Red count.** No more than six red things, and each has an action.
 7. **States.** All clear, empty, loading (first sync), stale, rate-limited and error are designed, not defaulted.
