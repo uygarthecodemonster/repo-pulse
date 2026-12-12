@@ -1,0 +1,42 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { API_BASE, API_CONTRACT, type ApiError, type Meta } from '@repo-pulse/shared';
+import { Hono } from 'hono';
+import { LAST_SYNC_KEY, readSyncState } from '../db/sync-state.js';
+import { securityHeaders } from '../security/headers.js';
+import { localOnly, type LocalOnlyOptions } from '../security/local-only.js';
+
+export interface AppOptions extends LocalOnlyOptions {
+  db: DatabaseSync;
+  /** The version of repo-pulse, as reported to clients. */
+  version: string;
+  /** Told about errors a route did not handle. The response never carries their details. */
+  onError?: (error: unknown) => void;
+}
+
+/**
+ * The HTTP application. Every request passes the local-only check first, and
+ * every response, refusals included, leaves with the security headers.
+ */
+export function createApp({ db, version, onError, ...local }: AppOptions): Hono {
+  const app = new Hono();
+  app.use(securityHeaders());
+  app.use(localOnly(local));
+
+  app.get(`${API_BASE}/meta`, (c) => {
+    const lastSyncAt = readSyncState(db, LAST_SYNC_KEY);
+    return c.json<Meta>({
+      name: 'repo-pulse',
+      version,
+      contract: API_CONTRACT,
+      lastSyncAt: typeof lastSyncAt === 'string' ? lastSyncAt : null,
+    });
+  });
+
+  app.notFound((c) => c.json<ApiError>({ error: 'not_found' }, 404));
+  app.onError((error, c) => {
+    // An error message can quote anything, so it is reported here and never sent to the page.
+    onError?.(error);
+    return c.json<ApiError>({ error: 'internal' }, 500);
+  });
+  return app;
+}
