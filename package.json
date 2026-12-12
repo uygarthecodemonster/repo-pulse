@@ -10,13 +10,17 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "tsc -p tsconfig.tools.json && pnpm -r typecheck",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "@vitest/coverage-v8": "^5.1.2",
     "prettier": "^3.10.2",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

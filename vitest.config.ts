@@ -1,0 +1,22 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+const src = (pkg: string) =>
+  fileURLToPath(new URL(`./packages/${pkg}/src/index.ts`, import.meta.url));
+
+export default defineConfig({
+  resolve: {
+    // Tests run against the source of workspace packages, so nothing has to be built first.
+    alias: { '@repo-pulse/shared': src('shared') },
+  },
+  test: {
+    include: ['packages/*/src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['packages/shared/src/**/*.ts', 'packages/server/src/**/*.ts'],
+      exclude: ['**/*.test.ts', '**/*.d.ts'],
+      reporter: ['text-summary', 'html'],
+      thresholds: { lines: 85, functions: 85, branches: 85, statements: 85 },
+    },
+  },
+});
