@@ -1,4 +1,14 @@
 import { useStats, useStatus } from '../lib/queries';
+import {
+  ActiveWeeksChart,
+  CycleTimeChart,
+  HoursChart,
+  LanguagesChart,
+  LinesChart,
+  RepoWeeksChart,
+  ReviewChart,
+  StarsChart,
+} from './charts';
 import { Heatmap } from './heatmap';
 
 const GRID = 'grid grid-cols-3 gap-4 max-md:grid-cols-2 max-sm:grid-cols-1 max-sm:gap-3';
@@ -52,6 +62,16 @@ export function StatsPage() {
       ) : (
         <div className="grid gap-4 max-sm:gap-3">
           <Heatmap heatmap={data.heatmap} />
+          <div className={GRID}>
+            <RepoWeeksChart weekly={data.weekly} />
+            <LinesChart lines={data.lines} />
+            <ActiveWeeksChart stats={data} />
+            <HoursChart hours={data.hours} />
+            <LanguagesChart languages={data.languages} />
+            <CycleTimeChart cycleTime={data.cycleTime} />
+            <ReviewChart review={data.reviewTurnaround} />
+            <StarsChart stars={data.stars} />
+          </div>
         </div>
       )}
     </>
