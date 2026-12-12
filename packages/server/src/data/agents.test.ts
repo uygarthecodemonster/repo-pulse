@@ -165,6 +165,7 @@ describe('buildAgents', () => {
         startedAt: ago(60),
         lastAt: ago(10),
         waitingSince: null,
+        activeSince: ago(30),
         activeMs: 30 * MINUTE,
         turns: 4,
         toolCalls: 29,

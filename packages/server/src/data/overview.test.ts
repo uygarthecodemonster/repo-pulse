@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { saveAgentEvent } from '../claude/live-store.js';
+import { saveSession } from '../claude/session-store.js';
+import { emptyTally } from '../claude/tally.js';
 import { setItemState } from '../db/item-state.js';
 import { openDatabase } from '../db/open.js';
 import { writeSyncState } from '../db/sync-state.js';
@@ -88,6 +91,58 @@ describe('loadOverview', () => {
       ['scratch', 'quiet'],
       ['tinycron', 'asleep'],
     ]);
+  });
+
+  it('shows an agent that waits under needs, and one at work under moving', () => {
+    const db = openDatabase(':memory:');
+    saveClone(db, clone({ path: '/work/atlas-cli' }));
+    const minutesAgo = (minutes: number) =>
+      new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const session = (id: string, lastAt: string) => {
+      saveSession(db, {
+        file: `/claude/projects/x/${id}.jsonl`,
+        id,
+        size: 1,
+        modifiedMs: 1,
+        readTo: 1,
+        withTitles: false,
+        tally: {
+          ...emptyTally(),
+          cwd: '/work/atlas-cli/src',
+          startedAt: minutesAgo(60),
+          lastAt,
+          last: 'tool-use',
+          tools: { Bash: 2 },
+          spans: [{ from: minutesAgo(60), to: lastAt, cwd: '/work/atlas-cli/src' }],
+        },
+      });
+    };
+    session('asking', minutesAgo(10));
+    session('busy', minutesAgo(1));
+    session('quiet', minutesAgo(45));
+    saveAgentEvent(
+      db,
+      { event: 'waiting', session: 'asking', cwd: '/work/atlas-cli/src' },
+      new Date(minutesAgo(9)),
+    );
+    // A hook that spoke long ago of a session that has moved on since.
+    saveAgentEvent(
+      db,
+      { event: 'waiting', session: 'busy', cwd: '/work/atlas-cli/src' },
+      new Date(minutesAgo(30)),
+    );
+
+    const overview = loadOverview(db, { now: NOW, timeZone: 'UTC' });
+    expect(overview.needs.map((need) => [need.id, need.repo, need.since])).toEqual([
+      ['agent-waiting:asking', 'rowan-vale/atlas-cli', minutesAgo(9)],
+    ]);
+    expect(overview.moving.map((item) => [item.id, item.detail])).toEqual([
+      ['agent-working:busy', '2 tool calls so far'],
+    ]);
+    expect(overview.fleet.find((tile) => tile.repo === 'rowan-vale/atlas-cli')).toMatchObject({
+      state: 'now',
+      needs: 1,
+    });
   });
 
   it('hides what the user put away, without letting it reappear as moving', () => {

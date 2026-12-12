@@ -41,6 +41,8 @@ export interface AgentSession {
   lastAt: IsoDateTime;
   /** Since when it has been waiting for the user, or null when it is not. */
   waitingSince: IsoDateTime | null;
+  /** When its latest stretch of activity began. */
+  activeSince: IsoDateTime;
   /** How long it was active, in milliseconds. Pauses of more than a few minutes are left out. */
   activeMs: number;
   /** Prompts typed by a person. */

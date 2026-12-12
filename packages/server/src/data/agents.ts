@@ -1,180 +1,25 @@
-import type {
-  Agents,
-  AgentSession,
-  AgentState,
-  AgentTimelineRow,
-  AgentWeek,
-  Commit,
-  TrackedClone,
-} from '@repo-pulse/shared';
+import type { Agents, AgentTimelineRow, AgentWeek, Commit, TrackedClone } from '@repo-pulse/shared';
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
-import { activeMs, emptyTally, totalTokens, type Span, type Tally } from '../claude/tally.js';
+import type { Span } from '../claude/tally.js';
+import {
+  allSessions,
+  describeSessions,
+  placeFinder,
+  RECENT_DAYS,
+  type Place,
+} from './agent-sessions.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
-import { cloneRepoId } from './needs.js';
 import { WEEKS } from './stats.js';
+
+export { cloneOfFolder, folderName, MAX_SESSIONS, sessionState } from './agent-sessions.js';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** A session that wrote something this recently is taken to be at work. */
-export const WORKING_WINDOW_MS = 3 * MINUTE;
-/** The sessions list and the timeline cover this many days. */
-export const RECENT_DAYS = 7;
-/** At most this many sessions are listed. */
-export const MAX_SESSIONS = 60;
 /** A commit this soon after a session ran `git commit`, or was active, is taken to be the agent's. */
 export const COMMIT_SLACK_MS = 2 * MINUTE;
-/** A session that asked for the user this long ago and was never heard of again is no longer taken to be waiting. */
-export const WAITING_EXPIRES_MS = 12 * HOUR;
-/** The clocks of a hook and of a transcript are the same machine's, a moment apart. */
-const SAME_MOMENT_MS = 2000;
-const TOP_TOOLS = 5;
-
-/**
- * What a session is doing. A hook, where the user installed them, says so
- * the moment it happens, and is believed until the transcript shows that
- * the session has moved on since.
- *
- * Without a hook the transcript alone speaks. A session that finished its
- * turn is done and one whose request failed has failed. One that wrote
- * something a moment ago is working. Anything else is unknown: a session
- * that went quiet in the middle of its work may be waiting for a
- * permission, running something long, or gone, and the transcript cannot
- * tell which.
- */
-export function sessionState(
-  tally: Pick<Tally, 'last' | 'lastAt'>,
-  now: Date,
-  live: Pick<AgentLive, 'event' | 'at'> | null = null,
-): AgentState {
-  if (live !== null) {
-    const at = Date.parse(live.at);
-    const age = now.getTime() - at;
-    const newest = tally.lastAt === null || at >= Date.parse(tally.lastAt) - SAME_MOMENT_MS;
-    if (newest && live.event === 'waiting') {
-      return age <= WAITING_EXPIRES_MS ? 'waiting' : 'unknown';
-    }
-    if (newest && live.event === 'stopped' && tally.last !== 'error') return 'done';
-    if (newest && live.event === 'active' && age <= WORKING_WINDOW_MS) return 'working';
-  }
-  if (tally.last === 'error') return 'failed';
-  if (tally.last === 'end-turn') return 'done';
-  if (tally.lastAt !== null && now.getTime() - Date.parse(tally.lastAt) <= WORKING_WINDOW_MS) {
-    return 'working';
-  }
-  return 'unknown';
-}
-
-/** A folder in a form two spellings of it share: forward slashes, no slash at the end, and no case on Windows. */
-function folderKey(folder: string): string {
-  const slashed = folder.replaceAll('\\', '/').replace(/\/+$/, '');
-  return /^[a-z]:/i.test(slashed) ? slashed.toLowerCase() : slashed;
-}
-
-/** The last part of a folder's path. */
-export function folderName(folder: string): string {
-  return folderKey(folder).split('/').at(-1) ?? folder;
-}
-
-/**
- * Finds the clone a folder belongs to: the clone itself, or one it lies
- * inside, which covers subfolders and the worktrees agents make inside a
- * repository. The innermost clone wins.
- */
-export function cloneOfFolder(
-  clones: readonly TrackedClone[],
-  folder: string | null,
-): TrackedClone | null {
-  if (folder === null) return null;
-  const key = folderKey(folder);
-  let best: TrackedClone | null = null;
-  for (const clone of clones) {
-    const root = folderKey(clone.path);
-    if (key !== root && !key.startsWith(`${root}/`)) continue;
-    if (best === null || root.length > folderKey(best.path).length) best = clone;
-  }
-  return best;
-}
-
-interface Place {
-  repo: string | null;
-  name: string;
-}
-
-/** Looks folders up once each: a session names the same few folders thousands of times. */
-function placeFinder(clones: readonly TrackedClone[]): (folder: string | null) => Place {
-  const known = new Map<string, Place>();
-  return (folder) => {
-    const key = folder ?? '';
-    let place = known.get(key);
-    if (place === undefined) {
-      const clone = cloneOfFolder(clones, folder);
-      place =
-        clone === null
-          ? { repo: null, name: folder === null ? 'Unknown folder' : folderName(folder) }
-          : { repo: cloneRepoId(clone), name: clone.repoId?.split('/').at(-1) ?? clone.name };
-      known.set(key, place);
-    }
-    return place;
-  };
-}
-
-const STATE_ORDER: Record<AgentState, number> = {
-  waiting: 0,
-  working: 1,
-  failed: 2,
-  unknown: 2,
-  done: 2,
-};
-
-function describeSession(
-  session: StoredSession,
-  place: Place,
-  now: Date,
-  live: AgentLive | null,
-): AgentSession | null {
-  const { tally } = session;
-  if (tally.startedAt === null || tally.lastAt === null) return null;
-  const tools = Object.entries(tally.tools)
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  const tokens = totalTokens(tally);
-  const input = tokens.input + tokens.cacheRead + tokens.cacheWrite;
-  const state = sessionState(tally, now, live);
-  return {
-    id: session.id,
-    state,
-    repo: place.repo,
-    name: place.name,
-    folder: tally.cwd ?? '',
-    branch: tally.branch,
-    startedAt: tally.startedAt,
-    lastAt: tally.lastAt,
-    waitingSince: state === 'waiting' && live !== null ? live.at : null,
-    activeMs: activeMs(tally),
-    turns: tally.turns,
-    toolCalls: tools.reduce((sum, tool) => sum + tool.count, 0),
-    tools: tools.slice(0, TOP_TOOLS),
-    tokens: input + tokens.output > 0 ? { input, output: tokens.output } : null,
-    commits: tally.commits.length,
-    title: tally.title,
-    resume: `claude --resume ${session.id}`,
-  };
-}
-
-function sessionOfEvent(event: AgentLive): StoredSession {
-  return {
-    file: '',
-    id: event.session,
-    size: 0,
-    modifiedMs: 0,
-    readTo: 0,
-    withTitles: false,
-    tally: { ...emptyTally(), cwd: event.cwd, startedAt: event.at, lastAt: event.at },
-  };
-}
 
 /** The times around which a commit in one repository is taken to be an agent's. */
 interface AgentTimes {
@@ -255,24 +100,8 @@ export function buildAgents({
 }: AgentsInput): Agents {
   const placeOf = placeFinder(clones);
   const recentFrom = now.getTime() - RECENT_DAYS * DAY;
-  const liveOf = new Map(live.map((event) => [event.session, event]));
-
-  // A session a hook spoke of before its transcript was read is listed with what the hook said.
-  const known = new Set(read.map((session) => session.id));
-  const sessions = [
-    ...read,
-    ...live.filter((event) => !known.has(event.session)).map(sessionOfEvent),
-  ];
-
-  const listed = sessions
-    .filter((session) => Date.parse(session.tally.lastAt ?? '') >= recentFrom)
-    .flatMap(
-      (session) =>
-        describeSession(session, placeOf(session.tally.cwd), now, liveOf.get(session.id) ?? null) ??
-        [],
-    )
-    .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.lastAt.localeCompare(a.lastAt))
-    .slice(0, MAX_SESSIONS);
+  const sessions = allSessions({ sessions: read, live });
+  const listed = describeSessions({ sessions: read, live, clones, now });
 
   // Weeks, on the user's calendar.
   const thisWeek = mondayOf(localDay(now, timeZone));

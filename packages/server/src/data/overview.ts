@@ -12,7 +12,7 @@ import { buildDone, buildWeek } from './done.js';
 import { buildFleet } from './fleet.js';
 import { splitHandled } from './handled.js';
 import { buildMoving } from './moving.js';
-import { cachedViewer, loadNeeds } from './load-needs.js';
+import { cachedViewer, loadAgentSessions, loadNeeds } from './load-needs.js';
 import { listCleared } from './need-log.js';
 
 export { cachedViewer, loadNeeds, loadNeedsList } from './load-needs.js';
@@ -44,7 +44,8 @@ export function loadOverview(
   const all = loadNeeds(db, now);
   const { shown, hidden } = splitHandled(all, listItemStates(db), now);
   // Built from every need, so that a snoozed item does not reappear as moving.
-  const moving = buildMoving({ pullRequests, clones, runs, needs: all, now });
+  const agents = loadAgentSessions(db, now, clones);
+  const moving = buildMoving({ pullRequests, clones, runs, needs: all, agents, now });
   const done = buildDone({
     viewer,
     pullRequests,

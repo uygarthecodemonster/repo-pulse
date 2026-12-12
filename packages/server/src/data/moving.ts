@@ -1,5 +1,6 @@
 import {
   MOVING_KINDS,
+  type AgentSession,
   type CiRun,
   type MovingItem,
   type NeedItem,
@@ -15,6 +16,8 @@ export interface MovingInput {
   runs: readonly CiRun[];
   /** What already needs the user: nothing is shown in two states at once. */
   needs: readonly NeedItem[];
+  /** The sessions of coding agents, when there are any. Only the ones at work matter here. */
+  agents?: readonly AgentSession[];
   now: Date;
 }
 
@@ -26,12 +29,36 @@ const plural = (count: number, word: string) => `${String(count)} ${word}${count
 
 /**
  * Work in flight, and work that waits on someone other than the user:
- * running CI first, then the user's pull requests that are with reviewers,
+ * agents at work and running CI first, then the user's pull requests that are with reviewers,
  * then local work that is still fresh.
  */
-export function buildMoving({ pullRequests, clones, runs, needs, now }: MovingInput): MovingItem[] {
+export function buildMoving({
+  pullRequests,
+  clones,
+  runs,
+  needs,
+  agents = [],
+  now,
+}: MovingInput): MovingItem[] {
   const needed = new Set(needs.map((need) => need.id.slice(need.id.indexOf(':') + 1)));
   const items: MovingItem[] = [];
+
+  for (const agent of agents) {
+    if (agent.state !== 'working') continue;
+    items.push({
+      id: `agent-working:${agent.id}`,
+      kind: 'agent-working',
+      repo: agent.repo ?? `local:${agent.folder}`,
+      title:
+        agent.title ??
+        (agent.branch === null ? 'Agent at work' : `Agent at work on ${agent.branch}`),
+      detail: `${plural(agent.toolCalls, 'tool call')} so far`,
+      since: agent.activeSince,
+      // An agent does not say how far along it is.
+      progress: null,
+      url: null,
+    });
+  }
 
   for (const run of runs) {
     const elapsed = now.getTime() - Date.parse(run.startedAt);

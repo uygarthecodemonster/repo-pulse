@@ -1,6 +1,6 @@
 import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { clone, daysAgo, issue, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
+import { agent, clone, daysAgo, issue, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
 import {
   buildNeeds,
   cloneRepoId,
@@ -38,6 +38,83 @@ const comment = (author: string, typename = 'User') => ({
   ],
 });
 const url = 'https://github.com/tidewater/harbor-web/pull/482';
+
+describe('an agent waiting for the user', () => {
+  const since = new Date(NOW.getTime() - 4 * 60_000).toISOString();
+
+  it('needs the user now, and leads to where the session runs', () => {
+    expect(only({ agents: [agent({ state: 'waiting', waitingSince: since })] })).toEqual({
+      id: 'agent-waiting:session-1',
+      kind: 'agent-waiting',
+      urgency: 'now',
+      repo: 'rowan-vale/atlas-cli',
+      title: 'Agent waiting in atlas-cli',
+      evidence:
+        'A Claude Code session on feature/search stopped to ask for a permission or an answer.',
+      risk: 'It does nothing until you answer.',
+      since,
+      primary: {
+        label: 'Open in editor',
+        method: 'editor',
+        target: 'vscode://file/C:/code/atlas-cli',
+      },
+      more: [{ label: 'Copy resume command', method: 'copy', target: 'claude --resume session-1' }],
+    });
+  });
+
+  it('is filed under its folder when it is in no known clone, and shows its title when titles are on', () => {
+    const need = only({
+      agents: [
+        agent({
+          state: 'waiting',
+          waitingSince: since,
+          repo: null,
+          name: 'scratch',
+          folder: '/tmp/scratch',
+          branch: null,
+          title: 'Tidy the notes',
+        }),
+      ],
+    });
+    expect(need).toMatchObject({
+      repo: 'local:/tmp/scratch',
+      title: 'Tidy the notes',
+      evidence: 'A Claude Code session stopped to ask for a permission or an answer.',
+    });
+    const nowhere = only({
+      agents: [agent({ state: 'waiting', waitingSince: since, folder: '' })],
+    });
+    expect(nowhere.primary).toEqual({
+      label: 'Copy resume command',
+      method: 'copy',
+      target: 'claude --resume session-1',
+    });
+    expect(nowhere.more).toEqual([]);
+  });
+
+  it('is not a need while the agent works, is done, or went quiet', () => {
+    expect(
+      needs({
+        agents: [
+          agent({ state: 'working' }),
+          agent({ state: 'done' }),
+          agent({ state: 'unknown' }),
+          agent({ state: 'failed' }),
+          agent({ state: 'waiting', waitingSince: null }),
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('comes before everything else that needs the user now', () => {
+    const ranked = needs({
+      agents: [agent({ state: 'waiting', waitingSince: since })],
+      pullRequests: [pr({ mergeable: 'CONFLICTING' })],
+    });
+    expect(ranked[0]?.kind).toBe('agent-waiting');
+    expect(ranked.length).toBeGreaterThan(1);
+  });
+});
 
 describe('a review requested from the user', () => {
   const requested = (days: number) =>

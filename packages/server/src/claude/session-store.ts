@@ -58,6 +58,15 @@ export function listSessions(db: DatabaseSync, since: Date): StoredSession[] {
     });
 }
 
+/** The sessions with these ids, for when only a few are asked about. */
+export function listSessionsById(db: DatabaseSync, ids: readonly string[]): StoredSession[] {
+  const one = db.prepare('SELECT * FROM agent_sessions WHERE id = ? ORDER BY last_at DESC LIMIT 1');
+  return [...new Set(ids)].flatMap((id) => {
+    const row = one.get(id);
+    return row === undefined ? [] : [fromRow(row)];
+  });
+}
+
 /** How many transcript files held nothing this version of repo-pulse could read. */
 export function countUnrecognised(db: DatabaseSync): number {
   const row = db

@@ -2,6 +2,7 @@ import {
   compareUrgency,
   NEED_KINDS,
   type Action,
+  type AgentSession,
   type CiRun,
   type Issue,
   type NeedItem,
@@ -34,6 +35,8 @@ export interface NeedsInput {
   clones: readonly TrackedClone[];
   repos: readonly Repository[];
   runs: readonly CiRun[];
+  /** The sessions of coding agents, when there are any. Only the ones waiting for the user matter here. */
+  agents?: readonly AgentSession[];
   now: Date;
 }
 
@@ -71,6 +74,7 @@ const CHECK_WORDS = {
  */
 export function buildNeeds(input: NeedsInput): NeedItem[] {
   const needs = [
+    ...(input.agents ?? []).flatMap(agentNeeds),
     ...input.pullRequests.flatMap((pr) => pullRequestNeeds(pr, input)),
     ...input.issues.flatMap((issue) => issueNeeds(issue, input)),
     ...input.clones.flatMap((clone) => cloneNeeds(clone, input.now)),
@@ -88,6 +92,32 @@ export function rankNeeds(needs: readonly NeedItem[]): NeedItem[] {
       a.since.localeCompare(b.since) ||
       a.id.localeCompare(b.id),
   );
+}
+
+/** An agent that stopped in the middle of its work to ask the user for a permission or an answer. */
+function agentNeeds(agent: AgentSession): NeedItem[] {
+  if (agent.state !== 'waiting' || agent.waitingSince === null) return [];
+  const resume = copy('Copy resume command', agent.resume);
+  const editor: Action = {
+    label: 'Open in editor',
+    method: 'editor',
+    target: editorLink(agent.folder),
+  };
+  return [
+    {
+      id: `agent-waiting:${agent.id}`,
+      kind: 'agent-waiting',
+      urgency: 'now',
+      repo: agent.repo ?? `local:${agent.folder}`,
+      title: agent.title ?? `Agent waiting in ${agent.name}`,
+      evidence: `A Claude Code session${agent.branch === null ? '' : ` on ${agent.branch}`} stopped to ask for a permission or an answer.`,
+      risk: 'It does nothing until you answer.',
+      since: agent.waitingSince,
+      // The session waits in the terminal it runs in, which is most often the editor's.
+      primary: agent.folder === '' ? resume : editor,
+      more: agent.folder === '' ? [] : [resume],
+    },
+  ];
 }
 
 function pullRequestNeeds(pr: PullRequest, { viewer, runs, now }: NeedsInput): NeedItem[] {

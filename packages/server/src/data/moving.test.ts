@@ -1,6 +1,6 @@
 import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { clone, daysAgo, NOW, pr, run } from './data.test-support.js';
+import { agent, clone, daysAgo, NOW, pr, run } from './data.test-support.js';
 import { buildMoving, type MovingInput } from './moving.js';
 import { buildNeeds } from './needs.js';
 
@@ -21,6 +21,49 @@ const finished = (id: number, seconds: number) =>
     run_started_at: daysAgo(id),
     updated_at: new Date(Date.parse(daysAgo(id)) + seconds * 1000).toISOString(),
   });
+
+describe('agents at work', () => {
+  it('are in flight, before running CI, with what they have done so far', () => {
+    const items = moving({
+      agents: [
+        agent(),
+        agent({
+          id: 'session-2',
+          toolCalls: 1,
+          branch: null,
+          repo: null,
+          folder: '/tmp/scratch',
+          title: 'Tidy the notes',
+        }),
+        agent({ id: 'waiting', state: 'waiting' }),
+        agent({ id: 'done', state: 'done' }),
+        agent({ id: 'quiet', state: 'unknown' }),
+      ],
+      runs: [running(1, 2)],
+    });
+    expect(items.map((item) => item.kind)).toEqual([
+      'agent-working',
+      'agent-working',
+      'ci-running',
+    ]);
+    expect(items[0]).toEqual({
+      id: 'agent-working:session-1',
+      kind: 'agent-working',
+      repo: 'rowan-vale/atlas-cli',
+      title: 'Agent at work on feature/search',
+      detail: '31 tool calls so far',
+      since: minutesAgo(20),
+      progress: null,
+      url: null,
+    });
+    expect(items.find((item) => item.id === 'agent-working:session-2')).toMatchObject({
+      repo: 'local:/tmp/scratch',
+      title: 'Tidy the notes',
+      detail: '1 tool call so far',
+    });
+    expect(moving({ agents: [agent({ branch: null })] })[0]?.title).toBe('Agent at work');
+  });
+});
 
 describe('a running workflow', () => {
   it('is moving, with how far along it is when its usual duration is known', () => {

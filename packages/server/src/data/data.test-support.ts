@@ -1,4 +1,11 @@
-import type { Involvement, Issue, PullRequest, Repository, TrackedClone } from '@repo-pulse/shared';
+import type {
+  AgentSession,
+  Involvement,
+  Issue,
+  PullRequest,
+  Repository,
+  TrackedClone,
+} from '@repo-pulse/shared';
 import { mapRun, type RunNode } from '../github/ci-runs.js';
 import { runNode } from '../github/ci.test-support.js';
 import { mapRepo, type RepoNode } from '../github/repos-query.js';
@@ -72,6 +79,31 @@ export function run(node: Partial<RunNode> = {}, repoId = 'rowan-vale/atlas-cli'
 }
 
 /** A clean clone of a GitHub repository, on `main`, in step with its upstream. */
+/** An agent session as the page shows it: by default one at work in the clone of `atlas-cli`. */
+export function agent(changes: Partial<AgentSession> = {}): AgentSession {
+  return {
+    id: 'session-1',
+    state: 'working',
+    repo: 'rowan-vale/atlas-cli',
+    name: 'atlas-cli',
+    folder: 'C:\\code\\atlas-cli',
+    branch: 'feature/search',
+    startedAt: daysAgo(1),
+    lastAt: NOW.toISOString(),
+    waitingSince: null,
+    activeSince: new Date(NOW.getTime() - 20 * 60_000).toISOString(),
+    activeMs: 3_600_000,
+    turns: 4,
+    toolCalls: 31,
+    tools: [{ name: 'Bash', count: 31 }],
+    tokens: null,
+    commits: 0,
+    title: null,
+    resume: 'claude --resume session-1',
+    ...changes,
+  };
+}
+
 export function clone(changes: Partial<TrackedClone> = {}): TrackedClone {
   return {
     path: 'C:\\code\\atlas-cli',
