@@ -129,4 +129,21 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX ci_runs_by_repo ON ci_runs (repo, started_at);
     `,
   },
+  {
+    version: 6,
+    name: 'commits by the user',
+    sql: `
+      -- Numbers only: no commit message and no file name is stored.
+      CREATE TABLE commits (
+        repo      TEXT NOT NULL,
+        oid       TEXT NOT NULL,
+        at        TEXT NOT NULL,
+        additions INTEGER NOT NULL,
+        deletions INTEGER NOT NULL,
+        PRIMARY KEY (repo, oid)
+      ) STRICT, WITHOUT ROWID;
+
+      CREATE INDEX commits_by_time ON commits (at);
+    `,
+  },
 ];

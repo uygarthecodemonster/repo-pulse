@@ -25,6 +25,7 @@ describe('migrate', () => {
     expect(tables(db)).toEqual([
       'ci_runs',
       'clones',
+      'commits',
       'item_state',
       'repos',
       'sync_state',
