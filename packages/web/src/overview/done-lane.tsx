@@ -33,8 +33,17 @@ const COLUMN = BRICKS_PER_ROW * STEP - GAP;
  * It only grows. A quiet day is an empty place, not a zero, and the days to
  * come are not drawn at all.
  */
-function Bricks({ week, now }: { week: readonly WeekDay[]; now: Date }) {
-  const days = brickDays(week, localDay(now));
+export interface BricksProps {
+  week: readonly WeekDay[];
+  now: Date;
+  /** For a week that is over: no day of it is today, and it is not "since Monday". */
+  past?: boolean;
+  className?: string;
+}
+
+export function Bricks({ week, now, past = false, className }: BricksProps) {
+  // No day of a week that is over is later than the last day there can be.
+  const days = brickDays(week, past ? '9999-12-31' : localDay(now));
   const totals = weekTotals(week);
   const rows = Math.max(2, ...days.map((day) => Math.ceil(day.bricks.length / BRICKS_PER_ROW)));
   const height = rows * STEP - GAP;
@@ -56,10 +65,12 @@ function Bricks({ week, now }: { week: readonly WeekDay[]; now: Date }) {
   ).filter(([, count]) => count > 0);
 
   return (
-    <figure className="mb-2 rounded-lg bg-surface px-4 py-3">
-      <figcaption className="mb-3 text-sm font-semibold">Built this week</figcaption>
+    <figure className={cn('rounded-lg bg-surface px-4 py-3', className)}>
+      <figcaption className="mb-3 text-sm font-semibold">
+        {past ? 'Built that week' : 'Built this week'}
+      </figcaption>
       <ol
-        aria-label={`Since Monday: ${said}.`}
+        aria-label={`${past ? 'From Monday to Sunday' : 'Since Monday'}: ${said}.`}
         className="grid grid-cols-7 items-end gap-x-3 max-sm:gap-x-2"
       >
         {days.map((day) => (
@@ -142,7 +153,7 @@ export function DoneLane({ done, week, filtered, allHref = '/activity?me=1', now
             : `Across ${plural(repos, 'repository', 'repositories')}`
       }
     >
-      {week !== undefined && <Bricks week={week} now={now} />}
+      {week !== undefined && <Bricks week={week} now={now} className="mb-2" />}
       {shown.length > 0 && (
         <ul className="rounded-lg bg-surface py-1">
           {shown.map((item) => (

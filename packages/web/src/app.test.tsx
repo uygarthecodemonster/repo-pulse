@@ -198,4 +198,15 @@ describe('AppRoutes', () => {
     expect(screen.getByRole('heading', { name: 'There is no view at this address' })).toBeDefined();
     expect(screen.getByRole('link', { name: 'Go to the overview' }).getAttribute('href')).toBe('/');
   });
+
+  it('has the weekly review among its views', async () => {
+    fakeServer({ '/api/v1/status': status() });
+    renderPage(<AppRoutes />, { at: '/review' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Weekly review' })).toBeDefined();
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Review' })
+        .some((link) => link.getAttribute('aria-current') === 'page'),
+    ).toBe(true);
+  });
 });

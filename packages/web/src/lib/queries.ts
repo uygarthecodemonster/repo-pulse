@@ -12,6 +12,7 @@ import type {
   Settings,
   Stats,
   SyncStatus,
+  WeeklyReview,
 } from '@repo-pulse/shared';
 import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiFailure, getJson, postJson } from './api';
@@ -93,6 +94,14 @@ export function useStats() {
 }
 
 /** What the coding agents are doing and have done. */
+/** One week looked back on: the running one, or one a few weeks before it. */
+export function useReview(back: number) {
+  return useQuery({
+    queryKey: [...DATA, 'review', back],
+    queryFn: () => getJson<WeeklyReview>(back === 0 ? '/review' : `/review?back=${String(back)}`),
+  });
+}
+
 export function useAgents() {
   return useQuery({ queryKey: [...DATA, 'agents'], queryFn: () => getJson<Agents>('/agents') });
 }

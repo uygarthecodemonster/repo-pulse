@@ -8,6 +8,7 @@ import { createQueryClient } from './lib/queries';
 import { OverviewPage } from './overview/overview';
 import { RepoPage } from './repo/repo';
 import { ReposPage } from './repos/repos';
+import { ReviewPage } from './review/review';
 import { SettingsPage } from './settings/settings';
 import { StatsPage } from './stats/stats';
 import { NotFound, Shell, type View } from './shell/shell';
@@ -20,6 +21,7 @@ export const VIEWS: readonly View[] = [
   { to: '/agents', label: 'Agents', goKey: 'c' },
   { to: '/activity', label: 'Activity', goKey: 'a' },
   { to: '/stats', label: 'Statistics', goKey: 's' },
+  { to: '/review', label: 'Review', goKey: 'w' },
   { to: '/settings', label: 'Settings', goKey: ',' },
 ];
 
@@ -34,6 +36,7 @@ export function AppRoutes() {
         <Route path="agents" element={<AgentsPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="stats" element={<StatsPage />} />
+        <Route path="review" element={<ReviewPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
