@@ -158,6 +158,28 @@
   }
 }
 
+@layer components {
+  /* A dialog sits in the browser's top layer, over a dimmed page. No blur. */
+  dialog.dialog {
+    margin: 12vh auto auto;
+    width: min(640px, calc(100vw - 32px));
+    max-height: 76vh;
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    color: var(--fg);
+    box-shadow: var(--elevation-dialog);
+  }
+  dialog.dialog::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+  dialog.dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
 /* Code-like strings only: repository and branch names, hashes, paths, commands, keys. */
 @utility mono {
   font-family: var(--font-mono);
