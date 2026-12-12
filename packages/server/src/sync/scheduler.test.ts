@@ -78,6 +78,18 @@ describe('Scheduler', () => {
     expect([local.state.runs, needs.state.runs]).toEqual([3, 2]);
   });
 
+  it('runs one task ahead of its time when asked, and leaves the others', async () => {
+    const local = task('local', 30_000);
+    const needs = task('needs', 60_000, true);
+    const { scheduler } = setup([local.definition, needs.definition]);
+    await scheduler.tick();
+
+    await scheduler.runSoon('local');
+    expect([local.state.runs, needs.state.runs]).toEqual([2, 1]);
+    await scheduler.runSoon('nothing-by-that-name');
+    expect([local.state.runs, needs.state.runs]).toEqual([2, 1]);
+  });
+
   it('publishes what changed, once per kind, and nothing when nothing changed', async () => {
     const local = task('local', 30_000);
     const { scheduler, advance, changes } = setup([local.definition]);

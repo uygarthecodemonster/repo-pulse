@@ -94,6 +94,13 @@ export class Scheduler {
     await this.tick();
   }
 
+  /** Makes one task due now, for when something says its data has changed. Unknown names do nothing. */
+  async runSoon(name: string): Promise<void> {
+    if (!this.#tasks.some((task) => task.name === name)) return;
+    this.#due.delete(name);
+    await this.tick();
+  }
+
   status(): SyncStatus {
     const waiting = this.#githubBlockedUntil > this.#now().getTime();
     return {

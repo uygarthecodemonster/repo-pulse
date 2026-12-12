@@ -7,6 +7,7 @@ import { trackNeeds } from './data/track-needs.js';
 import { seedDemo } from './demo/seed.js';
 import { databaseFile, openDatabase } from './db/open.js';
 import { LAST_SYNC_KEY, readSyncState, writeSyncState } from './db/sync-state.js';
+import { listClones } from './git/clone-store.js';
 import { GitHubSession } from './github/session.js';
 import { resolveToken } from './github/token.js';
 import { createApp } from './http/app.js';
@@ -14,6 +15,7 @@ import { listen, type RunningServer } from './http/listen.js';
 import { Bus } from './sync/bus.js';
 import { Scheduler, type SyncTask } from './sync/scheduler.js';
 import { createSyncTasks } from './sync/tasks.js';
+import { CloneWatcher } from './sync/watch.js';
 
 export interface ServerOptions {
   config: Config;
@@ -122,6 +124,16 @@ export async function startServer({
   }
   // Before the sync starts, so that the first thing it changes is compared with what was there.
   const stopTracking = trackNeeds({ db, bus, ...(onError && { onError }) });
+
+  // A commit, a checkout or a push shows at once: git's own folders are watched, and a change starts the local scan.
+  const watcher = demo
+    ? null
+    : new CloneWatcher({ onChange: () => void scheduler.runSoon('local') });
+  const watchClones = () => watcher?.update(listClones(db).map((clone) => clone.path));
+  const stopWatching = bus.subscribe((event) => {
+    if (event.type === 'changed' && event.topics.includes('clones')) watchClones();
+  });
+  watchClones();
   scheduler.start();
 
   return {
@@ -129,6 +141,8 @@ export async function startServer({
     scheduler,
     close: async () => {
       scheduler.stop();
+      stopWatching();
+      watcher?.close();
       stopTracking();
       await running.close();
       // A sync that is still running finishes against a closed cache and fails quietly.

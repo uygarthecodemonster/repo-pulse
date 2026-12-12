@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Overview, Settings, SyncStatus } from '@repo-pulse/shared';
+import type { Overview, RepoList, RepoRow, Settings, SyncStatus } from '@repo-pulse/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defaultConfig } from './config/schema.js';
 import { TempRepos } from './git/temp-repo.test-support.js';
@@ -77,6 +77,41 @@ describe('startServer', () => {
         value: [path.join(repos.root, 'projects')],
         source: 'default',
       });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('shows a commit at once, long before the next scan is due', async () => {
+    const clone = repos.init('watched/sample');
+    const slow = config();
+    slow.scan.roots = [path.join(repos.root, 'watched')];
+    // An hour between scans: only the watcher can make the next one happen in time.
+    slow.sync.local = 3600;
+    const server = await startServer({
+      config: slow,
+      dataDir: ':memory:',
+      version: '1',
+      port: 0,
+      session: signedOut(),
+    });
+    const rows = async () =>
+      (JSON.parse((await get(server, '/api/v1/repos')).body) as RepoList).repos;
+    const until = async (done: (local: RepoRow['local']) => boolean) => {
+      for (let attempt = 0; attempt < 300; attempt++) {
+        const local = (await rows())[0]?.local ?? null;
+        if (done(local)) return local;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error('the clone never got there');
+    };
+    try {
+      expect(await until((local) => local !== null)).toMatchObject({ changed: 0, untracked: 0 });
+      // The system needs a moment before it reports changes for a new watch.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      repos.write(clone, 'notes.md', 'one\n');
+      repos.git(clone, 'add', '--', 'notes.md');
+      expect(await until((local) => (local?.changed ?? 0) > 0)).toMatchObject({ changed: 1 });
     } finally {
       await server.close();
     }
