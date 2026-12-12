@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { LocalClone, TrackedClone } from '@repo-pulse/shared';
-
-type Row = Record<string, unknown>;
+import { flag, number, text, type Row } from '../db/rows.js';
 
 /** True when the clone has commits that exist only on this machine. */
 function hasUnpushed(clone: LocalClone): boolean {
@@ -77,32 +76,24 @@ export function removeClonesExcept(db: DatabaseSync, paths: readonly string[]): 
 }
 
 function fromRow(row: Row): TrackedClone {
-  const text = (column: string) => {
-    const value = row[column];
-    return typeof value === 'string' ? value : null;
-  };
-  const count = (column: string) => {
-    const value = row[column];
-    return typeof value === 'number' ? value : null;
-  };
   return {
-    path: text('path') ?? '',
-    name: text('name') ?? '',
-    repoId: text('repo_id'),
-    hasRemote: count('has_remote') === 1,
-    branch: text('branch'),
-    upstream: text('upstream'),
-    ahead: count('ahead'),
-    behind: count('behind'),
-    changed: count('changed') ?? 0,
-    staged: count('staged') ?? 0,
-    conflicted: count('conflicted') ?? 0,
-    untracked: count('untracked') ?? 0,
-    stashes: count('stashes') ?? 0,
-    unpushedBranches: JSON.parse(text('unpushed_branches') ?? '[]') as string[],
-    lastCommitAt: text('last_commit_at'),
-    scannedAt: text('scanned_at') ?? '',
-    dirtySince: text('dirty_since'),
-    unpushedSince: text('unpushed_since'),
+    path: text(row, 'path') ?? '',
+    name: text(row, 'name') ?? '',
+    repoId: text(row, 'repo_id'),
+    hasRemote: flag(row, 'has_remote'),
+    branch: text(row, 'branch'),
+    upstream: text(row, 'upstream'),
+    ahead: number(row, 'ahead'),
+    behind: number(row, 'behind'),
+    changed: number(row, 'changed') ?? 0,
+    staged: number(row, 'staged') ?? 0,
+    conflicted: number(row, 'conflicted') ?? 0,
+    untracked: number(row, 'untracked') ?? 0,
+    stashes: number(row, 'stashes') ?? 0,
+    unpushedBranches: JSON.parse(text(row, 'unpushed_branches') ?? '[]') as string[],
+    lastCommitAt: text(row, 'last_commit_at'),
+    scannedAt: text(row, 'scanned_at') ?? '',
+    dirtySince: text(row, 'dirty_since'),
+    unpushedSince: text(row, 'unpushed_since'),
   };
 }
