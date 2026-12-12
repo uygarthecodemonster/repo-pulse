@@ -10,6 +10,7 @@ const none: Involvement = {
   reviewRequested: false,
   assigned: false,
   mentioned: false,
+  reviewed: false,
 };
 const requested: Involvement = { ...none, reviewRequested: true };
 
@@ -33,8 +34,10 @@ describe('mapPullRequest', () => {
       url: 'https://github.com/tidewater/harbor-web/pull/482',
       author: 'imani-o',
       isDraft: false,
+      state: 'open',
       createdAt: '2026-03-07T09:00:00.000Z',
       updatedAt: '2026-03-08T16:45:00.000Z',
+      closedAt: null,
       headRef: 'feat/server-actions',
       baseRef: 'main',
       additions: 214,
@@ -82,6 +85,18 @@ describe('mapPullRequest', () => {
     expect(map({ reviewDecision: null }).reviewDecision).toBe('none');
     expect(map({ mergeable: 'CONFLICTING' }).mergeable).toBe('conflicting');
     expect(map({ mergeable: 'UNKNOWN' }).mergeable).toBe('unknown');
+  });
+
+  it('maps how a pull request ended', () => {
+    const map = (changes: Parameters<typeof prNode>[0]) =>
+      mapPullRequest(prNode(changes), none, NOW);
+    expect(
+      map({ state: 'MERGED', mergedAt: '2026-03-08T17:00:00Z', closedAt: '2026-03-08T17:00:01Z' }),
+    ).toMatchObject({ state: 'merged', closedAt: '2026-03-08T17:00:00.000Z' });
+    expect(map({ state: 'CLOSED', closedAt: '2026-03-08T18:00:00Z' })).toMatchObject({
+      state: 'closed',
+      closedAt: '2026-03-08T18:00:00.000Z',
+    });
   });
 
   it('maps reviewers, reviews and open threads, skipping what GitHub leaves empty', () => {
@@ -180,8 +195,10 @@ describe('mapIssue', () => {
       title: 'Support config profiles per workspace',
       url: 'https://github.com/rowan-vale/atlas-cli/issues/57',
       author: 'kasper-lund',
+      state: 'open',
       createdAt: '2026-03-01T08:00:00.000Z',
       updatedAt: '2026-03-08T12:00:00.000Z',
+      closedAt: null,
       labels: [{ name: 'enhancement', color: 'a2eeef' }],
       assignees: ['rowan-vale'],
       commentCount: 0,
@@ -189,6 +206,15 @@ describe('mapIssue', () => {
       involvement: assigned,
       syncedAt: '2026-03-09T10:00:00.000Z',
     });
+  });
+
+  it('maps a closed issue', () => {
+    const issue = mapIssue(
+      issueNode({ state: 'CLOSED', closedAt: '2026-03-08T18:00:00Z' }),
+      none,
+      NOW,
+    );
+    expect(issue).toMatchObject({ state: 'closed', closedAt: '2026-03-08T18:00:00.000Z' });
   });
 
   it('skips empty labels and assignees, and names a deleted author', () => {

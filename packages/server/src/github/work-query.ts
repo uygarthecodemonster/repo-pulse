@@ -21,8 +21,11 @@ const PR_FIELDS = `
   title
   url
   isDraft
+  state
   createdAt
   updatedAt
+  closedAt
+  mergedAt
   headRefName
   baseRefName
   additions
@@ -46,8 +49,10 @@ const ISSUE_FIELDS = `
   number
   title
   url
+  state
   createdAt
   updatedAt
+  closedAt
   repository { nameWithOwner }
   author { login }
   labels(first: 10) { nodes { name color } }
@@ -101,8 +106,11 @@ export interface PullRequestNode {
   title: string;
   url: string;
   isDraft: boolean;
+  state: string;
   createdAt: string;
   updatedAt: string;
+  closedAt: string | null;
+  mergedAt: string | null;
   headRefName: string;
   baseRefName: string;
   additions: number;
@@ -129,8 +137,10 @@ export interface IssueNode {
   number: number;
   title: string;
   url: string;
+  state: string;
   createdAt: string;
   updatedAt: string;
+  closedAt: string | null;
   repository: { nameWithOwner: string };
   author: Actor | null;
   labels: { nodes: ({ name: string; color: string } | null)[] };
@@ -151,6 +161,7 @@ const GHOST = 'ghost';
 const EXCERPT_LENGTH = 140;
 
 const iso = (date: string) => new Date(date).toISOString();
+const orNull = (date: string | null) => (date === null ? null : iso(date));
 const present = <T>(nodes: readonly (T | null)[]): T[] => nodes.filter((node) => node !== null);
 
 function lastComment(comments: CommentsNode): LastComment | null {
@@ -205,8 +216,10 @@ export function mapPullRequest(
     url: node.url,
     author: node.author?.login ?? GHOST,
     isDraft: node.isDraft,
+    state: node.state === 'MERGED' ? 'merged' : node.state === 'CLOSED' ? 'closed' : 'open',
     createdAt: iso(node.createdAt),
     updatedAt: iso(node.updatedAt),
+    closedAt: orNull(node.mergedAt ?? node.closedAt),
     headRef: node.headRefName,
     baseRef: node.baseRefName,
     additions: node.additions,
@@ -219,7 +232,7 @@ export function mapPullRequest(
     reviews: present(node.latestReviews.nodes).map((review) => ({
       author: review.author?.login ?? GHOST,
       state: REVIEW_STATES[review.state] ?? 'commented',
-      at: review.submittedAt === null ? null : iso(review.submittedAt),
+      at: orNull(review.submittedAt),
     })),
     mergeable:
       node.mergeable === 'MERGEABLE'
@@ -244,8 +257,10 @@ export function mapIssue(node: IssueNode, involvement: Involvement, now: Date): 
     title: node.title,
     url: node.url,
     author: node.author?.login ?? GHOST,
+    state: node.state === 'CLOSED' ? 'closed' : 'open',
     createdAt: iso(node.createdAt),
     updatedAt: iso(node.updatedAt),
+    closedAt: orNull(node.closedAt),
     labels: present(node.labels.nodes).map(({ name, color }) => ({ name, color })),
     assignees: present(node.assignees.nodes).map((assignee) => assignee.login),
     commentCount: node.comments.totalCount,

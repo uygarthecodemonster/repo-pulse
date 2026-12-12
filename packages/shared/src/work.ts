@@ -32,9 +32,14 @@ export interface Involvement {
   assigned: boolean;
   /** The user is mentioned in it. */
   mentioned: boolean;
+  /** The user reviewed it. Always false for an issue. */
+  reviewed: boolean;
 }
 
-/** An open pull request that involves the user. */
+/** Whether a pull request or an issue is still open, and how it ended if not. An issue is never `merged`. */
+export type WorkItemState = 'open' | 'merged' | 'closed';
+
+/** A pull request that involves the user: an open one, or one that ended lately. */
 export interface PullRequest {
   /** GitHub's own id for it, which stays the same if it is renamed or moved. */
   id: string;
@@ -45,8 +50,11 @@ export interface PullRequest {
   url: string;
   author: string;
   isDraft: boolean;
+  state: WorkItemState;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
+  /** When it was merged or closed. */
+  closedAt: IsoDateTime | null;
   headRef: string;
   baseRef: string;
   additions: number;
@@ -73,7 +81,7 @@ export interface Label {
   color: string;
 }
 
-/** An open issue that involves the user. */
+/** An issue that involves the user: an open one, or one that was closed lately. */
 export interface Issue {
   id: string;
   repo: string;
@@ -81,8 +89,11 @@ export interface Issue {
   title: string;
   url: string;
   author: string;
+  state: WorkItemState;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
+  /** When it was merged or closed. */
+  closedAt: IsoDateTime | null;
   labels: Label[];
   assignees: string[];
   commentCount: number;
