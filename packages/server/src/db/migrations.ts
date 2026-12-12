@@ -160,4 +160,23 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX events_by_time ON events (at);
     `,
   },
+  {
+    version: 8,
+    name: 'the log of what needed the user',
+    sql: `
+      -- When each thing began to need the user and when it stopped. This is
+      -- how a cleared problem can be shown as done, and how a new one is
+      -- told from one that was already known.
+      CREATE TABLE need_log (
+        id         TEXT PRIMARY KEY,
+        kind       TEXT NOT NULL,
+        repo       TEXT NOT NULL,
+        title      TEXT NOT NULL,
+        seen_at    TEXT NOT NULL,
+        cleared_at TEXT
+      ) STRICT;
+
+      CREATE INDEX need_log_by_cleared ON need_log (cleared_at);
+    `,
+  },
 ];

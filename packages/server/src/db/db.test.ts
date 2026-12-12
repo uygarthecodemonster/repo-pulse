@@ -28,6 +28,7 @@ describe('migrate', () => {
       'commits',
       'events',
       'item_state',
+      'need_log',
       'repos',
       'sync_state',
       'work_items',
