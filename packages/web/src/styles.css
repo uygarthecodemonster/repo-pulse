@@ -178,6 +178,31 @@
     display: flex;
     flex-direction: column;
   }
+
+  /* A row that arrived while the page was open: tinted for half a second, then the tint fades. Only opacity animates. */
+  .fresh {
+    position: relative;
+    isolation: isolate;
+  }
+  .fresh::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--bg-selected);
+    opacity: 0;
+    pointer-events: none;
+    animation: arrive 1.5s var(--ease-standard);
+  }
+  @keyframes arrive {
+    0%,
+    33% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 }
 
 /* Code-like strings only: repository and branch names, hashes, paths, commands, keys. */

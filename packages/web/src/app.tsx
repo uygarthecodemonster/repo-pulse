@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import { ActivityPage } from './activity/activity';
 import { connectLive } from './lib/live';
 import { createQueryClient } from './lib/queries';
 import { OverviewPage } from './overview/overview';
@@ -12,6 +13,7 @@ import { TooltipProvider } from './ui/tooltip';
 export const VIEWS: readonly View[] = [
   { to: '/', label: 'Overview' },
   { to: '/repos', label: 'Repositories' },
+  { to: '/activity', label: 'Activity' },
 ];
 
 /** The views and the shell around them, for any router. */
@@ -21,6 +23,7 @@ export function AppRoutes() {
       <Route element={<Shell views={VIEWS} />}>
         <Route index element={<OverviewPage />} />
         <Route path="repos" element={<ReposPage />} />
+        <Route path="activity" element={<ActivityPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
