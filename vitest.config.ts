@@ -14,7 +14,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['packages/shared/src/**/*.ts', 'packages/server/src/**/*.ts'],
-      exclude: ['**/*.test.ts', '**/*.d.ts'],
+      exclude: ['**/*.test.ts', '**/*.test-support.ts', '**/*.d.ts'],
       reporter: ['text-summary', 'html'],
       thresholds: { lines: 85, functions: 85, branches: 85, statements: 85 },
     },
