@@ -1,0 +1,99 @@
+import type { ConfigSource, Setting, SettingValue, TokenFrom } from '@repo-pulse/shared';
+import type { GlyphKind } from '../ui/glyph';
+
+/** What each setting does, by its name in the configuration file. */
+const ABOUT: Record<string, string> = {
+  port: 'The local port the dashboard is served on',
+  'scan.roots': 'Folders searched for clones',
+  'scan.max_depth': 'How many folders deep to look below each of them',
+  'github.include': 'Extra organisations and repositories to include',
+  'github.hide': 'Repositories to leave out',
+  'github.show_archived': 'Show archived repositories',
+  'sync.local_seconds': 'How often the clones on this machine are read',
+  'sync.needs_seconds': 'How often pull requests, issues and CI are read',
+  'sync.activity_seconds': 'How often the activity feed is read',
+  'sync.stats_seconds': 'How often the year of commits is read',
+  'notifications.desktop': 'Desktop notifications',
+  'notifications.review_requests': 'Notify about a new review request',
+  'notifications.failing_ci': 'Notify when CI fails on a branch of yours',
+  'notifications.comments': 'Notify about a new comment on a pull request of yours',
+};
+
+const SECTION: Record<string, string> = {
+  port: 'Server',
+  scan: 'Clones on this machine',
+  github: 'GitHub',
+  sync: 'Sync',
+  notifications: 'Notifications',
+};
+
+export interface SettingSection {
+  name: string;
+  settings: (Setting & { about: string })[];
+}
+
+/** The settings in the sections of the configuration file, in the file's order. */
+export function sectionsOf(settings: readonly Setting[]): SettingSection[] {
+  const sections: SettingSection[] = [];
+  for (const setting of settings) {
+    const name = SECTION[setting.key.split('.')[0] ?? ''] ?? 'Other';
+    let section = sections.find((entry) => entry.name === name);
+    if (section === undefined) {
+      section = { name, settings: [] };
+      sections.push(section);
+    }
+    section.settings.push({ ...setting, about: ABOUT[setting.key] ?? '' });
+  }
+  return sections;
+}
+
+/** How often, from a number of seconds: "Every 30 seconds", "Every 5 minutes", "Every hour". */
+export function every(seconds: number): string {
+  const [count, unit] =
+    seconds % 3600 === 0
+      ? [seconds / 3600, 'hour']
+      : seconds % 60 === 0
+        ? [seconds / 60, 'minute']
+        : [seconds, 'second'];
+  return count === 1 ? `Every ${unit}` : `Every ${count} ${unit}s`;
+}
+
+/** A setting's value in words. A list is returned as a list, to be set one entry per line. */
+export function valueWords(key: string, value: SettingValue): string | string[] {
+  if (Array.isArray(value)) return value.length === 0 ? 'None' : value;
+  if (typeof value === 'boolean') return value ? 'On' : 'Off';
+  if (typeof value === 'number' && key.endsWith('_seconds')) return every(value);
+  return String(value);
+}
+
+export const SOURCE_WORDS: Record<ConfigSource, string> = {
+  default: 'Default',
+  file: 'Configuration file',
+  environment: 'Environment',
+};
+
+/** Where the GitHub token was found, in words. The token itself is never on the page. */
+export const TOKEN_WORDS: Record<TokenFrom, { glyph: GlyphKind; text: string; detail: string }> = {
+  gh: {
+    glyph: 'ok',
+    text: 'From the GitHub CLI',
+    detail: 'Read with "gh auth token" each time repo-pulse starts. It is kept in memory only.',
+  },
+  environment: {
+    glyph: 'ok',
+    text: 'From the GITHUB_TOKEN variable',
+    detail: 'Read from the environment each time repo-pulse starts. It is kept in memory only.',
+  },
+  none: {
+    glyph: 'warn',
+    text: 'Not found',
+    detail:
+      'Sign in with "gh auth login", or set GITHUB_TOKEN. Until then only the clones on this machine are read.',
+  },
+  demo: {
+    glyph: 'none',
+    text: 'Not used',
+    detail:
+      'This is the demo: every repository on these pages is invented, and nothing is read from GitHub.',
+  },
+};

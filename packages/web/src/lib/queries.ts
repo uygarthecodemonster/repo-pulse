@@ -7,6 +7,7 @@ import type {
   Overview,
   RepoDetail,
   RepoList,
+  Settings,
   Stats,
   SyncStatus,
 } from '@repo-pulse/shared';
@@ -78,6 +79,14 @@ export function useActivity({ repo, kinds, me }: ActivityFilter) {
 
 export function useStats() {
   return useQuery({ queryKey: [...DATA, 'stats'], queryFn: () => getJson<Stats>('/stats') });
+}
+
+/** The configuration in effect. It is read-only: a setting is changed in the file. */
+export function useSettings() {
+  return useQuery({
+    queryKey: [...DATA, 'settings'],
+    queryFn: () => getJson<Settings>('/settings'),
+  });
 }
 
 /** What the sync is doing. The event stream keeps it current; this is the first read. */
