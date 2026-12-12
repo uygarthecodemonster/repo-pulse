@@ -30,6 +30,8 @@ Usage
                                you or stops. Adds four hooks to Claude Code's settings, after a copy
   repo-pulse claude uninstall-hooks
                                Take those hooks out again
+  repo-pulse mcp               Serve repo-pulse's read-only tools to an agent, over standard input and
+                               output. Set up with: claude mcp add repo-pulse -- repo-pulse mcp
   repo-pulse help              Show this
   repo-pulse --version         Show the version`;
 
@@ -96,6 +98,11 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         return await uninstall(io);
       case 'shell-init':
         return shellInit(io, rest[0]);
+      case 'mcp': {
+        // Loaded only here: nothing else needs the protocol's library.
+        const { mcp } = await import('../mcp/run.js');
+        return await mcp(io);
+      }
       case 'claude':
         if (rest[0] === 'install-hooks') return installHooks(io);
         if (rest[0] === 'uninstall-hooks') return uninstallHooks(io);
