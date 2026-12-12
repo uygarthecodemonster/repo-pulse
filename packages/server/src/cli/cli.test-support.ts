@@ -13,6 +13,8 @@ export interface FakeIo extends Io {
   launched: string[];
   /** The programs that were run, as "file arg arg". */
   ran: string[];
+  /** The files as the commands left them. They exist only here, so any system's paths work. */
+  written: Map<string, string | Uint8Array>;
   /** The servers that were started, so a test can close what it left running. */
   servers: Server[];
   /** Ends `untilStopped`, as Ctrl+C would. */
@@ -26,8 +28,10 @@ export interface FakeIoOptions {
   env?: Record<string, string>;
   platform?: NodeJS.Platform;
   now?: Date;
-  /** Answers for programs that are run: the first whose key the command line starts with. */
+  /** Answers for programs that are run: the first whose key the command line contains. */
   programs?: Record<string, Partial<RunResult>>;
+  /** Called as each program is run, to look at the machine at that moment. */
+  onRun?: (line: string, io: FakeIo) => void;
 }
 
 /**
@@ -40,6 +44,7 @@ export function fakeIo({
   platform = process.platform,
   now = new Date('2026-03-02T10:00:00Z'),
   programs = {},
+  onRun,
 }: FakeIoOptions = {}): FakeIo {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'repo-pulse-cli-'));
   let stop: () => void = () => undefined;
@@ -52,6 +57,7 @@ export function fakeIo({
     errors: [],
     launched: [],
     ran: [],
+    written: new Map(),
     servers: [],
     dir,
     stop,
@@ -93,12 +99,18 @@ export function fakeIo({
           repoPulse: path.join(dir, 'bin', 'repo-pulse.js'),
           rp: path.join(dir, 'bin', 'rp.js'),
         },
+    files: {
+      write: (file, content) => io.written.set(file, content),
+      remove: (file) => io.written.delete(file),
+      exists: (file) => io.written.has(file),
+    },
     now: () => now,
     fetch: (input, init) => fetch(input, init),
     run: (file, args) => {
       const line = [file, ...args].join(' ');
       io.ran.push(line);
-      const answer = Object.entries(programs).find(([key]) => line.startsWith(key))?.[1];
+      onRun?.(line, io);
+      const answer = Object.entries(programs).find(([key]) => line.includes(key))?.[1];
       return Promise.resolve({ code: 0, stdout: '', stderr: '', ...answer });
     },
     launch: (file, args) => {

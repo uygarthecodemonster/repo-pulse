@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import type { Io } from './io.js';
 import { demo } from './demo.js';
+import { install, uninstall } from './install.js';
 import { open } from './open.js';
 import { shellInit } from './shell-init.js';
 import { problemOf, start } from './start.js';
@@ -11,6 +12,8 @@ export const USAGE = `repo-pulse: one dashboard for every repository you work on
 
 Usage
   repo-pulse start             Run the server and the sync, until Ctrl+C
+  repo-pulse install           Start repo-pulse whenever you log in, without admin rights, and start it now
+  repo-pulse uninstall         Stop that, and remove what install set up
   repo-pulse status [--json]   Is it running, when did it last sync, how much of GitHub's limit is left
   repo-pulse open [view]       Open the dashboard in the browser, for example: repo-pulse open /repos
   repo-pulse demo              Run the dashboard with invented data, next to the real one
@@ -77,6 +80,10 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         return await open(io, rest[0]);
       case 'demo':
         return await demo(io, { port: portOf(values.port), open: !values['no-open'] });
+      case 'install':
+        return await install(io);
+      case 'uninstall':
+        return await uninstall(io);
       case 'shell-init':
         return shellInit(io, rest[0]);
       default:

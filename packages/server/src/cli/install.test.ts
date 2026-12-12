@@ -1,0 +1,209 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { saidBy, xml } from './autostart/autostart.js';
+import { taskXml } from './autostart/windows.js';
+import { fakeIo, freePort, until, type FakeIo, type FakeIoOptions } from './cli.test-support.js';
+import { autostartFor } from './install.js';
+import { runCli } from './main.js';
+
+const made: FakeIo[] = [];
+afterEach(async () => {
+  await Promise.all(made.splice(0).map((io) => io.remove()));
+});
+
+/** A machine of one system, on a port nothing listens on. Windows and Linux paths differ, so each gets its own. */
+async function machine(
+  platform: NodeJS.Platform,
+  options: FakeIoOptions = {},
+): Promise<FakeIo & { port: number }> {
+  const port = await freePort();
+  const account =
+    platform === 'win32'
+      ? { USERDOMAIN: 'WORKSHOP', USERNAME: 'sam', LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local' }
+      : { PATH: '/usr/local/bin:/usr/bin:/opt/homebrew/bin' };
+  const io = fakeIo({
+    ...options,
+    platform,
+    env: { REPO_PULSE_PORT: String(port), ...account, ...options.env },
+  });
+  // The paths of the system under test, whatever system the test runs on.
+  io.environment.homeDir = platform === 'win32' ? 'C:\\Users\\sam' : '/home/sam';
+  io.environment.env = Object.fromEntries(
+    Object.entries(io.environment.env).filter(
+      ([key]) => key !== 'REPO_PULSE_CONFIG' && key !== 'REPO_PULSE_DATA_DIR',
+    ),
+  );
+  io.programs =
+    platform === 'win32'
+      ? {
+          node: 'C:\\Program Files\\nodejs\\node.exe',
+          repoPulse: "C:\\Users\\sam\\it's here\\dist\\bin\\repo-pulse.js",
+          rp: "C:\\Users\\sam\\it's here\\dist\\bin\\rp.js",
+        }
+      : {
+          node: '/usr/local/bin/node',
+          repoPulse: '/home/sam/repo pulse/dist/bin/repo-pulse.js',
+          rp: '/home/sam/repo pulse/dist/bin/rp.js',
+        };
+  made.push(io);
+  return Object.assign(io, { port });
+}
+
+const text = (content: string | Uint8Array | undefined) =>
+  typeof content === 'string' ? content : Buffer.from(content ?? []).toString('utf16le');
+
+describe('repo-pulse install on Windows', () => {
+  it('registers a task for the user who runs it, starts it, and leaves no file behind', async () => {
+    let task = '';
+    const io = await machine('win32', {
+      onRun: (line, machine) => {
+        if (line.includes('/Create')) task = text([...machine.written.values()][0]);
+      },
+    });
+    expect(await runCli(['install'], io)).toBe(0);
+
+    const file = 'C:\\Users\\sam\\AppData\\Local\\repo-pulse\\autostart-task.xml';
+    expect(io.ran).toEqual([
+      `schtasks.exe /Create /TN repo-pulse /XML ${file} /F`,
+      'schtasks.exe /Run /TN repo-pulse',
+    ]);
+    // What Task Scheduler read: UTF-16 with its mark, and this user's task.
+    expect(task.charCodeAt(0)).toBe(0xfeff);
+    expect(task.slice(1)).toBe(taskXml('WORKSHOP\\sam', io.programs, 'C:\\Windows'));
+    expect(io.written.size).toBe(0);
+    expect(io.lines).toEqual([
+      'repo-pulse now starts when you log in (Task Scheduler, task "repo-pulse").',
+      'Started it.',
+      `The dashboard is at http://127.0.0.1:${io.port}`,
+      'To undo this: repo-pulse uninstall',
+    ]);
+  });
+
+  it('describes a task that runs hidden, as the user, with ordinary rights, at login', () => {
+    const task = taskXml(
+      'WORKSHOP\\sam & co',
+      { node: 'C:\\Program Files\\nodejs\\node.exe', repoPulse: "C:\\it's\\repo-pulse.js", rp: '' },
+      'D:\\Windows',
+    );
+    expect(task).toContain('<?xml version="1.0" encoding="UTF-16"?>');
+    expect(task).toContain('<LogonTrigger>');
+    expect(task.match(/<UserId>WORKSHOP\\sam &amp; co<\/UserId>/g)).toHaveLength(2);
+    expect(task).toContain('<RunLevel>LeastPrivilege</RunLevel>');
+    expect(task).toContain('<LogonType>InteractiveToken</LogonType>');
+    expect(task).toContain('<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>');
+    expect(task).toContain(
+      '<Command>D:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe</Command>',
+    );
+    expect(task).toContain(
+      '<Arguments>-NoProfile -NonInteractive -WindowStyle Hidden -Command &quot;&amp; &apos;C:\\Program Files\\nodejs\\node.exe&apos; &apos;C:\\it&apos;&apos;s\\repo-pulse.js&apos; start&quot;</Arguments>',
+    );
+    expect(task).not.toMatch(/HighestAvailable|Password|GITHUB_TOKEN/);
+  });
+
+  it('leaves one that runs already as it is', async () => {
+    const io = await machine('win32');
+    const done = runCli(['start'], io);
+    await until(() => io.lines.length > 0, 'the server to start');
+    io.lines.length = 0;
+
+    expect(await runCli(['install'], io)).toBe(0);
+    expect(io.ran).toHaveLength(1);
+    expect(io.ran[0]).toContain('/Create');
+    expect(io.lines).toEqual([
+      'repo-pulse now starts when you log in (Task Scheduler, task "repo-pulse").',
+      'It is running already, so it was left as it is.',
+      `The dashboard is at http://127.0.0.1:${io.port}`,
+      'To undo this: repo-pulse uninstall',
+    ]);
+    io.stop();
+    await done;
+  });
+
+  it('says what Task Scheduler said when it refuses, and still removes the file', async () => {
+    const io = await machine('win32', {
+      programs: { '/Create': { code: 1, stderr: 'ERROR: Access is denied.\r\n' } },
+    });
+    expect(await runCli(['install'], io)).toBe(1);
+    expect(io.errors).toEqual(['Task Scheduler did not take the task: ERROR: Access is denied.']);
+    expect(io.written.size).toBe(0);
+    expect(io.lines).toEqual([]);
+  });
+
+  it('is installed even when it cannot be started at once', async () => {
+    const io = await machine('win32', { programs: { '/Run': { code: 1, stdout: 'ERROR: busy' } } });
+    expect(await runCli(['install'], io)).toBe(0);
+    expect(io.lines[1]).toBe(
+      'It could not be started just now (ERROR: busy). It will start at your next login, or start it with: repo-pulse start',
+    );
+  });
+
+  it('does not guess the account', async () => {
+    const io = await machine('win32');
+    delete (io.environment.env as Record<string, string | undefined>)['USERNAME'];
+    expect(await runCli(['install'], io)).toBe(1);
+    expect(io.errors[0]).toContain('USERDOMAIN and USERNAME are not set');
+    expect(io.ran).toEqual([]);
+  });
+});
+
+describe('repo-pulse uninstall on Windows', () => {
+  it('stops the task and removes it', async () => {
+    const io = await machine('win32');
+    expect(await runCli(['uninstall'], io)).toBe(0);
+    expect(io.ran).toEqual([
+      'schtasks.exe /Query /TN repo-pulse',
+      'schtasks.exe /End /TN repo-pulse',
+      'schtasks.exe /Delete /TN repo-pulse /F',
+    ]);
+    expect(io.lines).toEqual([
+      'repo-pulse no longer starts when you log in (removed the task "repo-pulse").',
+    ]);
+  });
+
+  it('has nothing to do when nothing was installed', async () => {
+    const io = await machine('win32', { programs: { '/Query': { code: 1 } } });
+    expect(await runCli(['uninstall'], io)).toBe(0);
+    expect(io.ran).toHaveLength(1);
+    expect(io.lines).toEqual(['repo-pulse was not set to start when you log in.']);
+  });
+
+  it('says so when the task cannot be removed', async () => {
+    const io = await machine('win32', { programs: { '/Delete': { code: 1 } } });
+    expect(await runCli(['uninstall'], io)).toBe(1);
+    expect(io.errors).toEqual(['Task Scheduler did not remove the task: it ended with code 1']);
+  });
+});
+
+describe('repo-pulse install elsewhere', () => {
+  it('says that it does not know how, and changes nothing', async () => {
+    const io = await machine('freebsd');
+    expect(autostartFor('freebsd')).toBeNull();
+    expect(await runCli(['install'], io)).toBe(1);
+    expect(await runCli(['uninstall'], io)).toBe(1);
+    expect(io.errors).toEqual([
+      'repo-pulse does not know how to start at login on this system. Start it yourself with: repo-pulse start',
+      'repo-pulse does not know how to start at login on this system. Start it yourself with: repo-pulse start',
+    ]);
+    expect(io.ran).toEqual([]);
+    expect(io.written.size).toBe(0);
+  });
+
+  it('refuses a configuration that has to be fixed first', async () => {
+    const io = await machine('linux', { env: { REPO_PULSE_PORT: 'eighty' } });
+    expect(await runCli(['install'], io)).toBe(2);
+    expect(io.ran).toEqual([]);
+  });
+});
+
+describe('the helpers', () => {
+  it('quotes what a program said in one line', () => {
+    expect(saidBy({ code: 1, stdout: 'out', stderr: ' first\r\nsecond ' })).toBe('first');
+    expect(saidBy({ code: 1, stdout: 'only out\n', stderr: '' })).toBe('only out');
+    expect(saidBy({ code: 7, stdout: '', stderr: '' })).toBe('it ended with code 7');
+  });
+
+  it('escapes text for XML', () => {
+    expect(xml(`a & b < c > d "e" 'f'`)).toBe(
+      'a &amp; b &lt; c &gt; d &quot;e&quot; &apos;f&apos;',
+    );
+  });
+});

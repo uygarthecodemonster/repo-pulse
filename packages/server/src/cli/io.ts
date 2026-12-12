@@ -1,4 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemEnvironment } from '../config/load.js';
 import type { ConfigEnvironment } from '../config/paths.js';
@@ -20,6 +22,15 @@ export interface Programs {
   rp: string;
 }
 
+/** The few things a command does to files. Reading goes through the environment. */
+export interface Files {
+  /** Writes a file, and creates its folder when that is missing. */
+  write: (file: string, content: string | Uint8Array) => void;
+  /** Removes a file. One that is not there is not an error. */
+  remove: (file: string) => void;
+  exists: (file: string) => boolean;
+}
+
 /**
  * Everything a command touches outside itself: the terminal, the machine's
  * settings, the clock, the network and other programs. A test stands in for
@@ -31,6 +42,7 @@ export interface Io {
   environment: ConfigEnvironment;
   /** Where this installation's own programs are, for what has to start them later. */
   programs: Programs;
+  files: Files;
   now: () => Date;
   fetch: typeof fetch;
   /** Runs a program and waits for it. Never through a shell, so no argument is ever interpreted. */
@@ -92,6 +104,16 @@ export function systemIo(): Io {
       node: process.execPath,
       repoPulse: fileURLToPath(new URL('../bin/repo-pulse.js', import.meta.url)),
       rp: fileURLToPath(new URL('../bin/rp.js', import.meta.url)),
+    },
+    files: {
+      write: (file, content) => {
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, content);
+      },
+      remove: (file) => {
+        rmSync(file, { force: true });
+      },
+      exists: existsSync,
     },
     now: () => new Date(),
     fetch: (input, init) => fetch(input, init),
