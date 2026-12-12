@@ -322,8 +322,8 @@ The research fixes the principles, the state colours, the scales and the never-d
 | **Idea** | An inbox. Sections by the action required | A triage tool. One ranked list with an inspector | A status board. Grouped by repository |
 | **Navigation** | Quiet sidebar | Top tabs | Top bar |
 | **Home** | Two-line rows under action headings, with a context rail | Single-line rows, a detail pane that explains the selected item, and a key bar | Repositories as groups with their items beneath, headers tinted by worst state |
-| **Repos** | Table with sparklines; the selected row opens its reasons | Compact table with an inspector showing the score breakdown | Table grouped by "needs you" and "quiet", with twelve-week strips |
-| **Default density** | 14px text, 36 and 48px rows | 13px text, 28 and 32px rows | 14px text, 32 and 40px rows |
+| **Repos** | Table with sparklines; the selected row opens its reasons | Compact table with an inspector showing the score breakdown | Table grouped by "needs you" and "quiet", with twelve-week strips and the first reason in the row |
+| **Default density** | 14px text, 36 and 48px rows | 14px text (the face runs small), 28 and 32px rows | 14px text, 40px rows |
 | **Neutrals** | Warm grey | Pure grey | Cool blue-grey |
 | **Accent** | Blue (the in-progress blue) | The text colour itself | Deep navy in light, pale steel in dark |
 | **Typeface** | Atkinson Hyperlegible Next, Atkinson Hyperlegible Mono | Source Sans 3, Source Code Pro | Public Sans, JetBrains Mono |
@@ -348,6 +348,8 @@ Neutral values (light, then dark), all checked as described under [Colour](#colo
 | `accent-bg` (tint) | `#E5EFFF` | `#1E2D4C` | `#E6E6E6` | `#2E2E2E` | `#DFE8F9` | `#223144` |
 
 The lowest secondary-text contrast in any set is 5.1:1, on a selected row.
+
+The critique of the three mockups and the recommendation are in [mockups/README.md](mockups/README.md).
 
 Once a direction is chosen, this section is replaced by the chosen values, and the other two columns are removed.
 
