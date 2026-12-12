@@ -1,0 +1,110 @@
+import type { MovingItem } from '@repo-pulse/shared';
+import { cn } from '../lib/cn';
+import { plural } from '../lib/time';
+import { Glyph } from '../ui/glyph';
+import { Icon, MOVING_ICON } from '../ui/icons';
+import { shortName } from './logic';
+import { Age, Lane, LaneCount } from './parts';
+
+/** Work that is running right now. Only this turns. */
+const isLive = (item: MovingItem) => item.kind === 'ci-running' || item.kind === 'agent-working';
+
+/** What the count is made of: what runs by itself, what is with other people, what is the user's own. */
+export function movingSummary(moving: readonly MovingItem[]): string {
+  if (moving.length === 0) return 'Nothing in flight';
+  const count = (...kinds: MovingItem['kind'][]) =>
+    moving.filter((item) => kinds.includes(item.kind)).length;
+  const agents = count('agent-working');
+  const runs = count('ci-running');
+  const others = count('in-review', 'ready-to-merge');
+  const own = count('draft', 'branch');
+  return [
+    agents > 0 && plural(agents, 'agent'),
+    runs > 0 && plural(runs, 'CI run'),
+    others > 0 && `${others} with other people`,
+    own > 0 && `${own} of your own`,
+  ]
+    .filter((part) => part !== false)
+    .join(', ');
+}
+
+function Row({ item, now }: { item: MovingItem; now: Date }) {
+  const live = isLive(item);
+  const percent = item.progress === null ? null : Math.round(item.progress * 100);
+  return (
+    <li className="flex min-h-[46px] items-center gap-3 rounded-lg bg-surface px-3">
+      <span
+        className={cn(
+          'grid size-7 flex-none place-items-center rounded-full',
+          live
+            ? 'bg-run-bg'
+            : 'text-run-fg shadow-[inset_0_0_0_1.5px_color-mix(in_oklab,var(--st-run)_60%,transparent)]',
+        )}
+      >
+        {live ? <Glyph kind="run" /> : <Icon icon={MOVING_ICON[item.kind]} size={15} />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">
+          {item.url === null ? (
+            item.title
+          ) : (
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:underline"
+            >
+              {item.title}
+            </a>
+          )}
+        </p>
+        <p className="truncate text-sm text-muted">
+          <span className="mr-1 text-fg">
+            <span className="mono">{shortName(item.repo)}</span>
+          </span>{' '}
+          {item.detail}
+        </p>
+      </div>
+      <span className="flex flex-none items-center gap-3">
+        {percent !== null && (
+          <span
+            role="img"
+            aria-label={`About ${percent} percent done`}
+            className="block h-1.5 w-16 overflow-hidden rounded-full bg-run/20"
+          >
+            {/* The bar of a running job: its length is how far along it is. */}
+            <span
+              className="block h-full origin-left rounded-full bg-run"
+              style={{ width: `${percent}%` }}
+            />
+          </span>
+        )}
+        <Age at={item.since} now={now} className="min-w-[30px] text-right" />
+      </span>
+    </li>
+  );
+}
+
+export interface MovingLaneProps {
+  moving: readonly MovingItem[];
+  now: Date;
+}
+
+/** The second zone: work in flight first, then what waits on other people. None of it is the user's problem. */
+export function MovingLane({ moving, now }: MovingLaneProps) {
+  return (
+    <Lane
+      zone="moving"
+      id="lane-moving"
+      head={<LaneCount value={moving.length} className="text-run-fg" />}
+      title="Moving"
+      summary={movingSummary(moving)}
+    >
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
+        {moving.map((item) => (
+          <Row key={item.id} item={item} now={now} />
+        ))}
+      </ul>
+    </Lane>
+  );
+}

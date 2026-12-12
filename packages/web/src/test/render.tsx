@@ -22,25 +22,25 @@ if (typeof HTMLDialogElement !== 'undefined') {
 
 /**
  * A server that answers from a table of routes, and remembers what it was
- * asked. An answer is the body, a function that gives it, or null for an
- * answer without one.
+ * asked. An answer is the body, a function of the address and what was
+ * sent that gives it, or null for an answer without one.
  */
 export function fakeServer(routes: Record<string, unknown>) {
   const calls: { url: string; body: unknown }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
-      calls.push({
-        url,
-        body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
-      });
+      const sent = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+      calls.push({ url, body: sent });
       const route = url.split('?')[0] ?? '';
       if (!(url in routes) && !(route in routes)) {
         return Promise.resolve(new Response('{"error":"not_found"}', { status: 404 }));
       }
       const answer = url in routes ? routes[url] : routes[route];
       const body: unknown =
-        typeof answer === 'function' ? (answer as (url: string) => unknown)(url) : answer;
+        typeof answer === 'function'
+          ? (answer as (url: string, sent: unknown) => unknown)(url, sent)
+          : answer;
       return Promise.resolve(
         body === null ? new Response(null, { status: 204 }) : new Response(JSON.stringify(body)),
       );

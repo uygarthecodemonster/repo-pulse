@@ -1,0 +1,534 @@
+// @vitest-environment jsdom
+import type {
+  DoneItem,
+  FleetTile,
+  MovingItem,
+  NeedItem,
+  HandledNeed,
+  Overview,
+  SyncStatus,
+} from '@repo-pulse/shared';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { dismissToast } from '../lib/toast';
+import { Toaster } from '../shell/toaster';
+import { fakeServer, fireEvent, renderPage, screen, waitFor, within } from '../test/render';
+import { movingSummary } from './moving-lane';
+import { OverviewPage } from './overview';
+
+const NOW = new Date(2026, 2, 12, 15, 0);
+const ago = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString();
+
+const need = (id: string, changes: Partial<NeedItem> = {}): NeedItem => ({
+  id,
+  kind: 'review-requested',
+  urgency: 'soon',
+  repo: 'tidewater/harbor-web',
+  title: `Title of ${id}`,
+  evidence: `Evidence of ${id}.`,
+  risk: `Risk of ${id}.`,
+  since: ago(30),
+  primary: {
+    label: 'Review changes',
+    method: 'link',
+    target: `https://github.com/tidewater/harbor-web/pull/${id}/files`,
+  },
+  more: [
+    {
+      label: 'Open pull request',
+      method: 'link',
+      target: `https://github.com/tidewater/harbor-web/pull/${id}`,
+    },
+  ],
+  ...changes,
+});
+const moving = (id: string, changes: Partial<MovingItem> = {}): MovingItem => ({
+  id,
+  kind: 'in-review',
+  repo: 'tidewater/harbor-api',
+  title: `Moving ${id}`,
+  detail: 'Waiting on dev-priya',
+  since: ago(5),
+  progress: null,
+  url: `https://github.com/tidewater/harbor-api/pull/${id}`,
+  ...changes,
+});
+const done = (id: string, changes: Partial<DoneItem> = {}): DoneItem => ({
+  id,
+  kind: 'merged',
+  repo: 'tidewater/harbor-api',
+  title: `Done ${id}`,
+  at: ago(20),
+  url: `https://github.com/tidewater/harbor-api/pull/${id}`,
+  ...changes,
+});
+const tile = (repo: string, state: FleetTile['state'], needs = 0): FleetTile => ({
+  repo,
+  name: repo.split('/').pop() ?? repo,
+  state,
+  needs,
+  moving: 0,
+  isPrivate: true,
+});
+const WEEK = ['09', '10', '11', '12', '13', '14', '15'].map((date, index) => ({
+  day: `2026-03-${date}`,
+  commits: index < 4 ? 3 : 0,
+  merged: index === 1 ? 2 : 0,
+  reviewed: index === 2 ? 1 : 0,
+  resolved: 0,
+  released: 0,
+  closed: 0,
+}));
+
+const FULL: Overview = {
+  needs: [
+    need('482', { urgency: 'now', title: 'Migrate checkout form to server actions' }),
+    need('211', {
+      repo: 'fernhill-labs/quillmark',
+      title: 'Cache compiled templates between renders',
+    }),
+    need('push', {
+      kind: 'unpushed',
+      urgency: 'later',
+      repo: 'rowan-vale/ledger-lite',
+      title: '1 branch never pushed',
+      primary: {
+        label: 'Copy push command',
+        method: 'copy',
+        target: 'git push -u origin feat/csv-import',
+      },
+      more: [],
+    }),
+  ],
+  moving: [
+    moving('ci', {
+      kind: 'ci-running',
+      title: 'CI on main',
+      detail: 'Usually takes 6 min',
+      progress: 0.5,
+      url: null,
+    }),
+    moving('921'),
+  ],
+  done: Array.from({ length: 8 }, (_, index) => done(String(900 + index))),
+  fleet: [
+    tile('tidewater/harbor-web', 'now', 1),
+    tile('fernhill-labs/quillmark', 'soon', 1),
+    tile('rowan-vale/ledger-lite', 'later', 1),
+    tile('tidewater/harbor-api', 'moving'),
+    tile('rowan-vale/dotfiles', 'quiet'),
+  ],
+  week: WEEK,
+  hidden: 0,
+};
+const only = (repo: string): Overview => ({
+  ...FULL,
+  needs: FULL.needs.filter((item) => item.repo === repo),
+  moving: FULL.moving.filter((item) => item.repo === repo),
+  done: FULL.done.filter((item) => item.repo === repo),
+});
+const STATUS: SyncStatus = {
+  state: 'idle',
+  lastSyncAt: ago(0.05),
+  retryAt: null,
+  problem: null,
+  budgets: [],
+  tasks: [],
+};
+
+/** A local server holding the overview, which changes when something is put away. */
+function server(overview: Overview = FULL, status: SyncStatus = STATUS) {
+  let current = overview;
+  const hidden: HandledNeed[] = [];
+  const putAway =
+    (state: 'snoozed' | 'dismissed') => (url: string, body: { id: string; until?: string }) => {
+      const item = current.needs.find((entry) => entry.id === body.id);
+      if (item !== undefined) hidden.push({ need: item, state, until: body.until ?? null });
+      current = {
+        ...current,
+        needs: current.needs.filter((entry) => entry.id !== body.id),
+        hidden: hidden.length,
+      };
+      return null;
+    };
+  const calls = fakeServer({
+    '/api/v1/overview': (url: string) => {
+      const repo = new URL(url, 'http://localhost').searchParams.get('repo');
+      return repo === null
+        ? current
+        : { ...only(repo), needs: current.needs.filter((item) => item.repo === repo) };
+    },
+    '/api/v1/needs': () => ({ needs: current.needs, hidden }),
+    '/api/v1/status': status,
+    '/api/v1/needs/snooze': putAway('snoozed'),
+    '/api/v1/needs/dismiss': putAway('dismissed'),
+    '/api/v1/needs/restore': (_url: string, body: { id: string }) => {
+      const index = hidden.findIndex((entry) => entry.need.id === body.id);
+      const [entry] = index < 0 ? [] : hidden.splice(index, 1);
+      if (entry !== undefined)
+        current = { ...current, needs: [entry.need, ...current.needs], hidden: hidden.length };
+      return null;
+    },
+  });
+  return calls;
+}
+
+const lane = (name: string) => screen.getByRole('region', { name });
+const loaded = () => screen.findByRole('heading', { level: 1 });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  dismissToast();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('the overview', () => {
+  it('says the state of everything in one sentence', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    expect((await loaded()).textContent).toBe(
+      "1 thing can't wait. 2 are moving. 8 done this week.",
+    );
+  });
+
+  it('puts each state in its own zone, headed by its count and what it is made of', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    const needs = lane('Need you');
+    expect(needs.textContent).toContain('3');
+    expect(within(needs).getByText('1 now, 1 soon, 1 can wait')).toBeDefined();
+    const flight = lane('Moving');
+    expect(within(flight).getByText('1 CI run, 1 with other people')).toBeDefined();
+    const finished = lane('Done this week');
+    expect(within(finished).getByText('Across 1 repository')).toBeDefined();
+  });
+
+  it('gives what cannot wait a card with its evidence, what is at stake and its action', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    const card = within(lane('Need you')).getByRole('listitem', {
+      name: (_name, element) =>
+        element.textContent.includes('Migrate checkout form to server actions'),
+    });
+    expect(within(card).getByText('Now')).toBeDefined();
+    expect(within(card).getByText('Evidence of 482.')).toBeDefined();
+    expect(within(card).getByText('Risk of 482.')).toBeDefined();
+    const action = within(card).getByRole('link', { name: 'Review changes' });
+    expect(action.getAttribute('href')).toBe(
+      'https://github.com/tidewater/harbor-web/pull/482/files',
+    );
+    expect(action.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(within(card).getByRole('link', { name: 'Open pull request' })).toBeDefined();
+  });
+
+  it('gives every other thing a row with its action, and a command to copy is a button', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const needs = lane('Need you');
+    expect(within(needs).getAllByRole('link', { name: 'Review changes' })).toHaveLength(2);
+    fireEvent.click(within(needs).getByRole('button', { name: 'Copy push command' }));
+    expect(writeText).toHaveBeenCalledWith('git push -u origin feat/csv-import');
+  });
+
+  it('gives the first thing in the queue the card when nothing is that urgent', async () => {
+    server({ ...FULL, needs: FULL.needs.slice(1) });
+    renderPage(<OverviewPage />);
+    expect((await loaded()).textContent).toContain('2 things need you.');
+    expect(
+      screen.getByRole('heading', { name: 'Cache compiled templates between renders' }),
+    ).toBeDefined();
+    expect(screen.getByText('Soon')).toBeDefined();
+  });
+
+  it('shows work in flight with how far along it is, and links what is with other people', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    const flight = lane('Moving');
+    expect(within(flight).getByRole('img', { name: 'About 50 percent done' })).toBeDefined();
+    expect(within(flight).getByRole('link', { name: 'Moving 921' }).getAttribute('href')).toContain(
+      '/pull/921',
+    );
+    expect(within(flight).queryByRole('link', { name: 'CI on main' })).toBeNull();
+  });
+
+  it('draws the week as bricks, lists the latest things done and links to the rest', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    const finished = lane('Done this week');
+    expect(
+      within(finished).getByLabelText(
+        'Since Monday: 12 commits, 2 pull requests merged or released, 1 review, 0 problems cleared.',
+      ),
+    ).toBeDefined();
+    expect(finished.querySelectorAll('rect.fill-ok\\/40')).toHaveLength(12 + 1);
+    expect(within(finished).getAllByRole('link', { name: /^Done 90/ })).toHaveLength(6);
+    expect(
+      within(finished).getByRole('link', { name: 'All 8 this week' }).getAttribute('href'),
+    ).toBe('/activity?me=1');
+  });
+});
+
+describe('the fleet', () => {
+  it('has one tile per repository, saying its state in words', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    const fleet = screen.getByRole('list', { name: 'Repositories, most urgent first' });
+    expect(
+      within(fleet)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'harbor-web, needs you now',
+      'quillmark, needs you soon',
+      'ledger-lite, can wait',
+      'harbor-api, moving',
+      'dotfiles, nothing to do',
+    ]);
+  });
+
+  it('filters the page to a repository, keeps the fleet whole, and clears on Escape', async () => {
+    const calls = server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'quillmark, needs you soon' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('1 thing needs you.');
+    });
+    expect(calls.map((call) => call.url)).toContain(
+      '/api/v1/overview?repo=fernhill-labs%2Fquillmark',
+    );
+    expect(screen.getByText('fernhill-labs/quillmark')).toBeDefined();
+    expect(
+      screen
+        .getByRole('button', { name: 'quillmark, needs you soon' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(screen.getAllByRole('button', { name: /, (needs|can|moving|nothing)/ })).toHaveLength(5);
+    expect(within(lane('Moving')).getByText('Nothing in flight')).toBeDefined();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+        "1 thing can't wait.",
+      );
+    });
+  });
+
+  it('starts filtered when the address says so, and has a button to show everything', async () => {
+    server();
+    renderPage(<OverviewPage />, { at: '/?repo=rowan-vale%2Fledger-lite' });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('1 thing needs you.');
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Show everything' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(
+        "1 thing can't wait.",
+      );
+    });
+  });
+});
+
+describe('the keyboard', () => {
+  const selected = () =>
+    document.querySelector('[data-selected="true"]')?.getAttribute('data-need') ?? null;
+
+  it('starts on the first item, moves with J and K, and stops at the ends', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    expect(selected()).toBe('482');
+    fireEvent.keyDown(document.body, { key: 'j' });
+    expect(selected()).toBe('211');
+    fireEvent.keyDown(document.body, { key: 'j' });
+    fireEvent.keyDown(document.body, { key: 'j' });
+    expect(selected()).toBe('push');
+    fireEvent.keyDown(document.body, { key: 'k' });
+    fireEvent.keyDown(document.body, { key: 'k' });
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(selected()).toBe('482');
+  });
+
+  it('runs the selected item’s action on Enter, but leaves Enter on a button to that button', async () => {
+    const open = vi.fn();
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    vi.stubGlobal('open', open);
+
+    fireEvent.keyDown(document.body, { key: 'j' });
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(open).toHaveBeenCalledWith(
+      'https://github.com/tidewater/harbor-web/pull/211/files',
+      '_blank',
+      'noopener,noreferrer',
+    );
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Copy push command' }), { key: 'Enter' });
+    fireEvent.keyDown(document.body, { key: 'j', ctrlKey: true });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(selected()).toBe('211');
+  });
+});
+
+describe('putting things away', () => {
+  it('snoozes an item from its menu, says so, and lists it for bringing back', async () => {
+    const calls = server();
+    renderPage(
+      <>
+        <OverviewPage />
+        <Toaster />
+      </>,
+    );
+    await loaded();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More for Cache compiled templates between renders' }),
+    );
+    expect(screen.getByRole('menuitem', { name: 'Open pull request' })).toBeDefined();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Until tomorrow' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Cache compiled templates between renders')).toBeNull();
+    });
+    const sent = calls.find((call) => call.url === '/api/v1/needs/snooze');
+    expect(sent?.body).toMatchObject({ id: '211' });
+    expect(new Date((sent?.body as { until: string }).until).getHours()).toBe(9);
+    expect(screen.getByRole('status').textContent).toContain('Snoozed until tomorrow');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: '1 thing is snoozed or dismissed' }),
+    );
+    // Under the lane, with the time it comes back; the toast says the same in fewer words.
+    expect(await within(lane('Need you')).findByText(/Snoozed until .*\d/)).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Bring back' }));
+    await waitFor(() => {
+      expect(screen.getByText('Cache compiled templates between renders')).toBeDefined();
+    });
+    expect(screen.queryByRole('button', { name: /snoozed or dismissed/ })).toBeNull();
+  });
+
+  it('dismisses an item, and undoes it from the toast', async () => {
+    const calls = server();
+    renderPage(
+      <>
+        <OverviewPage />
+        <Toaster />
+      </>,
+    );
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'More for 1 branch never pushed' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Dismiss until it changes' }));
+    await waitFor(() => {
+      expect(screen.queryByText('1 branch never pushed')).toBeNull();
+    });
+    expect(calls.find((call) => call.url === '/api/v1/needs/dismiss')?.body).toEqual({
+      id: 'push',
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(screen.getByText('1 branch never pushed')).toBeDefined();
+    });
+  });
+});
+
+describe('when there is little to show', () => {
+  it('turns the first zone calm when nothing needs the user, and says when that was checked', async () => {
+    server({
+      ...FULL,
+      needs: [],
+      fleet: FULL.fleet.map((entry) => ({ ...entry, state: 'quiet', needs: 0 })),
+    });
+    renderPage(<OverviewPage />);
+    expect((await loaded()).textContent).toBe('Nothing needs you. 2 are moving. 8 done this week.');
+    const needs = lane('Need you');
+    expect(within(needs).getByText('All clear.')).toBeDefined();
+    expect(within(needs).getByText(/Checked 3 minutes ago\./)).toBeDefined();
+    expect(lane('Moving')).toBeDefined();
+  });
+
+  it('leaves the zeros out of the sentence and draws nothing for an empty week', async () => {
+    server({
+      ...FULL,
+      moving: [],
+      done: [],
+      week: WEEK.map((day) => ({ ...day, commits: 0, merged: 0, reviewed: 0 })),
+    });
+    renderPage(<OverviewPage />);
+    expect((await loaded()).textContent).toBe("1 thing can't wait.");
+    expect(within(lane('Moving')).getByText('Nothing in flight')).toBeDefined();
+    expect(within(lane('Done this week')).getByText('The week has just begun')).toBeDefined();
+    // Only the legend is left: no brick is drawn for a day on which nothing happened.
+    expect(lane('Done this week').querySelectorAll('ol rect')).toHaveLength(0);
+  });
+
+  it('says that the first sync is running instead of claiming that nothing needs the user', async () => {
+    server(
+      { ...FULL, needs: [], moving: [], done: [], fleet: [] },
+      { ...STATUS, state: 'syncing', lastSyncAt: null },
+    );
+    renderPage(<OverviewPage />);
+    expect((await loaded()).textContent).toBe('No repositories yet');
+    expect(screen.getByText(/The first sync is running/)).toBeDefined();
+    expect(screen.queryByText('Nothing needs you.')).toBeNull();
+  });
+
+  it('passes on what the sync says is wrong', async () => {
+    server(
+      { ...FULL, needs: [], moving: [], done: [], fleet: [] },
+      {
+        ...STATUS,
+        state: 'signed-out',
+        lastSyncAt: null,
+        problem: 'Not signed in to GitHub. Run "gh auth login".',
+      },
+    );
+    renderPage(<OverviewPage />);
+    await loaded();
+    expect(screen.getByText('Not signed in to GitHub. Run "gh auth login".')).toBeDefined();
+  });
+
+  it('shows the shape of the page while the first answer is on its way', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => undefined)),
+    );
+    renderPage(<OverviewPage />);
+    expect(screen.getByLabelText('Loading the overview').getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('says so when the local server does not answer', async () => {
+    fakeServer({});
+    renderPage(<OverviewPage />);
+    expect((await loaded()).textContent).toBe('repo-pulse is not answering');
+  });
+});
+
+describe('movingSummary', () => {
+  it('says what the count is made of', () => {
+    expect(
+      movingSummary([
+        moving('a', { kind: 'agent-working' }),
+        moving('b', { kind: 'ci-running' }),
+        moving('c', { kind: 'ci-running' }),
+        moving('d', { kind: 'ready-to-merge' }),
+        moving('e', { kind: 'draft' }),
+        moving('f', { kind: 'branch' }),
+      ]),
+    ).toBe('1 agent, 2 CI runs, 1 with other people, 2 of your own');
+    expect(movingSummary([])).toBe('Nothing in flight');
+  });
+});

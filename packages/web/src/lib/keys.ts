@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 
-/** True when the key was typed into a field, where it is text and not a shortcut. */
+/** True when the key was typed into a field, a menu or a dialog, where it is not a page shortcut. */
 export function isTyping(event: KeyboardEvent): boolean {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+  if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+    return true;
+  // An open menu or dialog has the keyboard to itself.
+  return target.closest('[role="menu"], dialog') !== null;
 }
 
 /**

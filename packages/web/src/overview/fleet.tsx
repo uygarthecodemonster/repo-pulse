@@ -1,0 +1,97 @@
+import type { FleetState, FleetTile, MovingItem, NeedItem } from '@repo-pulse/shared';
+import { cn } from '../lib/cn';
+import { Disc } from '../ui/disc';
+import { Glyph } from '../ui/glyph';
+import { Icon, MOVING_ICON } from '../ui/icons';
+
+/** What a tile's colour means, in words, for a screen reader and the hover text. */
+export const STATE_WORD: Record<FleetState, string> = {
+  now: 'needs you now',
+  soon: 'needs you soon',
+  later: 'can wait',
+  moving: 'moving',
+  quiet: 'nothing to do',
+  asleep: 'quiet for a month',
+};
+
+const TILE: Record<FleetState, string> = {
+  now: 'bg-fail-bg font-semibold text-fail-fg shadow-[inset_0_0_0_1.5px_var(--st-fail)]',
+  soon: 'bg-warn-bg font-semibold text-warn-fg shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--st-warn)_55%,transparent)]',
+  moving:
+    'bg-run-bg font-semibold text-run-fg shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--st-run)_55%,transparent)]',
+  later: 'text-fg shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+  quiet: 'text-muted shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+  asleep: 'text-muted shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+};
+
+/** Work that is running right now, as opposed to work that waits on someone. */
+const isLive = (item: MovingItem) => item.kind === 'ci-running' || item.kind === 'agent-working';
+
+export interface FleetProps {
+  tiles: readonly FleetTile[];
+  /** Everything that needs the user and everything moving, unfiltered: a tile shows the kind of its top item. */
+  needs: readonly NeedItem[];
+  moving: readonly MovingItem[];
+  /** The repository the page is filtered to. */
+  selected: string | null;
+  onSelect: (repo: string | null) => void;
+}
+
+/**
+ * One small tile per repository, most urgent first, coloured by the worst
+ * thing in it. It shows where the trouble is before anything is read, and a
+ * tile filters the page to its repository.
+ */
+export function Fleet({ tiles, needs, moving, selected, onSelect }: FleetProps) {
+  if (tiles.length === 0) return null;
+  return (
+    <ul
+      aria-label="Repositories, most urgent first"
+      className="mt-3 grid grid-cols-8 gap-1.5 max-md:grid-cols-4 max-sm:flex max-sm:flex-wrap"
+    >
+      {tiles.map((tile) => {
+        const top = needs.find((need) => need.repo === tile.repo);
+        const flight = moving.filter((item) => item.repo === tile.repo);
+        const live = flight.some(isLive);
+        const lit = tile.state === 'now' || tile.state === 'soon' || tile.state === 'moving';
+        const pressed = selected === tile.repo;
+        return (
+          // On a phone only the tiles that are lit are shown, and the one the page is filtered to.
+          <li key={tile.repo} className={cn('min-w-0', !lit && !pressed && 'max-sm:hidden')}>
+            <button
+              type="button"
+              aria-pressed={pressed}
+              aria-label={`${tile.name}, ${STATE_WORD[tile.state]}`}
+              title={`${tile.repo}: ${STATE_WORD[tile.state]}`}
+              className={cn(
+                'flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-sm transition-shadow duration-100',
+                'hover:shadow-[inset_0_0_0_1px_var(--border-strong)] aria-pressed:shadow-[inset_0_0_0_2px_var(--fg)]',
+                TILE[tile.state],
+              )}
+              onClick={() => {
+                onSelect(pressed ? null : tile.repo);
+              }}
+            >
+              {top !== undefined ? (
+                <Disc urgency={top.urgency} kind={top.kind} size="sm" />
+              ) : live ? (
+                <Glyph kind="run" />
+              ) : flight[0] !== undefined ? (
+                <Icon icon={MOVING_ICON[flight[0].kind]} size={14} />
+              ) : (
+                <Glyph
+                  kind={tile.state === 'asleep' ? 'none' : 'ok'}
+                  size={14}
+                  className="opacity-80"
+                />
+              )}
+              <span className="flex-1 truncate">{tile.name}</span>
+              {tile.needs > 1 && <span className="flex-none text-xs font-bold">{tile.needs}</span>}
+              {top !== undefined && live && <Glyph kind="run" size={12} />}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
