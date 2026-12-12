@@ -17,3 +17,4 @@ export * from './commit.js';
 export * from './feed.js';
 export * from './sync.js';
 export * from './health.js';
+export * from './stats.js';
