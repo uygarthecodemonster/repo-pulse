@@ -10,3 +10,4 @@ export * from './overview.js';
 export * from './config.js';
 export * from './api.js';
 export * from './clone.js';
+export * from './repository.js';
