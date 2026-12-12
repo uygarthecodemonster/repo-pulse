@@ -33,3 +33,9 @@ export interface FeedEvent {
   detail: string | null;
   url: string;
 }
+
+/** A feed entry as the page gets it: with whether it has to do with the user. */
+export interface FeedEntry extends FeedEvent {
+  /** True when the user did it, or when it happened to something of theirs. */
+  involvesMe: boolean;
+}
