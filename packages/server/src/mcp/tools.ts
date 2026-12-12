@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { NeedItem, PullRequest, RepoRow } from '@repo-pulse/shared';
 import { z } from 'zod';
 import { loadFeed } from '../data/activity.js';
+import { loadPreflight } from '../data/findings.js';
 import { loadAgents } from '../data/load-agents.js';
 import { loadNeedsList } from '../data/load-needs.js';
 import { loadOverview } from '../data/overview.js';
@@ -463,6 +464,59 @@ export function createMcpServer(source: McpSource): McpServer {
               },
         files_in_an_unknown_format: agents.unrecognised || undefined,
         dashboard: link('/agents'),
+      };
+    }),
+  );
+
+  server.registerTool(
+    'preflight_findings',
+    {
+      title: 'What preflight found in uncommitted work',
+      description:
+        'What git-preflight found in the uncommitted changes of local clones, before any of it is committed: secrets first, then debugger calls, debug output, large files and the like, each with its rule, file, line and what to do about it. Says so when preflight is not installed or is turned off. A secret is named by its kind and place; its value is never part of the answer.',
+      inputSchema: { repo: repoFilter.optional() },
+      annotations: READ_ONLY,
+    },
+    answer<{ repo?: string | undefined }>((db, { repo }, now) => {
+      const id = repo === undefined ? null : resolve(rowsOf(db, now), repo).id;
+      const preflight = loadPreflight(db, id);
+      const count = (secret: boolean) =>
+        preflight.clones.reduce(
+          (sum, clone) => sum + clone.findings.filter((entry) => entry.secret === secret).length,
+          0,
+        );
+      return {
+        preflight: preflight.state,
+        version: preflight.version,
+        hint:
+          preflight.state === 'not-installed'
+            ? 'git-preflight is not installed, so nothing is checked. It installs with: pipx install git-preflight'
+            : preflight.state === 'off'
+              ? 'Checking with preflight is turned off in the configuration of repo-pulse.'
+              : undefined,
+        secrets: count(true),
+        other_findings: count(false),
+        clones: preflight.clones.map((clone) => ({
+          repo: clone.repo,
+          folder: clone.clone,
+          checked: clone.checkedAt,
+          could_not_check: clone.ok ? undefined : true,
+          findings: clone.findings.map((entry) => ({
+            rule: entry.rule,
+            name: entry.name,
+            severity: entry.severity,
+            secret: entry.secret || undefined,
+            file: entry.path,
+            line: entry.line,
+            message: entry.message,
+            fix: entry.fix,
+          })),
+        })),
+        note:
+          preflight.state === 'ready'
+            ? 'Only clones with uncommitted changes to tracked files are checked, and only when those changes change.'
+            : undefined,
+        dashboard: link(id === null ? '/repos' : `/repos/${id}`),
       };
     }),
   );

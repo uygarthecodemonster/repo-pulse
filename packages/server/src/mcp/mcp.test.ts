@@ -12,6 +12,7 @@ import { fakeIo, type FakeIo } from '../cli/cli.test-support.js';
 import { databaseFile, openDatabase } from '../db/open.js';
 import { seedDemo } from '../demo/seed.js';
 import { listClones } from '../git/clone-store.js';
+import { writeStatus } from '../preflight/store.js';
 import { mcp } from './run.js';
 import { createMcpServer, type McpSource } from './tools.js';
 
@@ -118,6 +119,7 @@ describe('the MCP server', () => {
       'open_prs',
       'recent_activity',
       'agent_activity',
+      'preflight_findings',
       'weekly_summary',
     ]);
     for (const tool of tools) {
@@ -286,6 +288,58 @@ describe('the MCP server', () => {
     expect(
       list(mine.data['events']).every((event) => event['repo'] === 'tidewater/harbor-web'),
     ).toBe(true);
+  });
+
+  it('preflight_findings lists what preflight found, secrets first, and never a line of a file', async () => {
+    const client = await connect();
+    const { data, text } = await call(client, 'preflight_findings');
+    expect(data).toMatchObject({
+      preflight: 'ready',
+      version: '0.1.0',
+      secrets: 1,
+      other_findings: 5,
+      dashboard: 'http://127.0.0.1:4242/repos',
+    });
+    expect(data['hint']).toBeUndefined();
+    const clones = list(data['clones']);
+    expect(clones.map((clone) => clone['repo'])).toEqual([
+      'rowan-vale/homelab',
+      'rowan-vale/notes-engine',
+    ]);
+    expect(list(clones[0]?.['findings'])[0]).toEqual({
+      rule: 'PF002',
+      name: 'secret-assignment',
+      severity: 'error',
+      secret: true,
+      file: 'ansible/group_vars/all.yml',
+      line: 12,
+      message: "Hardcoded credential assigned to 'backup_password'",
+      fix: 'Remove the value and load it from the environment or a secret manager.',
+    });
+    expect(text).not.toContain('snippet');
+
+    const one = await call(client, 'preflight_findings', { repo: 'notes-engine' });
+    expect(one.data).toMatchObject({
+      secrets: 0,
+      other_findings: 3,
+      dashboard: 'http://127.0.0.1:4242/repos/rowan-vale/notes-engine',
+    });
+    expect(list(one.data['clones'])).toHaveLength(1);
+  });
+
+  it('preflight_findings says so when preflight is not installed, or turned off', async () => {
+    const other = openDatabase(':memory:');
+    const source = { open: () => ({ db: other, close: () => undefined }) };
+    writeStatus(other, { state: 'not-installed', version: null }, NOW);
+    const { data } = await call(await connect(source), 'preflight_findings');
+    expect(data).toMatchObject({ preflight: 'not-installed', secrets: 0, other_findings: 0 });
+    expect(data['hint']).toContain('pipx install git-preflight');
+    expect(data['note']).toBeUndefined();
+
+    writeStatus(other, { state: 'off', version: null }, NOW);
+    const off = await call(await connect(source), 'preflight_findings');
+    expect(off.data['hint']).toContain('turned off');
+    other.close();
   });
 
   it('agent_activity lists the sessions, the waiting one first, with metadata only', async () => {

@@ -129,6 +129,7 @@ Claude desktop app, in `claude_desktop_config.json` (Settings, Developer, Edit C
 | `open_prs`        | Open pull requests that involve you, by role                                |
 | `recent_activity` | What happened lately, with links                                            |
 | `agent_activity`  | Sessions, which are waiting or working, hours and likely agent-made commits |
+| `preflight_findings` | What git-preflight found in uncommitted work: secrets first, never their value |
 | `weekly_summary`  | Your week in numbers, and what was finished                                 |
 
 ## Status line
