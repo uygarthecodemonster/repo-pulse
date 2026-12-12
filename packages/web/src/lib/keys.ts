@@ -1,0 +1,36 @@
+import { useEffect, useRef } from 'react';
+
+/** True when the key was typed into a field, where it is text and not a shortcut. */
+export function isTyping(event: KeyboardEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+/**
+ * Calls the handler for every key pressed anywhere on the page, except text
+ * typed into a field. A handler returns true when it used the key, and the
+ * browser then does nothing more with it.
+ */
+export function useKeys(handler: (event: KeyboardEvent) => boolean, enabled = true): void {
+  const latest = useRef(handler);
+  useEffect(() => {
+    latest.current = handler;
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const listener = (event: KeyboardEvent) => {
+      if (isTyping(event)) return;
+      if (latest.current(event)) event.preventDefault();
+    };
+    window.addEventListener('keydown', listener);
+    return () => {
+      window.removeEventListener('keydown', listener);
+    };
+  }, [enabled]);
+}
+
+/** True for a plain key press, with no Ctrl, Alt or Cmd held. */
+export function plain(event: KeyboardEvent): boolean {
+  return !event.ctrlKey && !event.metaKey && !event.altKey;
+}
