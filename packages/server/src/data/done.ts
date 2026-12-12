@@ -1,0 +1,152 @@
+import type {
+  Commit,
+  DoneItem,
+  DoneKind,
+  FeedEvent,
+  Issue,
+  NeedKind,
+  PullRequest,
+} from '@repo-pulse/shared';
+import { addDays, daysFrom, localDay, mondayOf } from './calendar.js';
+import type { ClearedNeed } from './need-log.js';
+
+export interface DoneInput {
+  viewer: string | null;
+  pullRequests: readonly PullRequest[];
+  issues: readonly Issue[];
+  events: readonly FeedEvent[];
+  cleared: readonly ClearedNeed[];
+  now: Date;
+  timeZone: string;
+}
+
+/**
+ * How a cleared problem is worded when it is shown as done. Kinds that are
+ * not listed do not count: a review the user gave is already "reviewed", and
+ * a stale pull request that moved again is not an achievement.
+ */
+const RESOLVED: Partial<Record<NeedKind, string>> = {
+  secret: 'Secret removed',
+  'checks-failing': 'Checks passing again',
+  conflict: 'Conflicts resolved',
+  'changes-requested': 'Requested changes addressed',
+  'unanswered-comment': 'Comment answered',
+  unpushed: 'Work pushed',
+  uncommitted: 'Work committed',
+  'ci-failing': 'CI passing again',
+};
+
+/** The kinds of cleared problem whose title is the pull request's or the issue's own. */
+const NAMED: readonly NeedKind[] = [
+  'checks-failing',
+  'conflict',
+  'changes-requested',
+  'unanswered-comment',
+];
+
+/**
+ * What the user finished this week, newest first. The week runs from Monday
+ * on the user's own calendar.
+ */
+export function buildDone({
+  viewer,
+  pullRequests,
+  issues,
+  events,
+  cleared,
+  now,
+  timeZone,
+}: DoneInput): DoneItem[] {
+  const monday = mondayOf(localDay(now, timeZone));
+  const thisWeek = (at: string | null): at is string =>
+    at !== null && localDay(at, timeZone) >= monday;
+  const me = viewer?.toLowerCase();
+  const done: DoneItem[] = [];
+  const add = (
+    kind: DoneKind,
+    id: string,
+    repo: string,
+    title: string,
+    at: string,
+    url: string | null,
+  ) => {
+    done.push({ id: `${kind}:${id}`, kind, repo, title, at, url });
+  };
+
+  for (const pr of pullRequests) {
+    if (pr.involvement.mine && pr.state === 'merged' && thisWeek(pr.closedAt)) {
+      add('merged', pr.id, pr.repo, pr.title, pr.closedAt, pr.url);
+    }
+    const review = pr.reviews.find(
+      (entry) => entry.author.toLowerCase() === me && entry.state !== 'pending',
+    );
+    if (!pr.involvement.mine && review !== undefined && thisWeek(review.at)) {
+      add('reviewed', pr.id, pr.repo, pr.title, review.at, pr.url);
+    }
+  }
+
+  for (const issue of issues) {
+    const mine = issue.involvement.mine || issue.involvement.assigned;
+    if (mine && issue.state === 'closed' && thisWeek(issue.closedAt)) {
+      add('closed', issue.id, issue.repo, issue.title, issue.closedAt, issue.url);
+    }
+  }
+
+  for (const event of events) {
+    if (event.kind === 'release' && event.actor.toLowerCase() === me && thisWeek(event.at)) {
+      add('released', event.id, event.repo, event.title, event.at, event.url);
+    }
+  }
+
+  // A problem that went away because its pull request or issue ended was not cleared by the user.
+  const ended = new Set(
+    [...pullRequests, ...issues].filter((item) => item.state !== 'open').map((item) => item.id),
+  );
+  for (const need of cleared) {
+    const phrase = RESOLVED[need.kind];
+    const subject = need.id.slice(need.id.indexOf(':') + 1);
+    if (phrase === undefined || ended.has(subject) || !thisWeek(need.clearedAt)) continue;
+    const title =
+      NAMED.includes(need.kind) && !subject.startsWith('clone:')
+        ? `${phrase}: ${need.title}`
+        : phrase;
+    add('resolved', need.id, need.repo, title, need.clearedAt, null);
+  }
+
+  return done.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
+}
+
+/** One day of the week's picture: how many commits, and how many things done of each kind. */
+export interface WeekDay extends Record<DoneKind, number> {
+  day: string;
+  commits: number;
+}
+
+/**
+ * The seven days of this week, Monday first, with what was done on each.
+ * A day with nothing is a day with nothing: it is listed with zeros so the
+ * picture keeps its shape, and the page draws it as empty space.
+ */
+export function buildWeek(
+  done: readonly DoneItem[],
+  commits: readonly Commit[],
+  now: Date,
+  timeZone: string,
+): WeekDay[] {
+  const monday = mondayOf(localDay(now, timeZone));
+  const days = new Map<string, WeekDay>(
+    daysFrom(monday, addDays(monday, 6)).map((day) => [
+      day,
+      { day, commits: 0, merged: 0, reviewed: 0, resolved: 0, released: 0, closed: 0 },
+    ]),
+  );
+  for (const commit of commits) {
+    const day = days.get(localDay(commit.at, timeZone));
+    if (day !== undefined) day.commits++;
+  }
+  for (const item of done) {
+    const day = days.get(localDay(item.at, timeZone));
+    if (day !== undefined) day[item.kind]++;
+  }
+  return [...days.values()];
+}
