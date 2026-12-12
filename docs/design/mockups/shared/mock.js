@@ -1,11 +1,11 @@
 /*
- * Helpers shared by every concept: theme, status glyphs, sparklines, the
+ * Helpers shared by every mockup page: theme, status glyphs, sparklines, the
  * icon for each kind of item, running an item's action, toasts, keyboard
  * navigation and the command palette.
  *
- * Each concept supplies its own markup and CSS. Nothing in here decides how
+ * Each page supplies its own markup and CSS. Nothing in here decides how
  * a concept looks, except the status glyph shapes, which are fixed on
- * purpose: status has to be readable by shape alone, in every concept.
+ * purpose: status has to be readable by shape alone, on every page.
  */
 (function () {
   /* ---- Theme: ?theme=light|dark wins, then the saved choice, then the OS. ---- */
@@ -262,7 +262,7 @@
     document.addEventListener('click', (ev) => { if (ev.target.closest('[data-palette]')) open(); });
   }
 
-  /* Counts every concept states the same way. */
+  /* Counts every page states the same way. */
   function counts() {
     const D = window.DEMO;
     const by = (u) => D.needs.filter((n) => n.urgency === u).length;

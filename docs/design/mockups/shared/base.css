@@ -1,7 +1,7 @@
 /*
- * Tokens and resets every concept shares. These are the parts of
- * DIRECTION.md that do not vary: state colours, scales, motion, focus.
- * Each concept adds its own neutrals, accent, typeface and layout.
+ * Tokens and resets the mockups share. These are the parts of
+ * DIRECTION.md that hold on every page: state colours, scales, motion, focus.
+ * A page adds its neutrals, typeface and layout.
  */
 
 /* ---- Fonts: open licence, self-hosted, Latin subset ---- */

@@ -10,7 +10,7 @@ It has six parts:
 2. [Design tokens](#2-design-tokens)
 3. [Layout patterns for each view](#3-layout-patterns-for-each-view)
 4. [Never do](#4-never-do)
-5. [The three concepts](#5-the-three-concepts)
+5. [The chosen direction](#5-the-chosen-direction)
 6. [Review checklist](#6-review-checklist)
 
 Section references such as "R15" point at the numbered sections of RESEARCH.md.
@@ -119,7 +119,7 @@ A session is Working, Waiting for you, Done, Failed or Unknown. "Done" is never 
 
 ### P12. Own every token, and have one thing people remember (changed)
 
-No default palette, radius or shadow from any framework survives. The design avoids the generic template and the well-known escapes from it. Each concept has one signature element that is made of data, and everything around it stays quiet.
+No default palette, radius or shadow from any framework survives. The design avoids the generic template and the well-known escapes from it. The design has one signature element that is made of data, and everything around it stays quiet.
 
 - Sources: R1, R12; colour and recognisable shapes make a picture memorable, and a memorable picture is not automatically a good one (R19).
 
@@ -129,7 +129,7 @@ Tokens are functional: components use `bg`, `fg`, `border` and state roles, neve
 
 ### Colour
 
-#### State colours (the same in every concept)
+#### State colours
 
 Each state has three tokens: a glyph or solid colour (at least 3:1 on every surface), a text colour (at least 4.5:1 on every surface) and a tint for backgrounds. They are defined in OKLCH and listed as sRGB hex.
 
@@ -165,7 +165,7 @@ Why these hues:
 
 Checked:
 
-- Every glyph colour reaches 3:1, and every text colour 4.5:1, on all five surfaces of all three neutral sets in section 5, in both themes.
+- Every glyph colour reaches 3:1, and every text colour 4.5:1, on all five surfaces of the neutrals in section 5, in both themes.
 - Primary and secondary text reach 4.5:1 on every full state tint (the lowest is 5.7:1). An icon in the surface colour on a filled disc reaches 4.0:1 in light and 4.9:1 in dark.
 - Under simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009, full severity), the closest pair of state colours stays at least 9 units apart in OKLab in light and 10 in dark. Our first attempt, with a conventional green, scored 3: success was indistinguishable from neutral grey. The simulation is an approximation, which is why shape and label remain mandatory.
 
@@ -193,7 +193,7 @@ Rules that hold whichever neutral set is chosen:
 - **Dark is authored, not inverted.** Raised surfaces are lighter than the background, and borders carry more of the separation (R9).
 - **One accent.** It marks focus and selection. It is the in-progress blue or the text colour itself, never a new hue. Primary buttons are filled with the text colour, so that no button competes with a state.
 
-The three neutral sets are in [section 5](#5-the-three-concepts).
+The neutrals are in [section 5](#5-the-chosen-direction).
 
 #### Data colours
 
@@ -216,7 +216,7 @@ The three neutral sets are in [section 5](#5-the-three-concepts).
 | Figtree, Schibsted Grotesk, Red Hat Text, Inter | OFL 1.1 | Yes, via `tnum` |
 | Libre Franklin | OFL 1.1 | No. Excluded |
 
-- **Excluded on identity grounds:** Geist, Mona Sans, Hubot Sans, Monaspace and IBM Plex are open but are another product's visual identity. Inter is excluded as the default face because its ubiquity is the tell (R1, R10). The pairing is chosen in [section 5](#5-the-three-concepts).
+- **Excluded on identity grounds:** Geist, Mona Sans, Hubot Sans, Monaspace and IBM Plex are open but are another product's visual identity. Inter is excluded as the default face because its ubiquity is the tell (R1, R10). The pairing is chosen in [section 5](#5-the-chosen-direction).
 - **Loading:** self-hosted WOFF2, Latin subset, with a metric-matched fallback face so text never shifts when the font arrives (R10).
 - **Numbers:** `font-variant-numeric: tabular-nums` on every count, age, score and duration.
 
@@ -296,7 +296,7 @@ The three neutral sets are in [section 5](#5-the-three-concepts).
 
 ## 3. Layout patterns for each view
 
-These patterns hold in every concept. What the concepts vary is described in section 5.
+The overview is described in full in section 5; the rules it follows are here.
 
 ### Shell
 
@@ -409,44 +409,52 @@ Each rule is checkable against a screenshot or the source. Rules marked "changed
 | 44 | (new) A secret's value, anywhere | Its type, file and line (R16) |
 | 45 | (new) An overview that needs reading to tell wrong from moving from done | Three zones that survive a blur (R15) |
 
-## 5. The three concepts
+## 5. The chosen direction
 
-The principles, the state colours, the scales and the never-do list are fixed. What has to be seen to be chosen is the model of the main page: how the three states are laid out, what the one memorable picture is, and the look around it. The mockups in [`mockups/`](mockups/) are three answers. Each can be opened in a browser, and each has a light theme, a dark theme, a phone layout and an all-clear state.
+Three concepts were mocked up in the second round: Lanes (three zones by state), Wall (a tile per repository) and Orbit (one radial picture). **Lanes was chosen as the frame, with two parts of Wall grafted in.** The other two are in the history at `56bf27b`, and the reasons are in [mockups/README.md](mockups/README.md). The combined page is mocked in [`mockups/overview/`](mockups/overview/index.html).
 
-| | 1. Lanes | 2. Wall | 3. Orbit |
-|---|---|---|---|
-| **Organised by** | State | Repository | One picture |
-| **Idea** | Three coloured zones side by side: needs you, moving, done. The zone is the state | One tile per repository, quiet when all is well and lit when not, beside a console that always holds the next action | You are at the centre. Distance from the centre is the state; each spoke is a repository |
-| **Read first** | Three big counts on three colours, and the bar above them | Which tiles are lit, and in what colour | What is close to the centre |
-| **Where the action is** | A labelled button on every item | A labelled button on the next item and on the queue; a tile opens its repository's items | A labelled button on the selected item; an icon button on each queue row |
-| **Progress picture** | Bricks: this week, one brick per thing done, stacked by day | River: twelve weeks, a band per repository, a dot per merge | Dust: one dot per commit at its repository's angle; earlier weeks ripple outwards |
-| **All clear** | The first zone turns teal and says so | No tile is red or amber; the console is calm | The centre is empty |
-| **Neutrals** | Warm paper | Cool slate | Ink blue |
-| **Typeface** | Atkinson Hyperlegible Next and Mono | Public Sans, JetBrains Mono | Source Sans 3, Source Code Pro |
-| **Signature** | The three-colour bar and its lanes | The lit wall | The orbit |
-| **Boldness** | Familiar | In between | Bold |
+### The overview page
 
-Neutral values (light, then dark), all checked as described under [Colour](#colour):
+From top to bottom:
 
-| Role | 1 light | 1 dark | 2 light | 2 dark | 3 light | 3 dark |
-|---|---|---|---|---|---|---|
-| `bg` | `#FAFAF8` | `#161614` | `#F5F6F8` | `#0F1216` | `#F4F5FA` | `#0D111D` |
-| `bg-surface` | `#FFFFFF` | `#1F1F1C` | `#FFFFFF` | `#181C22` | `#FFFFFF` | `#151A2B` |
-| `bg-inset` | `#F3F2EF` | `#111110` | `#ECEEF2` | `#0B0D10` | `#EAECF4` | `#090C16` |
-| `bg-hover` | `#EEEDE9` | `#272724` | `#E8EBEF` | `#21262D` | `#E6E9F2` | `#1C2236` |
-| `bg-selected` | `#E7E5E0` | `#302F2B` | `#DFE3E9` | `#2A3039` | `#DCE0EC` | `#252C45` |
-| `border-subtle` | `#E8E6E1` | `#2B2B27` | `#E2E5EA` | `#232830` | `#E1E4EE` | `#20263A` |
-| `border` | `#D8D6D0` | `#3A3935` | `#D0D5DC` | `#343B45` | `#CDD2E0` | `#2E3550` |
-| `border-strong` | `#8F8C84` | `#77756D` | `#838C98` | `#6C7684` | `#7F879C` | `#6B7391` |
-| `fg-muted` | `#5F5C55` | `#A8A59C` | `#555E6A` | `#9DA7B4` | `#545B70` | `#A0A8C0` |
-| `fg` | `#1B1A17` | `#EEEDE8` | `#161A20` | `#E9EDF2` | `#151826` | `#ECEFF8` |
-| `accent` (focus) | `#2C6CD6` | `#719CF5` | `#223B6C` | `#BCD3F2` | `#2C6CD6` | `#719CF5` |
+1. **The sentence.** The three counts as one line in the three state colours: "2 things can't wait. 8 are moving. 10 done this week."
+2. **The fleet.** One small tile per repository, most urgent first, coloured by its worst state: red, amber, blue, or quiet. A quiet tile needs nothing. Clicking a tile filters the whole page to that repository; `Esc` clears the filter.
+3. **Three lanes,** left to right: needs you, moving, done this week. Each is a tinted zone headed by its count and what the count is made of.
+   - **Needs you** is the widest. What cannot wait is a card with its evidence, its reason and a filled button. If nothing is that urgent, the first thing in the queue gets the card. Everything else is a row with a labelled button.
+   - **Moving** shows work in flight first (agents, CI runs), then work that is waiting on other people.
+   - **Done this week** starts with the bricks: one brick per thing done, stacked by day, with merges, reviews and cleared problems drawn apart from commits.
+4. **The river,** under the two shorter lanes: twelve weeks of the user's own commits per day, a band per repository, a dot per merge.
 
-The lowest secondary-text contrast in any set is 5.1:1, on a selected surface.
+All of it fits 1440 by 900 except the tail of the needs lane. On a phone the order is the sentence, the lit tiles only, then the lanes stacked, then the river.
 
-The layout model, the progress picture and the look are separable: a chosen layout can take another concept's picture or neutrals. The critique of the three concepts and the recommendation are in [mockups/README.md](mockups/README.md).
+### Neutrals and typeface
 
-Once a concept is chosen, this section is replaced by the chosen values, and the other two columns are removed.
+Warm paper neutrals; Atkinson Hyperlegible Next for text and Atkinson Hyperlegible Mono for names, paths and commands (both SIL Open Font Licence, self-hosted).
+
+| Role | Light | Dark |
+|---|---|---|
+| `bg` | `#FAFAF8` | `#161614` |
+| `bg-surface` | `#FFFFFF` | `#1F1F1C` |
+| `bg-inset` | `#F3F2EF` | `#111110` |
+| `bg-hover` | `#EEEDE9` | `#272724` |
+| `bg-selected` | `#E7E5E0` | `#302F2B` |
+| `border-subtle` | `#E8E6E1` | `#2B2B27` |
+| `border` | `#D8D6D0` | `#3A3935` |
+| `border-strong` | `#8F8C84` | `#77756D` |
+| `fg-muted` | `#5F5C55` | `#A8A59C` |
+| `fg` | `#1B1A17` | `#EEEDE8` |
+| `accent` (focus) | `#2C6CD6` | `#719CF5` |
+
+The lowest secondary-text contrast is 5.1:1, on a selected surface.
+
+### The signature
+
+The sentence, the lit fleet and the three lanes read as one object: the same three colours, in the same order, at three sizes. Everything else stays quiet.
+
+### Still open
+
+- **The Orbit picture** is kept as a candidate for the weekly review page, where a picture to look at for a while is the point. It is not part of the overview.
+- **"Go to session"** depends on whether a running agent's terminal can be brought to the front. Until that is tested, the action falls back to copying the resume command (R20).
 
 ## 6. Review checklist
 
