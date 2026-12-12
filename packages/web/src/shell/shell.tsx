@@ -12,6 +12,7 @@ import {
 } from '../lib/theme';
 import { IconButton } from '../ui/button';
 import { Menu, MenuChoice, MenuLabel, MenuSeparator } from '../ui/menu';
+import { Footer } from './footer';
 import { FreshnessMark } from './freshness';
 import { Palette } from './palette';
 import { ShortcutList, useShellKeys, type KeyedView } from './shortcuts';
@@ -140,6 +141,7 @@ export function Shell({ views, tools }: ShellProps) {
       <main id="main" className="mx-auto max-w-[1440px] px-6 pt-4 pb-6 max-sm:px-4">
         <Outlet />
       </main>
+      <Footer onHelp={showHelp} />
       <ShortcutList
         views={views}
         open={help}

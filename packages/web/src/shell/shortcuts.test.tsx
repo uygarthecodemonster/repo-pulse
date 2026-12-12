@@ -35,6 +35,14 @@ describe('the keys that work everywhere', () => {
     expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull();
   });
 
+  it('show the same list from the button under every view', async () => {
+    shell();
+    await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
+    expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' }).hasAttribute('open')).toBe(
+      true,
+    );
+  });
+
   it('go to a view on G and then its key', () => {
     shell();
     expect(press('g', 1000).defaultPrevented).toBe(true);
