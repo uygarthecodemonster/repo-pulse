@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 /** The parts of the machine the configuration depends on, passed in so tests can stand in for any system. */
@@ -39,4 +41,21 @@ export function expandHome(input: string, { platform, homeDir }: ConfigEnvironme
     return paths.join(homeDir, input.slice(2));
   }
   return paths.normalize(input);
+}
+
+/** The real machine: its environment, its home folder and its files. */
+export function systemEnvironment(): ConfigEnvironment {
+  return {
+    env: process.env,
+    platform: process.platform,
+    homeDir: os.homedir(),
+    readFile(file) {
+      try {
+        return readFileSync(file, 'utf8');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw error;
+      }
+    },
+  };
 }

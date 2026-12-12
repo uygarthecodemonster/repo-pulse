@@ -1,31 +1,20 @@
-import { readFileSync } from 'node:fs';
-import os from 'node:os';
 import type { ConfigSource, EffectiveConfig } from '@repo-pulse/shared';
 import { parse, TomlError } from 'smol-toml';
 import type { z } from 'zod';
-import { configFilePath, expandHome, pathsFor, type ConfigEnvironment } from './paths.js';
+import {
+  configFilePath,
+  expandHome,
+  pathsFor,
+  systemEnvironment,
+  type ConfigEnvironment,
+} from './paths.js';
+
+export { systemEnvironment };
 import { defaultConfig, fileSchema, portFromText, SETTINGS, type ConfigFile } from './schema.js';
 
 /** A configuration the user has to fix. The message says which setting, and why. */
 export class ConfigError extends Error {
   override name = 'ConfigError';
-}
-
-/** The real machine: its environment, its home folder and its files. */
-export function systemEnvironment(): ConfigEnvironment {
-  return {
-    env: process.env,
-    platform: process.platform,
-    homeDir: os.homedir(),
-    readFile(file) {
-      try {
-        return readFileSync(file, 'utf8');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-        throw error;
-      }
-    },
-  };
 }
 
 /**
