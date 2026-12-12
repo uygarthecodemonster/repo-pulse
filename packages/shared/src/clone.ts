@@ -34,3 +34,15 @@ export interface LocalClone {
   /** When this state was read. */
   scannedAt: IsoDateTime;
 }
+
+/**
+ * A clone as the cache knows it: its state, plus how long it has been in
+ * that state. Git does not record when work became uncommitted or unpushed,
+ * so these are the times repo-pulse first saw it.
+ */
+export interface TrackedClone extends LocalClone {
+  /** When uncommitted or untracked work was first seen, or null when the working tree is clean. */
+  dirtySince: IsoDateTime | null;
+  /** When unpushed commits were first seen, or null when everything is pushed. */
+  unpushedSince: IsoDateTime | null;
+}

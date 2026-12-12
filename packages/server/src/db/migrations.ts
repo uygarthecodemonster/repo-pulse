@@ -53,4 +53,36 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 2,
+    name: 'local clones',
+    sql: `
+      -- One row per working tree found on this machine. Counts and names
+      -- only: no file name, no remote address.
+      CREATE TABLE clones (
+        path              TEXT PRIMARY KEY,
+        name              TEXT NOT NULL,
+        -- Not a foreign key: a clone is often seen before its repository is synced.
+        repo_id           TEXT,
+        has_remote        INTEGER NOT NULL,
+        branch            TEXT,
+        upstream          TEXT,
+        ahead             INTEGER,
+        behind            INTEGER,
+        changed           INTEGER NOT NULL,
+        staged            INTEGER NOT NULL,
+        conflicted        INTEGER NOT NULL,
+        untracked         INTEGER NOT NULL,
+        stashes           INTEGER NOT NULL,
+        unpushed_branches TEXT NOT NULL,
+        last_commit_at    TEXT,
+        scanned_at        TEXT NOT NULL,
+        -- When this state was first seen, which git itself does not record.
+        dirty_since       TEXT,
+        unpushed_since    TEXT
+      ) STRICT;
+
+      CREATE INDEX clones_by_repo ON clones (repo_id);
+    `,
+  },
 ];
