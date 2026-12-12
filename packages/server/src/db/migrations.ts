@@ -93,4 +93,25 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE repos ADD COLUMN open_issues INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    version: 4,
+    name: 'pull requests and issues',
+    sql: `
+      -- Pull requests and issues that involve the user. The columns are what
+      -- the cache filters and sorts by; the rest is kept whole as JSON.
+      CREATE TABLE work_items (
+        id         TEXT PRIMARY KEY,
+        kind       TEXT NOT NULL CHECK (kind IN ('pr', 'issue')),
+        repo       TEXT NOT NULL,
+        number     INTEGER NOT NULL,
+        state      TEXT NOT NULL CHECK (state IN ('open', 'merged', 'closed')),
+        updated_at TEXT NOT NULL,
+        closed_at  TEXT,
+        data       TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX work_items_by_state ON work_items (kind, state);
+      CREATE INDEX work_items_by_repo ON work_items (repo);
+    `,
+  },
 ];
