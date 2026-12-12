@@ -1,7 +1,8 @@
-import type { RepoDetail, RepoList } from '@repo-pulse/shared';
+import type { PullList, RepoDetail, RepoList } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { clone } from '../data/data.test-support.js';
+import { clone, daysAgo, pr } from '../data/data.test-support.js';
 import { saveClone } from '../git/clone-store.js';
+import { saveWork } from '../github/work-store.js';
 import { appWithData, UNPUSHED } from './data.test-support.js';
 
 describe('GET /api/v1/repos', () => {
@@ -47,5 +48,43 @@ describe('GET /api/v1/repos/:id', () => {
     const response = await appWithData().get('/api/v1/repos/no/such');
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: 'not_found' });
+  });
+});
+
+describe('GET /api/v1/pulls', () => {
+  it('lists the open pull requests in short, the most recently updated first', async () => {
+    const { db, get } = appWithData();
+    saveWork(db, [
+      {
+        kind: 'pr',
+        item: pr(
+          { id: 'PR_2', number: 77, title: 'Cache the tide tables', updatedAt: daysAgo(0.5) },
+          { mine: false, reviewRequested: true },
+        ),
+      },
+      { kind: 'pr', item: pr({ id: 'PR_3', state: 'MERGED', mergedAt: daysAgo(2) }) },
+    ]);
+    const response = await get('/api/v1/pulls');
+    expect(response.status).toBe(200);
+    const { pulls } = (await response.json()) as PullList;
+    expect(pulls.map((pull) => [pull.id, pull.mine])).toEqual([
+      ['PR_2', false],
+      ['PR_1', true],
+    ]);
+    expect(Object.keys(pulls[0] ?? {}).sort()).toEqual([
+      'author',
+      'id',
+      'isDraft',
+      'mine',
+      'number',
+      'repo',
+      'title',
+      'url',
+    ]);
+    expect(pulls[0]).toMatchObject({
+      number: 77,
+      title: 'Cache the tide tables',
+      author: 'imani-o',
+    });
   });
 });

@@ -1,12 +1,35 @@
-import { API_BASE, type ApiError, type RepoDetail, type RepoList } from '@repo-pulse/shared';
+import {
+  API_BASE,
+  type ApiError,
+  type PullList,
+  type RepoDetail,
+  type RepoList,
+} from '@repo-pulse/shared';
 import type { Hono } from 'hono';
 import { loadRepoDetail, loadRepoRows } from '../data/repos.js';
+import { listPullRequests } from '../github/work-store.js';
 import type { ResolvedSource } from './data.js';
 
-/** The routes of the repositories table and of the page of one repository. */
+/** The routes of the repositories table, of the page of one repository, and of the list to jump from. */
 export function addRepoRoutes(app: Hono, { db, now, timeZone }: ResolvedSource): void {
   app.get(`${API_BASE}/repos`, (c) =>
     c.json<RepoList>({ repos: loadRepoRows(db, now(), timeZone) }),
+  );
+
+  // Only what a list to jump from shows: the rest of a pull request is on its repository's page.
+  app.get(`${API_BASE}/pulls`, (c) =>
+    c.json<PullList>({
+      pulls: listPullRequests(db, { state: 'open' }).map((pull) => ({
+        id: pull.id,
+        repo: pull.repo,
+        number: pull.number,
+        title: pull.title,
+        url: pull.url,
+        author: pull.author,
+        isDraft: pull.isDraft,
+        mine: pull.involvement.mine,
+      })),
+    }),
   );
 
   // An id is `owner/name`, or `local:` and the folder of a clone that has no repository on GitHub.

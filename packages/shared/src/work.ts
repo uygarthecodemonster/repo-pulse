@@ -112,3 +112,22 @@ export interface Issue {
   involvement: Involvement;
   syncedAt: IsoDateTime;
 }
+
+/** An open pull request, as short as a list to jump from needs it. */
+export interface PullSummary {
+  id: string;
+  /** The id of its repository: the lower-cased `owner/name`. */
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  author: string;
+  isDraft: boolean;
+  /** The user opened it. */
+  mine: boolean;
+}
+
+/** `GET /api/v1/pulls`: the open pull requests that involve the user, most recently updated first. */
+export interface PullList {
+  pulls: readonly PullSummary[];
+}
