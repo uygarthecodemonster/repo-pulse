@@ -1,0 +1,110 @@
+/*
+ * The design tokens, exactly as DIRECTION.md section 2 and section 5 give
+ * them. Every colour is written once as light-dark(light, dark), so the two
+ * themes cannot drift apart, and the page follows the system's theme until
+ * the user chooses one. tokens.test.ts reads this file and re-checks every
+ * contrast the design promises.
+ */
+
+/* Open licence (SIL OFL 1.1), self-hosted, Latin subset. */
+@font-face {
+  font-family: 'Atkinson Hyperlegible Next';
+  src: url('./assets/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Atkinson Hyperlegible Mono';
+  src: url('./assets/fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* Neutrals: warm paper. */
+  --bg: light-dark(#fafaf8, #161614);
+  --bg-surface: light-dark(#ffffff, #1f1f1c);
+  --bg-inset: light-dark(#f3f2ef, #111110);
+  --bg-hover: light-dark(#eeede9, #272724);
+  --bg-selected: light-dark(#e7e5e0, #302f2b);
+  --border-subtle: light-dark(#e8e6e1, #2b2b27);
+  --border: light-dark(#d8d6d0, #3a3935);
+  --border-strong: light-dark(#8f8c84, #77756d);
+  --fg-muted: light-dark(#5f5c55, #a8a59c);
+  --fg: light-dark(#1b1a17, #eeede8);
+
+  /* One accent, for focus and selection. It is the in-progress blue. */
+  --accent: light-dark(#2c6cd6, #719cf5);
+  --on-accent: light-dark(#ffffff, #10110f);
+
+  /* States: a glyph colour, a text colour and a tint each. */
+  --st-ok: light-dark(#006966, #6fe1d7);
+  --st-ok-fg: light-dark(#045957, #6fe1d7);
+  --st-ok-bg: light-dark(#dcf7f5, #092d2a);
+  --st-warn: light-dark(#ae7102, #f5b845);
+  --st-warn-fg: light-dark(#7c4b02, #f8c05a);
+  --st-warn-bg: light-dark(#feefcf, #34260c);
+  --st-fail: light-dark(#bc0002, #ed5e37);
+  --st-fail-fg: light-dark(#a30102, #fd8868);
+  --st-fail-bg: light-dark(#ffebe8, #3f1a10);
+  --st-run: light-dark(#2c6cd6, #719cf5);
+  --st-run-fg: light-dark(#1952af, #94b7fe);
+  --st-run-bg: light-dark(#e8f1fe, #1a263f);
+  --st-none: light-dark(#7a7d82, #95989d);
+
+  /* Zone grounds: a state tint thinned towards the page. */
+  --zone-needs: light-dark(
+    color-mix(in oklab, #feefcf 46%, #fafaf8),
+    color-mix(in oklab, #34260c 52%, #161614)
+  );
+  --zone-now: light-dark(
+    color-mix(in oklab, #ffebe8 62%, #fafaf8),
+    color-mix(in oklab, #3f1a10 60%, #161614)
+  );
+  --zone-moving: light-dark(
+    color-mix(in oklab, #e8f1fe 62%, #fafaf8),
+    color-mix(in oklab, #1a263f 60%, #161614)
+  );
+  --zone-done: light-dark(
+    color-mix(in oklab, #dcf7f5 46%, #fafaf8),
+    color-mix(in oklab, #092d2a 56%, #161614)
+  );
+
+  /* Commit heatmap: one blue hue. In light the darkest is the most, in dark the lightest. */
+  --heat-1: light-dark(#bdd7f9, #233c69);
+  --heat-2: light-dark(#80aded, #3860ac);
+  --heat-3: light-dark(#3d7bdb, #5d91e7);
+  --heat-4: light-dark(#1545a2, #a2cafe);
+
+  /* Chart series, in order: blue, amber, teal, orange-red, steel, and grey for the rest. */
+  --series-1: light-dark(#2c6cd6, #719cf5);
+  --series-2: light-dark(#ae7102, #f5b845);
+  --series-3: light-dark(#006966, #6fe1d7);
+  --series-4: light-dark(#bc0002, #ed5e37);
+  --series-5: light-dark(#3b4d6e, #c0d3eb);
+  --series-other: light-dark(#a2a5aa, #616368);
+
+  /* Shadows, on floating layers only. In dark a ring carries what the shadow cannot. */
+  --elevation-popover:
+    0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
+    0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5)),
+    0 0 0 1px light-dark(transparent, #3a3935);
+  --elevation-menu:
+    0 2px 4px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4)),
+    0 8px 24px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6)),
+    0 0 0 1px light-dark(transparent, #3a3935);
+  --elevation-dialog:
+    0 4px 8px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5)),
+    0 16px 48px light-dark(rgb(0 0 0 / 0.16), rgb(0 0 0 / 0.7)),
+    0 0 0 1px light-dark(transparent, #3a3935);
+}
+
+/* The user's own choice wins over the system's. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
