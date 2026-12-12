@@ -6,6 +6,7 @@ import { securityHeaders } from '../security/headers.js';
 import { localOnly, type LocalOnlyOptions } from '../security/local-only.js';
 import { addDataRoutes } from './data.js';
 import { addLiveRoutes, type LiveSource } from './live.js';
+import { addPageRoutes } from './pages.js';
 
 export interface AppOptions extends LocalOnlyOptions {
   db: DatabaseSync;
@@ -15,6 +16,8 @@ export interface AppOptions extends LocalOnlyOptions {
   live: LiveSource;
   /** Told about errors a route did not handle. The response never carries their details. */
   onError?: (error: unknown) => void;
+  /** The folder that holds the built page. Without one, only the API is served. */
+  webDir?: string | null;
   /** The clock, for tests. */
   now?: () => Date;
   /** The time zone the user's days and weeks are counted in. By default the machine's. */
@@ -30,6 +33,7 @@ export function createApp({
   version,
   live,
   onError,
+  webDir = null,
   now,
   timeZone,
   ...local
@@ -57,6 +61,8 @@ export function createApp({
     ...(now && { now }),
     ...(timeZone !== undefined && { timeZone }),
   });
+
+  addPageRoutes(app, webDir);
 
   app.notFound((c) => c.json<ApiError>({ error: 'not_found' }, 404));
   app.onError((error, c) => {
