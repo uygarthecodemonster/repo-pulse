@@ -8,6 +8,15 @@ export interface LastComment {
   url: string;
   /** The first words of the comment, as plain text. */
   excerpt: string;
+  /** True when a program wrote it, such as a CI bot. A bot's comment is not a question to answer. */
+  byBot: boolean;
+}
+
+/** One request for a review, with when it was made. */
+export interface ReviewRequest {
+  /** The login of a person, or the name of a team. */
+  reviewer: string;
+  at: IsoDateTime;
 }
 
 /** What reviewers have decided about a pull request, taken together. */
@@ -63,6 +72,8 @@ export interface PullRequest {
   reviewDecision: ReviewDecision;
   /** Logins of people, and names of teams, a review was requested from. */
   requestedReviewers: string[];
+  /** The latest requests for a review, oldest first, which say how long each reviewer has been asked. */
+  reviewRequests: ReviewRequest[];
   /** Each reviewer's latest review. */
   reviews: Review[];
   mergeable: Mergeable;

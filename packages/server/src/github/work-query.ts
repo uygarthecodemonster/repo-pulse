@@ -11,7 +11,7 @@ import {
 const LAST_COMMENT = `
   comments(last: 1) {
     totalCount
-    nodes { author { login } createdAt url bodyText }
+    nodes { author { login __typename } createdAt url bodyText }
   }
 `;
 
@@ -37,6 +37,14 @@ const PR_FIELDS = `
   author { login }
   reviewRequests(first: 20) {
     nodes { requestedReviewer { __typename ... on User { login } ... on Team { name } } }
+  }
+  timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) {
+    nodes {
+      ... on ReviewRequestedEvent {
+        createdAt
+        requestedReviewer { __typename ... on User { login } ... on Team { name } }
+      }
+    }
   }
   latestReviews(first: 20) { nodes { author { login } state submittedAt } }
   reviewThreads(first: 50) { nodes { isResolved } }
@@ -120,6 +128,12 @@ export function endedSearches(since: string): WorkSearch[] {
 
 interface Actor {
   login: string;
+  __typename?: string;
+}
+
+interface Reviewer {
+  login?: string;
+  name?: string;
 }
 
 interface CommentsNode {
@@ -149,7 +163,10 @@ export interface PullRequestNode {
   repository: { nameWithOwner: string };
   author: Actor | null;
   reviewRequests: {
-    nodes: ({ requestedReviewer: { login?: string; name?: string } | null } | null)[];
+    nodes: ({ requestedReviewer: Reviewer | null } | null)[];
+  };
+  timelineItems?: {
+    nodes: ({ createdAt?: string; requestedReviewer?: Reviewer | null } | null)[];
   };
   latestReviews: {
     nodes: ({ author: Actor | null; state: string; submittedAt: string | null } | null)[];
@@ -202,8 +219,11 @@ function lastComment(comments: CommentsNode): LastComment | null {
     url: comment.url,
     excerpt:
       text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH - 1).trimEnd()}…` : text,
+    byBot: comment.author?.__typename === 'Bot',
   };
 }
+
+const reviewerName = (reviewer: Reviewer | null | undefined) => reviewer?.login ?? reviewer?.name;
 
 const REVIEW_STATES: Record<string, Review['state']> = {
   APPROVED: 'approved',
@@ -255,8 +275,14 @@ export function mapPullRequest(
     changedFiles: node.changedFiles,
     reviewDecision: DECISIONS[node.reviewDecision ?? ''] ?? 'none',
     requestedReviewers: present(node.reviewRequests.nodes)
-      .map((request) => request.requestedReviewer?.login ?? request.requestedReviewer?.name)
+      .map((request) => reviewerName(request.requestedReviewer))
       .filter((name) => name !== undefined),
+    reviewRequests: present(node.timelineItems?.nodes ?? []).flatMap((request) => {
+      const reviewer = reviewerName(request.requestedReviewer);
+      return reviewer === undefined || request.createdAt === undefined
+        ? []
+        : [{ reviewer, at: iso(request.createdAt) }];
+    }),
     reviews: present(node.latestReviews.nodes).map((review) => ({
       author: review.author?.login ?? GHOST,
       state: REVIEW_STATES[review.state] ?? 'commented',

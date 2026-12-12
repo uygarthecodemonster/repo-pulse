@@ -57,6 +57,7 @@ describe('mapPullRequest', () => {
       changedFiles: 9,
       reviewDecision: 'review-required',
       requestedReviewers: ['rowan-vale'],
+      reviewRequests: [],
       reviews: [],
       mergeable: 'mergeable',
       checks: 'passing',
@@ -138,6 +139,15 @@ describe('mapPullRequest', () => {
             null,
           ],
         },
+        timelineItems: {
+          nodes: [
+            { createdAt: '2026-03-07T10:00:00Z', requestedReviewer: { login: 'yuki-tan' } },
+            { createdAt: '2026-03-08T10:00:00Z', requestedReviewer: { name: 'platform' } },
+            { createdAt: '2026-03-08T11:00:00Z', requestedReviewer: null },
+            {},
+            null,
+          ],
+        },
         reviewThreads: {
           nodes: [{ isResolved: false }, { isResolved: true }, { isResolved: false }, null],
         },
@@ -146,6 +156,10 @@ describe('mapPullRequest', () => {
       NOW,
     );
     expect(pr.requestedReviewers).toEqual(['yuki-tan', 'platform']);
+    expect(pr.reviewRequests).toEqual([
+      { reviewer: 'yuki-tan', at: '2026-03-07T10:00:00.000Z' },
+      { reviewer: 'platform', at: '2026-03-08T10:00:00.000Z' },
+    ]);
     expect(pr.reviews).toEqual([
       { author: 'dev-priya', state: 'approved', at: '2026-03-08T10:00:00.000Z' },
       { author: 'ghost', state: 'changes-requested', at: null },
@@ -174,10 +188,29 @@ describe('mapPullRequest', () => {
       NOW,
     );
     expect(pr.commentCount).toBe(7);
-    expect(pr.lastComment).toMatchObject({ author: 'kasper-lund', at: '2026-03-08T15:00:00.000Z' });
+    expect(pr.lastComment).toMatchObject({
+      author: 'kasper-lund',
+      at: '2026-03-08T15:00:00.000Z',
+      byBot: false,
+    });
     expect(pr.lastComment?.excerpt).toHaveLength(140);
     expect(pr.lastComment?.excerpt.startsWith('Could you split this? It touches')).toBe(true);
     expect(pr.lastComment?.excerpt.endsWith('…')).toBe(true);
+  });
+
+  it('marks a comment written by a program', () => {
+    const comments = {
+      totalCount: 1,
+      nodes: [
+        {
+          author: { login: 'deploy-preview', __typename: 'Bot' },
+          createdAt: '2026-03-08T15:00:00Z',
+          url: 'u',
+          bodyText: 'Preview ready',
+        },
+      ],
+    };
+    expect(mapPullRequest(prNode({ comments }), none, NOW).lastComment?.byBot).toBe(true);
   });
 
   it('names a deleted account "ghost"', () => {
