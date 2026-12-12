@@ -4,11 +4,14 @@ import { Hono } from 'hono';
 import { LAST_SYNC_KEY, readSyncState } from '../db/sync-state.js';
 import { securityHeaders } from '../security/headers.js';
 import { localOnly, type LocalOnlyOptions } from '../security/local-only.js';
+import { addLiveRoutes, type LiveSource } from './live.js';
 
 export interface AppOptions extends LocalOnlyOptions {
   db: DatabaseSync;
   /** The version of repo-pulse, as reported to clients. */
   version: string;
+  /** The sync, as the routes that keep a page up to date see it. */
+  live: LiveSource;
   /** Told about errors a route did not handle. The response never carries their details. */
   onError?: (error: unknown) => void;
 }
@@ -17,7 +20,7 @@ export interface AppOptions extends LocalOnlyOptions {
  * The HTTP application. Every request passes the local-only check first, and
  * every response, refusals included, leaves with the security headers.
  */
-export function createApp({ db, version, onError, ...local }: AppOptions): Hono {
+export function createApp({ db, version, live, onError, ...local }: AppOptions): Hono {
   const app = new Hono();
   app.use(securityHeaders());
   app.use(localOnly(local));
@@ -31,6 +34,8 @@ export function createApp({ db, version, onError, ...local }: AppOptions): Hono 
       lastSyncAt: typeof lastSyncAt === 'string' ? lastSyncAt : null,
     });
   });
+
+  addLiveRoutes(app, live);
 
   app.notFound((c) => c.json<ApiError>({ error: 'not_found' }, 404));
   app.onError((error, c) => {

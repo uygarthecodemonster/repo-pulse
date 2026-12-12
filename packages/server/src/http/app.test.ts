@@ -4,13 +4,23 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/open.js';
 import { LAST_SYNC_KEY, readSyncState, writeSyncState } from '../db/sync-state.js';
 import { createApp } from './app.js';
+import { quietLive } from './live.test-support.js';
 import { listen, type RunningServer } from './listen.js';
 
 const local = { host: '127.0.0.1:4242' };
 
 function app(onError?: (error: unknown) => void) {
   const db = openDatabase(':memory:');
-  return { db, app: createApp({ db, port: 4242, version: '1.2.3', ...(onError && { onError }) }) };
+  return {
+    db,
+    app: createApp({
+      db,
+      port: 4242,
+      version: '1.2.3',
+      live: quietLive(),
+      ...(onError && { onError }),
+    }),
+  };
 }
 
 describe('GET /api/v1/meta', () => {
@@ -90,7 +100,12 @@ describe('listen', () => {
 
   const start = (port = 0) =>
     listen(port, (actual) =>
-      createApp({ db: openDatabase(':memory:'), port: actual, version: '1.2.3' }),
+      createApp({
+        db: openDatabase(':memory:'),
+        port: actual,
+        version: '1.2.3',
+        live: quietLive(),
+      }),
     );
 
   it('serves on the loopback address and checks requests against the real port', async () => {
