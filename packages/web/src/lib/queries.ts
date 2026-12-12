@@ -50,8 +50,12 @@ export function useOverview(repo: string | null) {
 }
 
 /** What needs the user, with what they put away. */
-export function useNeeds() {
-  return useQuery({ queryKey: [...DATA, 'needs'], queryFn: () => getJson<NeedsList>('/needs') });
+export function useNeeds(enabled = true) {
+  return useQuery({
+    queryKey: [...DATA, 'needs'],
+    queryFn: () => getJson<NeedsList>('/needs'),
+    enabled,
+  });
 }
 
 export function useRepos() {
