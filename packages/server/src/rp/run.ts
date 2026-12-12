@@ -8,6 +8,7 @@ import {
   ciLines,
   failingCi,
   needsLines,
+  repoName,
   summarise,
   summaryLines,
   unpushedClones,
@@ -19,9 +20,11 @@ export const RP_USAGE = `rp: what needs you, from the terminal. It reads repo-pu
 Usage
   rp                 One line: what needs you, unpushed work, failing CI
   rp needs           Everything that needs you, most urgent first
+  rp repos [--all]   Every repository where something is going on
+  rp repo <name>     One repository
   rp unpushed        Work that exists only on this machine
   rp ci              Failing CI
-  rp open            Open the dashboard
+  rp open [repo]     Open the dashboard, or one repository in it
 
 Options
   --json             Print the data as JSON, on every form
@@ -53,6 +56,7 @@ export async function runRp(argv: readonly string[], io: RpIo): Promise<number> 
       allowPositionals: true,
       options: {
         json: { type: 'boolean', default: false },
+        all: { type: 'boolean', default: false },
         'if-needed': { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -63,12 +67,12 @@ export async function runRp(argv: readonly string[], io: RpIo): Promise<number> 
     return 2;
   }
   const { values, positionals } = parsed;
-  const [command] = positionals;
+  const [command, name] = positionals;
   if (values.help || command === 'help') {
     io.out(RP_USAGE);
     return 0;
   }
-  if (command === 'open') return io.open('/');
+  if (command === 'open' && name === undefined) return io.open('/');
 
   const cache = openReadOnly(databaseFile(dataDir(io.environment)));
   if (cache.db === undefined) {
@@ -102,6 +106,36 @@ export async function runRp(argv: readonly string[], io: RpIo): Promise<number> 
       case 'unpushed': {
         const clones = unpushedClones(listClones(db));
         return print(clones, () => unpushedLines(clones, view));
+      }
+      case 'repos':
+      case 'repo':
+      case 'open': {
+        // Loaded only here: a table of repositories takes far more of the data layer than the summary does.
+        const [{ loadRepoDetail, loadRepoRows }, { systemTimeZone }, repos] = await Promise.all([
+          import('../data/repos.js'),
+          import('../data/calendar.js'),
+          import('./repo-view.js'),
+        ]);
+        const { findRepo, repoLines, reposLines, repoView } = repos;
+        const rows = loadRepoRows(db, now, systemTimeZone());
+        if (command === 'repos') return print(rows, () => reposLines(rows, view, values.all));
+        if (name === undefined) {
+          io.err('Which repository? For example: rp repo harbor-web');
+          return 2;
+        }
+        const match = findRepo(rows, name);
+        if (match.row === undefined) {
+          io.err(
+            match.candidates.length === 0
+              ? `No repository in the cache matches "${name}".`
+              : `"${name}" could be: ${match.candidates.map((row) => repoName(row.id)).join(', ')}`,
+          );
+          return 2;
+        }
+        if (command === 'open') return await io.open(repoView(match.row.id));
+        const detail = loadRepoDetail(db, match.row.id, now, systemTimeZone(), rows);
+        if (detail === null) return 1;
+        return print(detail, () => repoLines(detail, view));
       }
       default:
         io.err(`"${command}" is not an rp command.`);

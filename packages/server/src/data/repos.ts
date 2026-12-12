@@ -41,8 +41,10 @@ export function loadRepoDetail(
   id: string,
   now: Date,
   timeZone: string,
+  /** The table's rows, when the caller has them already. */
+  rows: readonly RepoRow[] = loadRepoRows(db, now, timeZone),
 ): RepoDetail | null {
-  const row = loadRepoRows(db, now, timeZone).find((entry) => entry.id === id);
+  const row = rows.find((entry) => entry.id === id);
   if (row === undefined) return null;
   const repo = listRepos(db).find((entry) => entry.id === id);
   const overview = loadOverview(db, { now, timeZone, repo: id });
