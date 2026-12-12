@@ -95,6 +95,31 @@ export interface DoneItem {
   url: string | null;
 }
 
+/** The state of one repository's tile: its most urgent need, else whether anything moves. */
+export const FLEET_STATES = ['now', 'soon', 'later', 'moving', 'quiet', 'asleep'] as const;
+export type FleetState = (typeof FLEET_STATES)[number];
+
+/** One repository in the fleet strip. */
+export interface FleetTile {
+  /** The repository's id, or a local clone's key. */
+  repo: string;
+  /** The short name shown on the tile. */
+  name: string;
+  state: FleetState;
+  /** How many things need the user here. */
+  needs: number;
+  /** How many things are moving here. */
+  moving: number;
+  isPrivate: boolean;
+}
+
+/** One day of the week's picture: commits, and how many things were done of each kind. */
+export interface WeekDay extends Record<DoneKind, number> {
+  /** The day on the user's calendar, as `YYYY-MM-DD`. */
+  day: string;
+  commits: number;
+}
+
 /** The overview page: every item, in exactly one of the three states of work. */
 export interface Overview {
   /** Ranked, most urgent first. */
@@ -102,6 +127,12 @@ export interface Overview {
   moving: readonly MovingItem[];
   /** Newest first. */
   done: readonly DoneItem[];
+  /** One tile per repository, most urgent first. */
+  fleet: readonly FleetTile[];
+  /** This week, Monday first. */
+  week: readonly WeekDay[];
+  /** How many things are snoozed or dismissed, and so not listed. */
+  hidden: number;
 }
 
 /** How many things need the user at each level of urgency. */

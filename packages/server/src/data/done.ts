@@ -6,6 +6,7 @@ import type {
   Issue,
   NeedKind,
   PullRequest,
+  WeekDay,
 } from '@repo-pulse/shared';
 import { addDays, daysFrom, localDay, mondayOf } from './calendar.js';
 import type { ClearedNeed } from './need-log.js';
@@ -114,12 +115,6 @@ export function buildDone({
   }
 
   return done.sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
-}
-
-/** One day of the week's picture: how many commits, and how many things done of each kind. */
-export interface WeekDay extends Record<DoneKind, number> {
-  day: string;
-  commits: number;
 }
 
 /**
