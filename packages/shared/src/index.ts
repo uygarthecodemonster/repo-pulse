@@ -3,3 +3,5 @@ export const APP_NAME = 'repo-pulse';
 
 /** The fixed local port, so the dashboard has one address to bookmark. */
 export const DEFAULT_PORT = 4242;
+
+export * from './state.js';
