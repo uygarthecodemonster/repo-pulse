@@ -5,6 +5,7 @@ import type {
   NeedItem,
   NeedsList,
   Overview,
+  PullList,
   RepoDetail,
   RepoList,
   Settings,
@@ -55,6 +56,11 @@ export function useNeeds() {
 
 export function useRepos() {
   return useQuery({ queryKey: [...DATA, 'repos'], queryFn: () => getJson<RepoList>('/repos') });
+}
+
+/** The open pull requests in short, for the list to jump from. */
+export function usePulls() {
+  return useQuery({ queryKey: [...DATA, 'pulls'], queryFn: () => getJson<PullList>('/pulls') });
 }
 
 export function useRepo(id: string) {
