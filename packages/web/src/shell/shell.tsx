@@ -13,6 +13,7 @@ import {
 import { IconButton } from '../ui/button';
 import { Menu, MenuChoice, MenuLabel, MenuSeparator } from '../ui/menu';
 import { FreshnessMark } from './freshness';
+import { Palette } from './palette';
 import { ShortcutList, useShellKeys, type KeyedView } from './shortcuts';
 import { Toaster } from './toaster';
 
@@ -79,7 +80,7 @@ function ViewMenu({ views }: { views: readonly View[] }) {
 
 export interface ShellProps {
   views: readonly View[];
-  /** What sits between the views and the freshness mark. */
+  /** What else sits between the views and the freshness mark, beside the palette's button. */
   tools?: ReactNode;
 }
 
@@ -130,6 +131,7 @@ export function Shell({ views, tools }: ShellProps) {
           ))}
         </nav>
         <div className="ml-auto flex min-w-0 items-center gap-4 max-sm:gap-1">
+          <Palette views={views} onHelp={showHelp} />
           {tools}
           <FreshnessMark />
           <ThemeMenu />

@@ -37,3 +37,8 @@ export function useKeys(handler: (event: KeyboardEvent) => boolean, enabled = tr
 export function plain(event: KeyboardEvent): boolean {
   return !event.ctrlKey && !event.metaKey && !event.altKey;
 }
+
+/** True on a Mac, where a shortcut is held with Cmd and not with Ctrl. */
+export function onMac(): boolean {
+  return /Mac|iPhone|iPad/.test(navigator.platform);
+}

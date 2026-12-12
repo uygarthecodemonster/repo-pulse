@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { plain, useKeys } from '../lib/keys';
+import { onMac, plain, useKeys } from '../lib/keys';
 import { IconButton } from '../ui/button';
 import { Dialog } from '../ui/dialog';
 import { Kbd } from '../ui/kbd';
@@ -24,11 +24,13 @@ interface Shortcut {
 /** Every shortcut, grouped by where it works. */
 export function shortcutGroups(
   views: readonly KeyedView[],
+  mac: boolean,
 ): { where: string; shortcuts: Shortcut[] }[] {
   return [
     {
       where: 'Everywhere',
       shortcuts: [
+        { keys: [mac ? '⌘K' : 'Ctrl K'], does: 'Go to a repository, a pull request or a view' },
         ...views.map((view) => ({
           keys: ['G', view.goKey.toUpperCase()],
           join: 'then' as const,
@@ -101,7 +103,7 @@ export function ShortcutList({ views, open, onClose }: ShortcutListProps) {
         <IconButton icon={X} label="Close the list" onClick={onClose} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        {shortcutGroups(views).map((group) => (
+        {shortcutGroups(views, onMac()).map((group) => (
           <section key={group.where} aria-label={group.where}>
             <h3 className="pt-4 pb-1 text-sm font-semibold">{group.where}</h3>
             <dl>

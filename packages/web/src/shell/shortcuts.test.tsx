@@ -2,7 +2,8 @@
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, within } from '../test/render';
-import { press, shell } from './shell.test-support';
+import { press, shell, VIEWS } from './shell.test-support';
+import { shortcutGroups } from './shortcuts';
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -21,13 +22,14 @@ describe('the keys that work everywhere', () => {
     ]);
     const everywhere = within(list.getByRole('region', { name: 'Everywhere' }));
     expect(everywhere.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'Go to a repository, a pull request or a view',
       'Go to Overview',
       'Go to Repositories',
       'Go to Settings',
       'Show this list',
       'Close a list like this one',
     ]);
-    expect(everywhere.getAllByRole('definition')[1]?.textContent).toBe('GthenR');
+    expect(everywhere.getAllByRole('definition')[2]?.textContent).toBe('GthenR');
 
     await userEvent.click(list.getByRole('button', { name: 'Close the list' }));
     expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull();
@@ -63,5 +65,11 @@ describe('the keys that work everywhere', () => {
     press('o', 200, field);
     expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'The repositories' })).toBeDefined();
+  });
+
+  it('name the palette’s key as it is on this kind of machine', () => {
+    const keys = (mac: boolean) => shortcutGroups(VIEWS, mac)[0]?.shortcuts[0]?.keys;
+    expect(keys(false)).toEqual(['Ctrl K']);
+    expect(keys(true)).toEqual(['⌘K']);
   });
 });
