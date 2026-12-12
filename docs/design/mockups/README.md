@@ -55,7 +55,7 @@ All three pass the mechanical rules: no gradients, glows or shadows in the page 
 **A. Ledger**
 
 - **Works:** the action headings answer "what do I do" before a row is read (P1). Each reason is visible in full on its own line. The sidebar holds all eight views and becomes a bottom bar on a phone without losing anything (P5). Atkinson Hyperlegible stays clear at 13px and does not look like a default.
-- **Does not work:** it is the least dense of the three on Home, with 48px rows; eleven of the twelve items fit at 900px tall. Sections override strict rank, so a medium-priority review sits above a failing pull request. The reasons behind a health score appear only for the selected row. The context rail and the sidebar together take 520px, so long repository names truncate. The typeface's slashed zero is visible in running text.
+- **Does not work:** its rows are the tallest, at 48px; ten of the twelve items fit at 900px tall, where B fits all twelve in half that height. Sections override strict rank, so a medium-priority review sits above a failing pull request. The reasons behind a health score appear only for the selected row. The context rail and the sidebar together take 520px, so long repository names truncate. The typeface's slashed zero is visible in running text.
 
 **B. Workbench**
 
@@ -65,7 +65,7 @@ All three pass the mechanical rules: no gradients, glows or shadows in the page 
 **C. Board**
 
 - **Works:** it is the best answer to "what is going on across all my work": each repository carries its health, CI and local state next to its items. The tints show where the trouble is at a glance. Reasons fit in full on single-line rows. Its Repositories view is the strongest of the three: the first reason for each score sits in the row, the twelve-week strips use an absolute scale so repositories can be compared, and agents have their own column.
-- **Does not work:** it answers the wrong first question. Grouping by repository dilutes rank: the agent waiting for input, second in priority, is the third row, and a low-priority item can sit above an urgent one in another group (P1). A header per repository costs 36px each, so only nine of twelve items fit at 900px. Ten coloured bands compete with each other, and in the dark theme the brown and maroon bands are heavy (P5). The top bar is already full.
+- **Does not work:** it answers the wrong first question. Grouping by repository dilutes rank: the agent waiting for input, second in priority, is the third row, and a low-priority item can sit above an urgent one in another group (P1). A header per repository costs 36px each, so even with single-line rows only ten of twelve items fit at 900px. Ten coloured bands compete with each other, and in the dark theme the brown and maroon bands are heavy (P5). The top bar is already full.
 
 ## Recommendation: A. Ledger, with three grafts
 
