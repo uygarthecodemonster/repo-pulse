@@ -1,0 +1,19 @@
+{
+  "name": "@repo-pulse/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The repo-pulse local server: sync, cache and API",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo-pulse/shared": "workspace:*",
+    "smol-toml": "^1.9.1",
+    "zod": "^4.6.7"
+  }
+}

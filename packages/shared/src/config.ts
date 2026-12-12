@@ -1,0 +1,46 @@
+/** Everything a user can configure. Every value has a default, so no file is needed. */
+export interface Config {
+  /** The local port the dashboard is served on. */
+  port: number;
+  scan: {
+    /** Folders searched for local clones. Folders that do not exist are skipped. */
+    roots: string[];
+    /** How many folders deep to look below each root. */
+    maxDepth: number;
+  };
+  github: {
+    /** Extra organisations (`name`) or repositories (`owner/name`) to include. */
+    include: string[];
+    /** Repositories (`owner/name`) to leave out. */
+    hide: string[];
+    showArchived: boolean;
+  };
+  /** How often each kind of data is refreshed, in seconds. */
+  sync: {
+    local: number;
+    needs: number;
+    activity: number;
+    stats: number;
+  };
+  notifications: {
+    /** Desktop notifications are off until the user turns them on. */
+    desktop: boolean;
+    reviewRequests: boolean;
+    failingCi: boolean;
+    comments: boolean;
+  };
+}
+
+/** Where a setting's value came from. */
+export type ConfigSource = 'default' | 'file' | 'environment';
+
+/** The configuration in effect, with where each value came from, for the settings page. */
+export interface EffectiveConfig {
+  config: Config;
+  /** Keyed by the setting's name in the file, such as `sync.local_seconds`. */
+  sources: Record<string, ConfigSource>;
+  file: {
+    path: string;
+    found: boolean;
+  };
+}

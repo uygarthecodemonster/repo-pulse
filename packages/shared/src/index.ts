@@ -7,3 +7,4 @@ export const DEFAULT_PORT = 4242;
 export * from './state.js';
 export * from './time.js';
 export * from './overview.js';
+export * from './config.js';
