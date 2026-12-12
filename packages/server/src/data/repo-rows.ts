@@ -1,6 +1,7 @@
 import {
   compareUrgency,
   type CiRun,
+  type CloneFindings,
   type Commit,
   type LocalState,
   type NeedItem,
@@ -10,6 +11,7 @@ import {
   type TrackedClone,
 } from '@repo-pulse/shared';
 import { addDays, localDay, mondayOf } from './calendar.js';
+import { secretsByRepo } from './findings.js';
 import { scoreHealth } from './health.js';
 import { cloneRepoId } from './needs.js';
 import { WEEKS } from './stats.js';
@@ -24,6 +26,8 @@ export interface RepoRowsInput {
   commits: readonly Commit[];
   /** Ranked, most urgent first. */
   needs: readonly NeedItem[];
+  /** What preflight found in uncommitted work, clone by clone. */
+  findings?: readonly CloneFindings[];
   now: Date;
   timeZone: string;
 }
@@ -69,6 +73,7 @@ export function buildRepoRows({
   runs,
   commits,
   needs,
+  findings = [],
   now,
   timeZone,
 }: RepoRowsInput): RepoRow[] {
@@ -76,6 +81,7 @@ export function buildRepoRows({
   const pullRequestsBy = group(pullRequests, (pr) => pr.repo);
   const runsBy = group(runs, (run) => run.repo);
   const needsBy = group(needs, (need) => need.repo);
+  const secretsBy = secretsByRepo(findings);
 
   const firstWeek = addDays(mondayOf(localDay(now, timeZone)), -(WEEKS - 1) * 7);
   const activityBy = new Map<string, number[]>();
@@ -112,6 +118,7 @@ export function buildRepoRows({
         clones: here,
         pullRequests: pullRequestsBy.get(id) ?? [],
         runs: repoRuns,
+        secrets: secretsBy.get(id) ?? 0,
         now,
       }),
       needs: repoNeeds.length,

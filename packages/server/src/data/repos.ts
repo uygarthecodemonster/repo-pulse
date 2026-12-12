@@ -8,6 +8,7 @@ import { listEvents } from '../github/events.js';
 import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { buildFeed } from './feed.js';
+import { loadFindings } from './findings.js';
 import { splitHandled } from './handled.js';
 import { cloneRepoId } from './needs.js';
 import { cachedViewer, loadNeeds, loadOverview } from './overview.js';
@@ -30,6 +31,7 @@ export function loadRepoRows(db: DatabaseSync, now: Date, timeZone: string): Rep
     // A week more than the table shows, so no time zone can cut off the first one.
     commits: listCommits(db, new Date(now.getTime() - (WEEKS + 1) * 7 * DAY)),
     needs: splitHandled(loadNeeds(db, now), listItemStates(db), now).shown,
+    findings: loadFindings(db),
     now,
     timeZone,
   });

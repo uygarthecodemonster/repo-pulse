@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { clone, daysAgo, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
+import {
+  clone,
+  cloneFindings,
+  daysAgo,
+  finding,
+  NOW,
+  pr,
+  repo,
+  run,
+  VIEWER,
+} from './data.test-support.js';
 import { buildNeeds } from './needs.js';
 import { buildRepoRows, type RepoRowsInput } from './repo-rows.js';
 
@@ -153,6 +163,34 @@ describe('buildRepoRows', () => {
       health: { score: 90 },
       stars: 0,
     });
+  });
+
+  it('takes a secret in uncommitted work off the health, and shows it as what needs the user', () => {
+    const [row] = rows({
+      repos: [repo()],
+      clones: [clone({ changed: 1 })],
+      findings: [
+        cloneFindings([finding(), finding({ path: 'src/db.py' }), finding({ secret: false })]),
+      ],
+    });
+    expect(row?.health.reasons[0]).toEqual({
+      signal: 'secret',
+      points: -40,
+      text: '2 secrets in uncommitted work',
+    });
+    expect(row?.health.score).toBeLessThanOrEqual(60);
+    expect(row).toMatchObject({
+      needs: 1,
+      urgency: 'now',
+      action: { label: 'Open in editor', method: 'editor' },
+    });
+
+    // Findings that are no secrets cost nothing.
+    const [calm] = rows({
+      repos: [repo()],
+      findings: [cloneFindings([finding({ secret: false })])],
+    });
+    expect(calm?.health.reasons.map((reason) => reason.signal)).not.toContain('secret');
   });
 
   it('puts what needs the user first, most urgent first, then the lowest health', () => {

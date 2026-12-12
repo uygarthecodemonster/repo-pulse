@@ -9,7 +9,8 @@ import { saveEvents } from '../github/events.js';
 import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork } from '../github/work-store.js';
-import { clone, daysAgo, issue, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
+import { saveCheck } from '../preflight/store.js';
+import { clone, daysAgo, finding, issue, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
 import { loadRepoDetail, loadRepoRows } from './repos.js';
 
 const HARBOR = 'tidewater/harbor-web';
@@ -85,6 +86,20 @@ describe('loadRepoRows', () => {
     expect(rows[0]?.activity.at(-1)).toBe(1);
     expect(rows[0]?.activity.reduce((sum, count) => sum + count, 0)).toBe(1);
     expect(rows[0]?.ci.state).toBe('passing');
+  });
+
+  it('counts the secrets preflight found in a clone against its repository', () => {
+    const db = cache();
+    saveCheck(db, {
+      clone: '/code/scratch',
+      stateKey: 'a'.repeat(64),
+      checkedAt: NOW.toISOString(),
+      ok: true,
+      findings: [finding()],
+    });
+    const row = loadRepoRows(db, NOW, 'UTC').find((entry) => entry.id === 'local:/code/scratch');
+    expect(row?.health.reasons[0]).toMatchObject({ signal: 'secret', points: -40 });
+    expect(row).toMatchObject({ needs: 1, urgency: 'now' });
   });
 
   it('does not count what the user put away', () => {
