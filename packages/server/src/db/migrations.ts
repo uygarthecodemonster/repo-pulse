@@ -1,0 +1,56 @@
+/**
+ * The schema, as an ordered list of changes. A migration is never edited
+ * after it has shipped: a change to the schema is a new entry at the end.
+ */
+export interface Migration {
+  /** Counts up from 1 without gaps. */
+  version: number;
+  name: string;
+  sql: string;
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 1,
+    name: 'repositories, sync state and handled items',
+    sql: `
+      -- One row per repository: a GitHub repository, or a local one with no remote.
+      -- The id is the lower-cased "owner/name", or "local:" and the folder's path.
+      CREATE TABLE repos (
+        id             TEXT PRIMARY KEY,
+        owner          TEXT,
+        name           TEXT NOT NULL,
+        url            TEXT,
+        description    TEXT,
+        visibility     TEXT CHECK (visibility IN ('public', 'private', 'internal')),
+        relation       TEXT NOT NULL CHECK (relation IN ('owner', 'collaborator', 'organization', 'local')),
+        is_fork        INTEGER NOT NULL DEFAULT 0,
+        upstream       TEXT,
+        is_archived    INTEGER NOT NULL DEFAULT 0,
+        default_branch TEXT,
+        language       TEXT,
+        stars          INTEGER NOT NULL DEFAULT 0,
+        forks          INTEGER NOT NULL DEFAULT 0,
+        pushed_at      TEXT,
+        synced_at      TEXT NOT NULL
+      ) STRICT;
+
+      -- What the sync remembers between runs: cursors, ETags, the rate-limit
+      -- budget and when each kind of data was last fetched. Never a token.
+      CREATE TABLE sync_state (
+        key        TEXT PRIMARY KEY,
+        value      TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      -- What the user did with something that needed them. This is the only
+      -- data here that cannot be fetched again, so nothing else may delete it.
+      CREATE TABLE item_state (
+        item_id    TEXT PRIMARY KEY,
+        state      TEXT NOT NULL CHECK (state IN ('snoozed', 'dismissed')),
+        until      TEXT,
+        created_at TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
+];
