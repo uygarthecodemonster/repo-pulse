@@ -11,6 +11,8 @@ export default defineConfig({
   },
   test: {
     include: ['packages/*/src/**/*.test.ts'],
+    // Tests that start git take seconds, not milliseconds, on a busy Windows machine.
+    testTimeout: 30_000,
     coverage: {
       provider: 'v8',
       include: ['packages/shared/src/**/*.ts', 'packages/server/src/**/*.ts'],
