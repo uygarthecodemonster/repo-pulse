@@ -27,6 +27,7 @@ export const NEED_KINDS = [
   'review-requested',
   'checks-failing',
   'conflict',
+  'changes-requested',
   'unanswered-comment',
   'unpushed',
   'uncommitted',
