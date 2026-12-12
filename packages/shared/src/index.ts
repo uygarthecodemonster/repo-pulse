@@ -21,3 +21,4 @@ export * from './health.js';
 export * from './stats.js';
 export * from './repo-row.js';
 export * from './agents.js';
+export * from './preflight.js';
