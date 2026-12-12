@@ -1,3 +1,4 @@
+import http from 'node:http';
 import { createServer } from 'node:net';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -88,13 +89,99 @@ describe('repo-pulse start', () => {
     const io = await machine();
     writeFileSync(path.join(io.dir, 'config.toml'), '[sync]\nlocal = "often"\n');
 
-    for (const command of ['start']) {
+    for (const command of ['start', 'status']) {
       expect(await runCli([command], io)).toBe(2);
     }
-    expect(io.errors).toHaveLength(1);
+    expect(io.errors).toHaveLength(2);
     expect(io.errors[0]).toContain('sync.local');
     expect(io.servers).toHaveLength(0);
     expect(io.launched).toEqual([]);
+  });
+});
+
+describe('repo-pulse status', () => {
+  it('says that it is not running, and how to start it', async () => {
+    const io = await machine();
+    expect(await runCli(['status'], io)).toBe(1);
+    expect(io.lines).toEqual([
+      `repo-pulse is not running on http://127.0.0.1:${io.port}`,
+      'Start it with: repo-pulse start',
+    ]);
+  });
+
+  it('shows the sync and the GitHub budget of the one that is running', async () => {
+    const io = await machine();
+    const { done } = await running(io, 'start');
+    io.lines.length = 0;
+
+    expect(await runCli(['status'], io)).toBe(0);
+    expect(io.lines[0]).toMatch(
+      new RegExp(`^repo-pulse \\S+ is running at http://127\\.0\\.0\\.1:${io.port}$`),
+    );
+    expect(io.lines[1]).toMatch(/^ {2}Sync {5}\S/);
+    expect(io.lines.at(-1)).toBe('  GitHub   not asked for anything yet');
+
+    io.stop();
+    await done;
+  });
+
+  it('answers a script in JSON, running or not', async () => {
+    const io = await machine();
+    expect(await runCli(['status', '--json'], io)).toBe(1);
+    expect(JSON.parse(io.lines.join('\n'))).toEqual({
+      running: false,
+      url: `http://127.0.0.1:${io.port}`,
+    });
+
+    const { done } = await running(io, 'start');
+    io.lines.length = 0;
+    expect(await runCli(['status', '--json'], io)).toBe(0);
+    expect(JSON.parse(io.lines.join('\n'))).toMatchObject({
+      running: true,
+      url: `http://127.0.0.1:${io.port}`,
+      lastSyncAt: null,
+      budget: null,
+    });
+    io.stop();
+    await done;
+  });
+
+  it('does not take another program on the port for repo-pulse', async () => {
+    const io = await machine();
+    const other = http
+      .createServer((_request, response) => {
+        response.setHeader('Content-Type', 'application/json');
+        response.end('{"name":"something-else"}');
+      })
+      .listen(io.port, '127.0.0.1');
+    closers.push(() => other.close());
+    await new Promise((resolve) => other.once('listening', resolve));
+
+    expect(await runCli(['status'], io)).toBe(1);
+    expect(io.lines[0]).toContain('is not running');
+  });
+
+  it('still says it is running when only the sync cannot be read', async () => {
+    const io = await machine();
+    const other = http
+      .createServer((request, response) => {
+        if (request.url?.endsWith('/meta') === true) {
+          response.setHeader('Content-Type', 'application/json');
+          response.end('{"name":"repo-pulse","version":"9.9.9","contract":1,"lastSyncAt":null}');
+        } else {
+          response.statusCode = 500;
+          response.end();
+        }
+      })
+      .listen(io.port, '127.0.0.1');
+    closers.push(() => other.close());
+    await new Promise((resolve) => other.once('listening', resolve));
+
+    expect(await runCli(['status'], io)).toBe(0);
+    expect(io.lines).toEqual([
+      `repo-pulse 9.9.9 is running at http://127.0.0.1:${io.port}`,
+      '  Sync     could not be read just now',
+    ]);
   });
 });
 

@@ -1,12 +1,14 @@
 import { parseArgs } from 'node:util';
 import type { Io } from './io.js';
 import { problemOf, start } from './start.js';
+import { status } from './status.js';
 import { readVersion } from './version.js';
 
 export const USAGE = `repo-pulse: one dashboard for every repository you work on
 
 Usage
   repo-pulse start             Run the server and the sync, until Ctrl+C
+  repo-pulse status [--json]   Is it running, when did it last sync, how much of GitHub's limit is left
   repo-pulse help              Show this
   repo-pulse --version         Show the version`;
 
@@ -22,6 +24,7 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
       args: [...argv],
       allowPositionals: true,
       options: {
+        json: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'v', default: false },
       },
@@ -47,6 +50,8 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
     switch (command) {
       case 'start':
         return await start(io);
+      case 'status':
+        return await status(io, { json: values.json });
       default:
         io.err(`"${command}" is not a repo-pulse command.`);
         io.err('Run "repo-pulse help" to see the commands.');
