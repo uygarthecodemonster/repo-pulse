@@ -77,6 +77,8 @@ export function heatLayout(days: Stats['heatmap']['days'], lastWeeks?: number): 
     last = monday.getMonth();
     // A month that begins in the first column's week has no room for its name before the next one.
     if (week === 0 && monday.getDate() > 14) continue;
+    // Nor has one that begins in the last column: its name would leave the picture.
+    if (week > 0 && (week + 1) * 7 >= shown.length) continue;
     months.push({ label: MONTH.format(monday), week });
   }
 

@@ -57,6 +57,15 @@ describe('heatLayout', () => {
     );
     expect(layout.months.map((month) => month.week)).toEqual([2, 6]);
     expect(layout.months).toHaveLength(2);
+    // A month that begins in the last column has no room for its name either.
+    expect(
+      heatLayout(
+        days(
+          '2026-01-05',
+          Array.from({ length: 35 }, () => 0),
+        ),
+      ).months.map((month) => month.week),
+    ).toEqual([0]);
     expect(
       heatLayout(
         days(
