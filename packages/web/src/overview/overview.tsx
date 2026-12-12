@@ -1,8 +1,4 @@
-import type { NeedItem } from '@repo-pulse/shared';
-import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { runAction } from '../lib/actions';
-import { plain, useKeys } from '../lib/keys';
 import { useLink } from '../lib/live';
 import { useNow } from '../lib/now';
 import { useOverview, useStats, useStatus } from '../lib/queries';
@@ -10,6 +6,7 @@ import { DoneLane } from './done-lane';
 import { Fleet } from './fleet';
 import { Headline } from './headline';
 import { MovingLane } from './moving-lane';
+import { useNeedKeys } from './need-keys';
 import { NeedsLane } from './needs-lane';
 import { River } from './river';
 
@@ -40,14 +37,6 @@ function Notice({ title, children }: { title: string; children: string }) {
   );
 }
 
-/** Moves the keyboard's place among the items by one, and keeps it on the page. */
-function step(needs: readonly NeedItem[], current: string | null, by: number): string | null {
-  if (needs.length === 0) return null;
-  const index = needs.findIndex((need) => need.id === current);
-  const next = needs[Math.min(needs.length - 1, Math.max(0, index + by))] ?? needs[0];
-  return next?.id ?? null;
-}
-
 /**
  * The main page: what needs the user, what is moving and what is done, each
  * in its own zone, all at once. A repository's tile filters the page to it;
@@ -62,42 +51,18 @@ export function OverviewPage() {
   const status = useStatus().data;
   const link = useLink();
   const now = useNow();
-  const [chosen, setChosen] = useState<string | null>(null);
 
   const all = everything.data;
   const shown = filter === null ? all : filtered.data;
   const needs = shown?.needs ?? [];
-  // The keyboard starts on the first item, and stays on its item while that is on the page.
-  const selected = needs.some((need) => need.id === chosen) ? chosen : (needs[0]?.id ?? null);
-
   const setFilter = (repo: string | null) => {
     setParams(repo === null ? {} : { repo }, { replace: true });
   };
 
-  useKeys((event) => {
-    if (!plain(event)) return false;
-    if (event.key === 'Escape' && filter !== null) {
-      setFilter(null);
-      return true;
-    }
-    if (event.key === 'j' || event.key === 'k') {
-      const next = step(needs, selected, event.key === 'j' ? 1 : -1);
-      setChosen(next);
-      if (next !== null) {
-        document
-          .querySelector(`[data-need="${CSS.escape(next)}"]`)
-          ?.scrollIntoView({ block: 'nearest' });
-      }
-      return true;
-    }
-    // Enter on a focused button or link is that button's own; anywhere else it is the selected item's action.
-    const onControl = event.target instanceof Element && event.target.closest('a, button') !== null;
-    const need = needs.find((item) => item.id === selected);
-    if (event.key === 'Enter' && !onControl && need !== undefined) {
-      runAction(need.primary);
-      return true;
-    }
-    return false;
+  const selected = useNeedKeys(needs, (event) => {
+    if (event.key !== 'Escape' || filter === null) return false;
+    setFilter(null);
+    return true;
   });
 
   if (all === undefined || shown === undefined) {
