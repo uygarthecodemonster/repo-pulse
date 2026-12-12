@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import type { NeedItem, RepoDetail } from '@repo-pulse/shared';
+import type { Agents, NeedItem, RepoDetail } from '@repo-pulse/shared';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { feedEntry } from '../activity/activity.test-support';
+import { agents, session } from '../agents/agents.test-support';
 import { fakeServer, fireEvent, renderPage, screen, within } from '../test/render';
 import { RepoPage } from './repo';
 import { ciRun, clone, issue, pullRequest, repoDetail } from './repo.test-support';
@@ -69,9 +70,10 @@ const FULL: RepoDetail = repoDetail(
   { health: 90, isPrivate: true, prs: 6, issues: 14, activity: 9, needs: 2, stars: 3 },
 );
 
-const server = (detail: RepoDetail | null, id = ID) =>
+const server = (detail: RepoDetail | null, id = ID, sessions: Agents | null = null) =>
   fakeServer({
     ...(detail !== null && { [`/api/v1/repos/${id}`]: detail }),
+    ...(sessions !== null && { '/api/v1/agents': sessions }),
     '/api/v1/status': STATUS,
     '/api/v1/needs': { needs: [], hidden: [] },
   });
@@ -167,6 +169,59 @@ describe('a repository’s page', () => {
     ).toBeDefined();
     expect(within(block('Branches')).getAllByRole('listitem')).toHaveLength(3);
     expect(within(block('Active here lately')).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('lists the agent sessions that worked here, the waiting one with the way to it', async () => {
+    server(FULL, ID, agents());
+    page();
+    const block = within(await screen.findByRole('region', { name: 'Agent sessions' }));
+    // Of the five sessions, two worked in this repository.
+    const rows = await block.findAllByRole('listitem');
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Waiting for you feat/idempotency-keys',
+      'Done main',
+    ]);
+    expect(block.getByRole('link', { name: 'Open in editor' }).getAttribute('href')).toBe(
+      'vscode://file//home/rowan/code/harbor-api',
+    );
+    expect(
+      block.getByText('1 h 10 min active · 3 prompts · 120 tool calls · 2 commits'),
+    ).toBeDefined();
+    expect(block.getByRole('link', { name: 'All agents' }).getAttribute('href')).toBe('/agents');
+  });
+
+  it('keeps the list of agent sessions short, and says why it is empty', async () => {
+    const many = agents();
+    many.sessions = Array.from({ length: 7 }, (_, index) =>
+      session({ id: `s${String(index)}`, title: `Title ${String(index)}` }),
+    );
+    server(FULL, ID, many);
+    const first = page();
+    const block = within(await screen.findByRole('region', { name: 'Agent sessions' }));
+    expect(await block.findByText('and 2 more in the Agents view')).toBeDefined();
+    expect(block.getAllByRole('listitem')).toHaveLength(6);
+    expect(block.getByText('Title 0')).toBeDefined();
+    first.unmount();
+
+    server(FULL, ID, agents({ sessions: [] }));
+    const second = page();
+    expect(
+      await screen.findByText('No Claude Code session worked here in the last seven days.'),
+    ).toBeDefined();
+    second.unmount();
+
+    server(FULL, ID, agents({ enabled: false, sessions: [] }));
+    const third = page();
+    expect(
+      await screen.findByText('Reading agent sessions is turned off in the configuration.'),
+    ).toBeDefined();
+    third.unmount();
+
+    // A repository with no clone on this machine cannot have a session, so it has no such block.
+    server(repoDetail(ID), ID, agents());
+    page();
+    await screen.findByRole('region', { name: 'Pull requests' });
+    expect(screen.queryByRole('region', { name: 'Agent sessions' })).toBeNull();
   });
 
   it('says so in each block that has nothing in it', async () => {
