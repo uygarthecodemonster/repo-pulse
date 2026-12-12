@@ -96,7 +96,7 @@
     'secret': 'key-round', 'agent-waiting': 'square-terminal', 'review-requested': 'eye',
     'checks-failing': 'workflow', 'conflict': 'git-compare-arrows', 'unanswered': 'message-square',
     'unpushed': 'arrow-up-from-line', 'uncommitted': 'file-pen-line', 'ci-default': 'workflow',
-    'stale-pr': 'hourglass',
+    'stale-pr': 'hourglass', 'approval': 'network', 'mission': 'network',
     'agent': 'square-terminal', 'ci': 'workflow', 'ready': 'git-merge', 'in-review': 'users',
     'branch': 'git-branch', 'draft': 'git-pull-request-draft',
     'merged': 'git-merge', 'resolved': 'check', 'review': 'eye', 'release': 'rocket', 'closed': 'circle-dot',

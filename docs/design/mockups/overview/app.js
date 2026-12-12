@@ -13,7 +13,7 @@
   const short = (full) => full.split('/').pop();
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const RANK = { now: 0, soon: 1, later: 2 };
-  const isLive = (p) => p.kind === 'agent' || p.kind === 'ci';
+  const isLive = (p) => p.kind === 'agent' || p.kind === 'ci' || p.kind === 'mission';
   let filter = null; /* a repository's full name, or null for everything */
 
   /* ---- Top bar ---- */
@@ -57,19 +57,21 @@
     const needs = D.needs.filter((n) => n.repo === name);
     const live = D.inProgress.find((p) => p.repo === name && isLive(p));
     const top = needs[0];
-    const state = top ? top.urgency : live ? 'moving' : r.lastActivityMin > 20 * 24 * 60 ? 'asleep' : 'ok';
-    const order = top ? RANK[top.urgency] : live ? 3 : state === 'ok' ? 4 : 5;
+    /* A project set aside on purpose raises nothing, whatever is open in it. */
+    const state = r.setAside ? 'aside' : top ? top.urgency : live ? 'moving' : r.lastActivityMin > 20 * 24 * 60 ? 'asleep' : 'ok';
+    const order = { now: 0, soon: 1, later: 2, moving: 3, ok: 4, asleep: 5, aside: 6 }[state];
     return { r, name, needs, live, top, state, order };
   }).sort((a, b) => a.order - b.order || D.needs.indexOf(a.top) - D.needs.indexOf(b.top) || a.r.lastActivityMin - b.r.lastActivityMin);
-  const STATE_WORD = { now: 'needs you now', soon: 'needs you soon', later: 'can wait', moving: 'moving', ok: 'all good', asleep: 'quiet' };
+  const STATE_WORD = { now: 'needs you now', soon: 'needs you soon', later: 'can wait', moving: 'moving', ok: 'all good', asleep: 'quiet', aside: 'set aside' };
   function fleetHtml() {
     return (
       '<ul class="fleet" aria-label="Repositories, most urgent first">' + fleet.map((t) => {
-        const mark = t.top ? '<span class="disc disc-sm disc-' + t.state + '">' + kindIcon(t.top.kind, { size: 12 }) + '</span>'
+        const mark = t.state === 'aside' ? icon('pause', { size: 14 }) : t.top ? '<span class="disc disc-sm disc-' + t.state + '">' + kindIcon(t.top.kind, { size: 12 }) + '</span>'
           : t.live ? glyph('run', null, 16) : glyph(t.state === 'ok' ? 'ok' : 'none', null, 16);
         return (
           '<li><button class="chip c-' + t.state + '" data-repo="' + esc(t.name) + '" aria-pressed="' + (filter === t.name) + '" aria-label="' +
-          esc(t.r.name) + ', ' + STATE_WORD[t.state] + '">' + mark + '<span class="truncate">' + esc(t.r.name) + '</span>' +
+          esc(t.r.name) + ', ' + STATE_WORD[t.state] + (t.r.setAside ? ' ' + t.r.setAside : '') + '"' +
+          (t.r.setAside ? ' title="Set aside ' + esc(t.r.setAside) + '"' : '') + '>' + mark + '<span class="truncate">' + esc(t.r.name) + '</span>' +
           (t.needs.length > 1 ? '<span class="chip-n">' + t.needs.length + '</span>' : '') +
           (t.top && t.live ? glyph('run', null, 12) : '') + '</button></li>'
         );
@@ -141,19 +143,19 @@
   function movingRow(p, i) {
     const live = isLive(p);
     const extra = p.kind === 'agent' ? trace(7 + i * 13)
-      : p.kind === 'ci' ? '<span class="bar" role="img" aria-label="Step 4 of 7"><span style="width:' + Math.round(p.progress * 100) + '%"></span></span>' : '';
+      : p.progress ? '<span class="bar" role="img" aria-label="' + Math.round(p.progress * 100) + ' percent"><span style="width:' + Math.round(p.progress * 100) + '%"></span></span>' : '';
     return (
       '<li class="item item-moving' + (live ? ' is-live' : '') + '">' +
       '<span class="disc disc-moving' + (live ? '' : ' disc-soft') + '">' + (live ? glyph('run', null, 16) : kindIcon(p.kind, { size: 15 })) + '</span>' +
-      '<div class="item-text"><p class="item-title truncate">' + (live ? MOVING_WORD[p.kind] : esc(p.title)) + '</p>' +
+      '<div class="item-text"><p class="item-title truncate">' + (MOVING_WORD[p.kind] || esc(p.title)) + '</p>' +
       '<p class="item-sub truncate"><span class="mono">' + esc(short(p.repo)) + '</span> ' + esc(p.detail) + '</p></div>' +
       '<span class="item-end">' + extra + '<span class="muted since">' + D.age(p.sinceMin) + '</span></span></li>'
     );
   }
   function movingLane(v) {
     const count = (...kinds) => v.moving.filter((p) => kinds.includes(p.kind)).length;
-    const agents = count('agent'), runs = count('ci'), others = count('in-review', 'ready');
-    const parts = [agents && plural(agents, 'agent', 'agents') + ' working', runs && plural(runs, 'CI run', 'CI runs'),
+    const agents = count('agent'), teams = count('mission'), runs = count('ci'), others = count('in-review', 'ready');
+    const parts = [agents && plural(agents, 'agent', 'agents'), teams && plural(teams, 'team', 'teams'), runs && plural(runs, 'CI run', 'CI runs'),
       others && others + ' with other people'].filter(Boolean).join(', ');
     return (
       '<section class="lane lane-moving" aria-labelledby="l-moving">' +

@@ -41,6 +41,18 @@
       ageMin: 4,
     },
     {
+      /* From Conductor, the tool that runs agent teams. repo-pulse links to it and never answers for it. */
+      id: 'n13',
+      kind: 'approval',
+      severity: 'critical',
+      source: 'conductor',
+      title: 'A team needs your approval',
+      reason: 'The CSV import team asked to run a command outside its worktree',
+      repo: 'rowan-vale/ledger-lite',
+      ref: 'mission m-7f3a',
+      ageMin: 3,
+    },
+    {
       id: 'n3',
       kind: 'review-requested',
       severity: 'high',
@@ -306,6 +318,8 @@
       ci: { state: 'none' },
       local: { state: 'local-only', branch: 'main', dirty: 2, untracked: 9, ahead: 0, behind: 0, stashes: 0 },
       lastActivityMin: 6 * D,
+      /* Put aside on purpose: it raises nothing until then, or until it is worked on again. */
+      setAside: 'until 5 January',
     }),
   ];
 
@@ -337,6 +351,9 @@
     n2: { evidence: 'Paused 4 minutes ago on feat/sync-engine', risk: 'The agent does nothing until you answer',
       primary: { label: 'Go to session', how: 'terminal', target: 'notes-engine, session 3f9a' },
       more: [{ label: 'Copy resume command', how: 'copy', target: 'claude --resume 3f9a' }] },
+    n13: { evidence: 'CSV import team, agent parser-dates: a command outside its worktree', risk: 'Denied automatically in 12 minutes',
+      primary: { label: 'Answer in Conductor', how: 'link', target: '127.0.0.1:3000/attention/ap-118' },
+      more: [{ label: 'Open mission', how: 'link', target: '127.0.0.1:3000/missions/m-7f3a' }] },
     n3: { evidence: '9 files, +214 -96, checks passing', risk: 'imani-o has waited 2 days',
       primary: { label: 'Review changes', how: 'link', target: GH + 'tidewater/harbor-web/pull/482/files' }, more: [] },
     n4: { evidence: 'integration job, failed on 2 of 2 pushes', risk: 'Cannot merge until it passes',
@@ -370,6 +387,7 @@
   const inProgress = [
     { id: 'p1', kind: 'agent', title: 'Agent working on main', detail: '23 tool calls so far', repo: 'tidewater/harbor-web', ref: 'session 81c2', sinceMin: 18 },
     { id: 'p2', kind: 'agent', title: 'Agent working on main', detail: '140 tool calls so far', repo: 'rowan-vale/advent-2026', ref: 'session a07e', sinceMin: 71 },
+    { id: 'p9', kind: 'mission', title: 'Team working, 3 of 5 done', detail: '$3.20 of $10', repo: 'rowan-vale/ledger-lite', ref: 'mission m-7f3a', sinceMin: 34, progress: 0.6 },
     { id: 'p3', kind: 'ci', title: 'CI running on main', detail: 'Step 4 of 7, usually takes 6 minutes', repo: 'fernhill-labs/quillmark', ref: 'main', sinceMin: 3, progress: 0.57 },
     { id: 'p4', kind: 'ready', title: 'Tighten the token contrast tests', detail: 'Approved by yuki-tan, ready to merge', repo: 'tidewater/design-tokens', ref: '#77', sinceMin: 2 * H },
     { id: 'p5', kind: 'in-review', title: 'Add a retry budget to the sync client', detail: 'In review, waiting on dev-priya', repo: 'tidewater/harbor-api', ref: '#921', sinceMin: 1 * D },
@@ -381,6 +399,7 @@
   /* What was finished this week: the user's own work, newest first. */
   const done = [
     { id: 'd1', kind: 'merged', title: 'Paginate the audit log endpoint', repo: 'tidewater/harbor-api', ref: '#905', ageMin: 3 * H },
+    { id: 'd11', kind: 'mission', title: 'Team finished: retry budget for the sync client', repo: 'tidewater/harbor-api', ref: 'mission m-6c12', ageMin: 5 * H },
     { id: 'd2', kind: 'merged', title: 'Add search to the docs site', repo: 'fernhill-labs/docs-site', ref: '#140', ageMin: 11 * H },
     { id: 'd3', kind: 'resolved', title: 'Answered the question on #57', repo: 'rowan-vale/atlas-cli', ref: '#57', ageMin: 20 * H },
     { id: 'd4', kind: 'merged', title: 'Fix the flaky snapshot in the table tests', repo: 'tidewater/harbor-web', ref: '#476', ageMin: 1 * D + 2 * H },

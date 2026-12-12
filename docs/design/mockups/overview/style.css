@@ -90,6 +90,9 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--s-16) var(--s-24) var(-
 .c-moving { background: var(--st-run-bg); color: var(--st-run-fg); font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--moving) 55%, transparent); }
 .c-later { color: var(--fg); }
 .c-ok .glyph { opacity: .8; }
+/* Set aside on purpose: dimmed, never a problem. */
+.c-aside { box-shadow: inset 0 0 0 1px var(--border-subtle); background: var(--bg-inset); }
+.c-aside .truncate { opacity: .75; }
 
 /* ---- Lanes ---- */
 .lanes { display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: var(--s-16); align-items: start; }
@@ -246,7 +249,7 @@ main { max-width: 1440px; margin: 0 auto; padding: var(--s-16) var(--s-24) var(-
   /* The fleet becomes one row that shows only what is lit. */
   .fleet { display: flex; flex-wrap: wrap; }
   .fleet li { flex: 0 1 auto; min-width: 0; }
-  .fleet li:has(.c-ok), .fleet li:has(.c-asleep), .fleet li:has(.c-later) { display: none; }
+  .fleet li:has(.c-ok), .fleet li:has(.c-asleep), .fleet li:has(.c-later), .fleet li:has(.c-aside) { display: none; }
   .lanes { grid-template-columns: minmax(0, 1fr); gap: var(--s-12); }
   .lane { padding: var(--s-12); }
   .lane-n { font-size: 36px; line-height: 36px; }

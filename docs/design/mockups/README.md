@@ -26,6 +26,8 @@ All data comes from [`shared/demo-data.js`](shared/demo-data.js). Every user, or
 - **Three lanes:** needs you, moving, done this week. The lane a thing sits in is its state.
 - **The river:** twelve weeks of your own commits, a band per repository, a dot per merge.
 
+The demo data includes work from Conductor, the separate tool that runs agent teams: an approval that needs you, a team that is working, a team that finished, and one project set aside on purpose (dimmed in the fleet). They show that such things fit the three lanes without a page of their own. Nothing of Conductor is built; [DIRECTION.md](../DIRECTION.md#room-for-conductor) says where each thing goes.
+
 Colour means one thing everywhere: red needs you now, amber needs you soon, a grey outline can wait, blue is moving, teal is done. The disc on an item says how urgent it is by its fill and what kind it is by its icon.
 
 ## How it got here
@@ -55,9 +57,9 @@ Why not Orbit as the frame: it has to be learned, it spends two thirds of the sc
 Screenshotted with Playwright at 1440 by 900 and 390 by 844, in both themes, in the all-clear state and filtered to one repository. The screenshots are review artefacts and are not kept in the repository.
 
 - **Blur test:** the three lanes and the lit tiles survive a blur; the two red cards are the most prominent things.
-- **Actions:** all twelve problems have a button with a verb and its object. `Enter` runs the selected one.
-- **Red count:** four red things (two cards, two tiles), each with an action.
-- **Fit:** the sentence, the fleet, the three lane heads, the whole of Moving and Done, and the river are visible at 1440 by 900. Seven of the twelve problems are; the rest are a scroll away.
+- **Actions:** all thirteen problems have a button with a verb and its object. `Enter` runs the selected one.
+- **Red count:** six red things (three cards, three tiles), each with an action. That is the limit; a fourth urgent thing would have to be grouped.
+- **Fit:** the sentence, the fleet, the three lane heads, the whole of Moving and Done, and the top of the river are visible at 1440 by 900. With three urgent cards, only the first of the ten rows below them is; the rest are a scroll away.
 - **Phone:** no sideways scroll at 390px; quiet tiles are hidden, and the first action is on the first screen.
 - **No console errors,** and the palette, the filter and the theme switch work from the keyboard.
 
