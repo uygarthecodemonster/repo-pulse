@@ -171,6 +171,32 @@ describe('buildDone', () => {
   });
 });
 
+describe('a week that is not the running one', () => {
+  it('lists what was finished in that week only, and draws its seven days', () => {
+    const input = {
+      pullRequests: [
+        merged('this-week', HOURS_AGO(2)),
+        merged('last-monday', '2026-03-02T09:00:00Z'),
+        merged('last-sunday', '2026-03-08T22:00:00Z'),
+        merged('two-weeks', '2026-03-01T22:00:00Z'),
+      ],
+      week: '2026-03-02',
+    };
+    const items = done(input);
+    expect(items.map((item) => item.id)).toEqual(['merged:last-sunday', 'merged:last-monday']);
+    const week = buildWeek(items, [], NOW, 'UTC', '2026-03-02');
+    expect(week.map((day) => [day.day, day.merged])).toEqual([
+      ['2026-03-02', 1],
+      ['2026-03-03', 0],
+      ['2026-03-04', 0],
+      ['2026-03-05', 0],
+      ['2026-03-06', 0],
+      ['2026-03-07', 0],
+      ['2026-03-08', 1],
+    ]);
+  });
+});
+
 describe('buildWeek', () => {
   it('counts what was done on each day of this week, Monday first', () => {
     const now = new Date('2026-03-12T10:00:00Z');

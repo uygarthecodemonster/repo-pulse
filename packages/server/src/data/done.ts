@@ -19,6 +19,8 @@ export interface DoneInput {
   cleared: readonly ClearedNeed[];
   now: Date;
   timeZone: string;
+  /** The Monday of the week to list. The week that is running when left out. */
+  week?: string;
 }
 
 /**
@@ -46,8 +48,8 @@ const NAMED: readonly NeedKind[] = [
 ];
 
 /**
- * What the user finished this week, newest first. The week runs from Monday
- * on the user's own calendar.
+ * What the user finished in one week, newest first. The week runs from Monday
+ * to Sunday on the user's own calendar, and is the running one unless another is named.
  */
 export function buildDone({
   viewer,
@@ -57,10 +59,15 @@ export function buildDone({
   cleared,
   now,
   timeZone,
+  week,
 }: DoneInput): DoneItem[] {
-  const monday = mondayOf(localDay(now, timeZone));
-  const thisWeek = (at: string | null): at is string =>
-    at !== null && localDay(at, timeZone) >= monday;
+  const monday = week ?? mondayOf(localDay(now, timeZone));
+  const sunday = addDays(monday, 6);
+  const thisWeek = (at: string | null): at is string => {
+    if (at === null) return false;
+    const day = localDay(at, timeZone);
+    return day >= monday && day <= sunday;
+  };
   const me = viewer?.toLowerCase();
   const done: DoneItem[] = [];
   const add = (
@@ -118,7 +125,7 @@ export function buildDone({
 }
 
 /**
- * The seven days of this week, Monday first, with what was done on each.
+ * The seven days of a week, Monday first, with what was done on each.
  * A day with nothing is a day with nothing: it is listed with zeros so the
  * picture keeps its shape, and the page draws it as empty space.
  */
@@ -127,8 +134,9 @@ export function buildWeek(
   commits: readonly Commit[],
   now: Date,
   timeZone: string,
+  /** The Monday of the week. The week that is running when left out. */
+  monday = mondayOf(localDay(now, timeZone)),
 ): WeekDay[] {
-  const monday = mondayOf(localDay(now, timeZone));
   const days = new Map<string, WeekDay>(
     daysFrom(monday, addDays(monday, 6)).map((day) => [
       day,

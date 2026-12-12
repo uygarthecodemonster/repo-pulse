@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadFeed } from '../data/activity.js';
 import { loadAgents } from '../data/load-agents.js';
+import { loadReview } from '../data/load-review.js';
 import { loadStats } from '../data/load-stats.js';
 import { loadOverview } from '../data/overview.js';
 import { loadRepoRows } from '../data/repos.js';
@@ -75,6 +76,28 @@ describe('seedDemo', () => {
     expect(overview.done).toHaveLength(10);
     expect(overview.week[0]?.merged).toBe(4);
     expect(overview.needs.length).toBeGreaterThan(8);
+  });
+
+  it('has a week worth looking back on, and one before it', () => {
+    const db = demo(THURSDAY);
+    const review = loadReview(db, THURSDAY, 'UTC');
+    expect(review.weeksBack).toBe(0);
+    expect(review.totals.commits).toBeGreaterThan(30);
+    expect(review.totals.merged).toBe(4);
+    expect(review.totals.agentHours).toBeGreaterThan(1);
+    expect(review.projects.length).toBeGreaterThan(4);
+    expect(review.projects.some((project) => project.agentHours > 0)).toBe(true);
+    expect(review.merged).toHaveLength(4);
+    expect(review.cleared.length).toBeGreaterThan(3);
+    expect(review.atRisk.map((need) => need.kind)).toContain('secret');
+    expect(review.stale.length).toBeGreaterThan(0);
+    expect(review.previous).toHaveLength(4);
+    expect(review.previous.every((week) => week.commits > 0)).toBe(true);
+    expect(review.activeWeeks.longest).not.toBeNull();
+
+    const last = loadReview(db, THURSDAY, 'UTC', 1);
+    expect(last.week).toBe(review.previous.at(-1)?.week);
+    expect(last.totals.commits).toBe(review.previous.at(-1)?.commits);
   });
 
   it('fills the table, the statistics and the feed', () => {
