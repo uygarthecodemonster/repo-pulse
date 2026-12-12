@@ -1,0 +1,213 @@
+import type { NeedItem } from '@repo-pulse/shared';
+import { describe, expect, it } from 'vitest';
+import { clone, daysAgo, NOW, pr, run } from './data.test-support.js';
+import { buildMoving, type MovingInput } from './moving.js';
+import { buildNeeds } from './needs.js';
+
+const moving = (input: Partial<MovingInput>) =>
+  buildMoving({ pullRequests: [], clones: [], runs: [], needs: [], now: NOW, ...input });
+const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+const running = (id: number, minutes: number) =>
+  run({
+    id,
+    status: 'in_progress',
+    conclusion: null,
+    run_started_at: minutesAgo(minutes),
+    updated_at: minutesAgo(0),
+  });
+const finished = (id: number, seconds: number) =>
+  run({
+    id,
+    run_started_at: daysAgo(id),
+    updated_at: new Date(Date.parse(daysAgo(id)) + seconds * 1000).toISOString(),
+  });
+
+describe('a running workflow', () => {
+  it('is moving, with how far along it is when its usual duration is known', () => {
+    const history = [finished(1, 200), finished(2, 600), finished(3, 400), finished(4, 0)];
+    expect(moving({ runs: [running(9, 5), ...history] })).toEqual([
+      {
+        id: 'ci-running:9',
+        kind: 'ci-running',
+        repo: 'rowan-vale/atlas-cli',
+        title: 'CI on main',
+        detail: 'Usually takes about 7 minutes',
+        since: minutesAgo(5),
+        progress: 0.75,
+        url: 'https://github.com/rowan-vale/atlas-cli/actions/runs/9001',
+      },
+    ]);
+  });
+
+  it('never looks finished, and never looks unstarted', () => {
+    const history = [finished(1, 60), finished(2, 60), finished(3, 60)];
+    expect(moving({ runs: [running(9, 30), ...history] })[0]).toMatchObject({
+      progress: 0.95,
+      detail: 'Usually takes about a minute',
+    });
+    expect(moving({ runs: [running(9, 0), ...history] })[0]?.progress).toBe(0.02);
+  });
+
+  it('has no progress without enough history', () => {
+    const [item] = moving({
+      runs: [
+        run({
+          id: 9,
+          status: 'queued',
+          conclusion: null,
+          head_branch: null,
+          run_started_at: minutesAgo(1),
+        }),
+        finished(1, 60),
+      ],
+    });
+    expect(item).toMatchObject({ title: 'CI', detail: 'Running', progress: null });
+  });
+
+  it('is not shown when it started hours ago and never ended', () => {
+    expect(moving({ runs: [running(9, 6 * 60 + 1)] })).toEqual([]);
+  });
+});
+
+describe('the user’s own pull request', () => {
+  it('is in review while it waits on other people', () => {
+    expect(
+      moving({
+        pullRequests: [
+          pr({
+            reviewRequests: {
+              nodes: [
+                { requestedReviewer: { login: 'yuki-tan' } },
+                { requestedReviewer: { name: 'platform' } },
+              ],
+            },
+          }),
+        ],
+      }),
+    ).toEqual([
+      {
+        id: 'pr:PR_kwDOexample482',
+        kind: 'in-review',
+        repo: 'tidewater/harbor-web',
+        title: 'Migrate checkout form to server actions',
+        detail: 'Waiting on yuki-tan, platform',
+        since: daysAgo(1),
+        progress: null,
+        url: 'https://github.com/tidewater/harbor-web/pull/482',
+      },
+    ]);
+    const nobody = pr({
+      reviewRequests: { nodes: [] },
+      commits: { nodes: [{ commit: { statusCheckRollup: { state: 'PENDING' } } }] },
+    });
+    expect(moving({ pullRequests: [nobody] })[0]?.detail).toBe(
+      'Waiting for a review, checks running',
+    );
+  });
+
+  it('is ready to merge once approved, and a draft while it is one', () => {
+    const approved = pr({ id: 'a', reviewDecision: 'APPROVED' });
+    const draft = pr({ id: 'b', isDraft: true, reviewDecision: 'APPROVED' });
+    const checking = pr({
+      id: 'c',
+      reviewDecision: 'APPROVED',
+      commits: { nodes: [{ commit: { statusCheckRollup: { state: 'PENDING' } } }] },
+    });
+    expect(
+      moving({ pullRequests: [draft, checking, approved] }).map((item) => [
+        item.id,
+        item.kind,
+        item.detail,
+      ]),
+    ).toEqual([
+      ['pr:a', 'ready-to-merge', 'Approved, ready to merge'],
+      ['pr:c', 'in-review', 'Waiting on rowan-vale, checks running'],
+      ['pr:b', 'draft', 'Draft'],
+    ]);
+  });
+
+  it('is not moving when it needs the user, has ended, or is someone else’s', () => {
+    const conflicting = pr({ id: 'a', mergeable: 'CONFLICTING' });
+    const input = { viewer: 'rowan-vale', issues: [], clones: [], repos: [], runs: [], now: NOW };
+    const needs = buildNeeds({ ...input, pullRequests: [conflicting] });
+    expect(needs).toHaveLength(1);
+    const others = [
+      pr({ id: 'b', state: 'MERGED', mergedAt: daysAgo(1) }),
+      pr({ id: 'c' }, { reviewRequested: true }),
+    ];
+    expect(moving({ pullRequests: [conflicting, ...others], needs })).toEqual([]);
+  });
+});
+
+describe('fresh local work', () => {
+  it('is moving until it is old enough to need the user', () => {
+    const fresh = clone({
+      branch: 'feat/x',
+      changed: 2,
+      untracked: 1,
+      ahead: 1,
+      dirtySince: daysAgo(1),
+      unpushedSince: daysAgo(0.5),
+    });
+    expect(moving({ clones: [fresh, clone()] })).toEqual([
+      {
+        id: 'branch:C:\\code\\atlas-cli',
+        kind: 'branch',
+        repo: 'rowan-vale/atlas-cli',
+        title: 'feat/x',
+        detail: '3 changed files, 1 commit not pushed yet',
+        since: daysAgo(1),
+        progress: null,
+        url: null,
+      },
+    ]);
+
+    const old = { ...fresh, dirtySince: daysAgo(5) };
+    const input = { viewer: null, pullRequests: [], issues: [], repos: [], runs: [], now: NOW };
+    expect(moving({ clones: [old], needs: buildNeeds({ ...input, clones: [old] }) })).toEqual([]);
+    const stuck = { ...fresh, conflicted: 1 };
+    expect(moving({ clones: [stuck], needs: buildNeeds({ ...input, clones: [stuck] }) })).toEqual(
+      [],
+    );
+  });
+
+  it('describes a branch that was never pushed, and a detached HEAD', () => {
+    const branch = clone({
+      branch: null,
+      unpushedBranches: ['feat/y'],
+      unpushedSince: daysAgo(0.2),
+    });
+    expect(moving({ clones: [branch] })[0]).toMatchObject({
+      title: 'Detached HEAD',
+      detail: 'A branch not pushed yet',
+    });
+    const commits = clone({ ahead: 2, unpushedSince: daysAgo(0.2), repoId: null });
+    expect(moving({ clones: [commits] })[0]).toMatchObject({
+      repo: 'local:C:\\code\\atlas-cli',
+      detail: '2 commits not pushed yet',
+    });
+  });
+});
+
+describe('order', () => {
+  it('is running work first, then by kind, newest first within a kind', () => {
+    const need: NeedItem[] = [];
+    const items = moving({
+      needs: need,
+      runs: [running(9, 5)],
+      clones: [clone({ changed: 1, dirtySince: daysAgo(0.1) })],
+      pullRequests: [
+        pr({ id: 'old', updatedAt: daysAgo(3) }),
+        pr({ id: 'new', updatedAt: daysAgo(1) }),
+        pr({ id: 'new2', updatedAt: daysAgo(1) }),
+      ],
+    });
+    expect(items.map((item) => item.id)).toEqual([
+      'ci-running:9',
+      'pr:new',
+      'pr:new2',
+      'pr:old',
+      'branch:C:\\code\\atlas-cli',
+    ]);
+  });
+});
