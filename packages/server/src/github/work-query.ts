@@ -77,18 +77,46 @@ export const WORK_SEARCH_QUERY = `
   }
 `;
 
+/** Reads pull requests and issues by id, to learn what became of the ones that left a search. */
+export const WORK_NODES_QUERY = `
+  query WorkNodes($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      __typename
+      ... on PullRequest { ${PR_FIELDS} }
+      ... on Issue { ${ISSUE_FIELDS} }
+    }
+  }
+`;
+
+export interface WorkSearch {
+  q: string;
+  involvement: keyof Involvement;
+}
+
 /**
- * The searches that together find everything that involves the user, each
- * with the kind of involvement it proves. `@me` is resolved by GitHub, so the
- * user's login is never part of a request.
+ * The searches that together find every open item that involves the user,
+ * each with the kind of involvement it proves. `@me` is resolved by GitHub,
+ * so the user's login is never part of a request.
  */
-export const SEARCHES: readonly { q: string; involvement: keyof Involvement }[] = [
+export const OPEN_SEARCHES: readonly WorkSearch[] = [
   { q: 'is:open is:pr review-requested:@me archived:false', involvement: 'reviewRequested' },
   { q: 'is:open is:pr author:@me archived:false', involvement: 'mine' },
   { q: 'is:open is:issue author:@me archived:false', involvement: 'mine' },
   { q: 'is:open assignee:@me archived:false', involvement: 'assigned' },
   { q: 'is:open mentions:@me archived:false', involvement: 'mentioned' },
+  { q: 'is:open is:pr reviewed-by:@me -author:@me archived:false', involvement: 'reviewed' },
 ];
+
+/** The searches that find what was merged or closed since a day, written as `YYYY-MM-DD`. */
+export function endedSearches(since: string): WorkSearch[] {
+  return [
+    { q: `is:pr is:merged author:@me merged:>=${since}`, involvement: 'mine' },
+    { q: `is:pr is:unmerged is:closed author:@me closed:>=${since}`, involvement: 'mine' },
+    { q: `is:issue is:closed author:@me closed:>=${since}`, involvement: 'mine' },
+    { q: `is:issue is:closed assignee:@me closed:>=${since}`, involvement: 'assigned' },
+    { q: `is:pr is:closed reviewed-by:@me -author:@me closed:>=${since}`, involvement: 'reviewed' },
+  ];
+}
 
 interface Actor {
   login: string;

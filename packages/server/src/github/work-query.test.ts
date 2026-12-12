@@ -1,7 +1,14 @@
 import type { Involvement } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import { isQuery } from './client.js';
-import { mapIssue, mapPullRequest, SEARCHES, WORK_SEARCH_QUERY } from './work-query.js';
+import {
+  endedSearches,
+  mapIssue,
+  mapPullRequest,
+  OPEN_SEARCHES,
+  WORK_NODES_QUERY,
+  WORK_SEARCH_QUERY,
+} from './work-query.js';
 import { issueNode, prNode } from './work.test-support.js';
 
 const NOW = new Date('2026-03-09T10:00:00.000Z');
@@ -14,13 +21,18 @@ const none: Involvement = {
 };
 const requested: Involvement = { ...none, reviewRequested: true };
 
-describe('the search query', () => {
-  it('is a query, and no search names the user', () => {
+describe('the queries and searches', () => {
+  it('are queries, so the client will send them', () => {
     expect(isQuery(WORK_SEARCH_QUERY)).toBe(true);
-    for (const { q } of SEARCHES) {
-      expect(q).toContain('is:open');
+    expect(isQuery(WORK_NODES_QUERY)).toBe(true);
+  });
+
+  it('never name the user', () => {
+    for (const { q } of [...OPEN_SEARCHES, ...endedSearches('2026-03-02')])
       expect(q).toContain('@me');
-    }
+    for (const { q } of OPEN_SEARCHES) expect(q).toContain('is:open');
+    for (const { q } of endedSearches('2026-03-02'))
+      expect(q).toMatch(/(merged|closed):>=2026-03-02$/);
   });
 });
 
