@@ -85,4 +85,12 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX clones_by_repo ON clones (repo_id);
     `,
   },
+  {
+    version: 3,
+    name: 'open pull request and issue counts on repositories',
+    sql: `
+      ALTER TABLE repos ADD COLUMN open_prs INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE repos ADD COLUMN open_issues INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
