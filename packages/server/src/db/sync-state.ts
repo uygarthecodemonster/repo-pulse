@@ -16,3 +16,6 @@ export function writeSyncState(db: DatabaseSync, key: string, value: unknown, no
 
 /** The key under which the time of the last successful sync is kept. */
 export const LAST_SYNC_KEY = 'sync.lastSuccessAt';
+
+/** The key under which the signed-in user's login is kept, to tell "mine" from "theirs" later. */
+export const VIEWER_KEY = 'github.viewer';

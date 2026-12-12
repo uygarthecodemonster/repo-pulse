@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Repository } from '@repo-pulse/shared';
-import { writeSyncState } from '../db/sync-state.js';
+import { VIEWER_KEY, writeSyncState } from '../db/sync-state.js';
 import { GitHubError, type GitHubClient } from './client.js';
 import { eachPage } from './pages.js';
 import { listRepos, replaceRepos } from './repo-store.js';
@@ -33,8 +33,7 @@ export interface RepoSyncResult {
   notFound: string[];
 }
 
-/** The key under which the signed-in user's login is kept, to tell "mine" from "theirs" later. */
-export const VIEWER_KEY = 'github.viewer';
+export { VIEWER_KEY };
 
 /**
  * Fetches every repository the user can see, plus what the configuration
