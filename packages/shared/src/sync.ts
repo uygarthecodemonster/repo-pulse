@@ -10,6 +10,8 @@ export const TOPICS = [
   'stats',
   'agents',
   'findings',
+  /** What the user snoozed or dismissed. */
+  'needs',
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 

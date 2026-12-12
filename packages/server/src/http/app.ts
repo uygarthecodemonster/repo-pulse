@@ -49,7 +49,14 @@ export function createApp({
   });
 
   addLiveRoutes(app, live);
-  addDataRoutes(app, { db, ...(now && { now }), ...(timeZone !== undefined && { timeZone }) });
+  addDataRoutes(app, {
+    db,
+    changed: (topics) => {
+      live.bus.publish({ type: 'changed', topics });
+    },
+    ...(now && { now }),
+    ...(timeZone !== undefined && { timeZone }),
+  });
 
   app.notFound((c) => c.json<ApiError>({ error: 'not_found' }, 404));
   app.onError((error, c) => {

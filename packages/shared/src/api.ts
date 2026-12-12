@@ -22,7 +22,20 @@ export interface Meta {
 
 /** The body of every response that is not a success. */
 export interface ApiError {
-  error: 'forbidden' | 'not_found' | 'internal';
+  error: 'forbidden' | 'not_found' | 'bad_request' | 'internal';
   /** For `forbidden`: which check refused the request. */
   reason?: string;
+}
+
+/** The body of `POST /api/v1/needs/snooze`. */
+export interface SnoozeRequest {
+  /** The id of the item to put away. */
+  id: string;
+  /** When it should come back. */
+  until: IsoDateTime;
+}
+
+/** The body of `POST /api/v1/needs/dismiss` and of `POST /api/v1/needs/restore`. */
+export interface NeedRequest {
+  id: string;
 }
