@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { readSyncState, writeSyncState } from '../db/sync-state.js';
 import { inTransaction } from '../db/rows.js';
 import { listRuns, mapRun, runsPath, saveRuns, type RunsResponse } from './ci-runs.js';
-import { GitHubError, type GitHubClient } from './client.js';
+import type { GitHubClient } from './client.js';
+import { readIfChanged } from './conditional.js';
 
 export interface CiSyncResult {
   /** How many repositories were asked about. */
@@ -11,11 +11,6 @@ export interface CiSyncResult {
   changed: string[];
   /** The repositories whose runs cannot be read, for example because Actions is turned off. */
   unreadable: string[];
-}
-
-/** The key under which the ETag of a REST path is remembered. */
-export function etagKey(path: string): string {
-  return `etag:${path}`;
 }
 
 /**
@@ -31,28 +26,19 @@ export async function syncCiRuns(
 ): Promise<CiSyncResult> {
   const result: CiSyncResult = { checked: 0, changed: [], unreadable: [] };
   for (const repo of repos) {
-    const path = runsPath(repo);
-    const etag = readSyncState(db, etagKey(path));
     result.checked++;
-    try {
-      const response = await github.rest<RunsResponse>(
-        path,
-        typeof etag === 'string' ? etag : null,
-      );
-      if (!response.changed) continue;
+    const read = await readIfChanged<RunsResponse>(db, github, runsPath(repo), now);
+    if (read.status === 'unreadable') result.unreadable.push(repo);
+    if (read.status !== 'changed') continue;
 
-      const runs = (response.data.workflow_runs ?? []).map((node) => mapRun(node, repo));
-      const before = JSON.stringify(listRuns(db, repo).slice(0, runs.length));
-      inTransaction(db, () => {
-        saveRuns(db, runs);
-        if (response.etag !== null) writeSyncState(db, etagKey(path), response.etag, now());
-      });
-      if (JSON.stringify(listRuns(db, repo).slice(0, runs.length)) !== before)
-        result.changed.push(repo);
-    } catch (error) {
-      if (!(error instanceof GitHubError) || error.failure !== 'not-found') throw error;
-      result.unreadable.push(repo);
-    }
+    const runs = (read.data.workflow_runs ?? []).map((node) => mapRun(node, repo));
+    const before = JSON.stringify(listRuns(db, repo).slice(0, runs.length));
+    inTransaction(db, () => {
+      saveRuns(db, runs);
+      read.remember();
+    });
+    if (JSON.stringify(listRuns(db, repo).slice(0, runs.length)) !== before)
+      result.changed.push(repo);
   }
   return result;
 }
