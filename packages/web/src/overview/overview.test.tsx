@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dismissToast } from '../lib/toast';
 import { Toaster } from '../shell/toaster';
 import { fakeServer, fireEvent, renderPage, screen, waitFor, within } from '../test/render';
+import { tileLabel } from './fleet';
 import { movingSummary } from './moving-lane';
 import { OverviewPage } from './overview';
 
@@ -255,7 +256,8 @@ describe('the overview', () => {
     expect(
       screen.getByRole('heading', { name: 'Cache compiled templates between renders' }),
     ).toBeDefined();
-    expect(screen.getByText('Soon')).toBeDefined();
+    // The word is dark on a pale ground: amber cannot carry white text.
+    expect(screen.getByText('Soon').className).toContain('text-warn-fg');
   });
 
   it('shows work in flight with how far along it is, and links what is with other people', async () => {
@@ -300,6 +302,30 @@ describe('the overview', () => {
 });
 
 describe('the fleet', () => {
+  it('names a tile by what is written on it, then its state in words', () => {
+    expect(tileLabel({ name: 'infra', state: 'quiet', needs: 0 })).toBe('infra, nothing to do');
+    expect(tileLabel({ name: 'atlas-cli', state: 'soon', needs: 1 })).toBe(
+      'atlas-cli, needs you soon',
+    );
+    // A tile with several things shows their count, so its name says the count where it is seen.
+    expect(tileLabel({ name: 'harbor-web', state: 'now', needs: 2 })).toBe(
+      'harbor-web 2 things need you now',
+    );
+    expect(tileLabel({ name: 'quillmark', state: 'soon', needs: 3 })).toBe(
+      'quillmark 3 things need you soon',
+    );
+    expect(tileLabel({ name: 'homelab', state: 'later', needs: 2 })).toBe(
+      'homelab 2 things can wait',
+    );
+  });
+
+  it('gives a tile that shows a count the name that says it', async () => {
+    server({ ...FULL, fleet: [tile('tidewater/harbor-web', 'now', 2), ...FULL.fleet.slice(1)] });
+    renderPage(<OverviewPage />);
+    await loaded();
+    expect(screen.getByRole('button', { name: 'harbor-web 2 things need you now' })).toBeDefined();
+  });
+
   it('has one tile per repository, saying its state in words', async () => {
     server();
     renderPage(<OverviewPage />);
@@ -308,7 +334,7 @@ describe('the fleet', () => {
     expect(
       within(fleet)
         .getAllByRole('button')
-        .map((button) => button.getAttribute('aria-label')),
+        .map((button) => button.textContent),
     ).toEqual([
       'harbor-web, needs you now',
       'quillmark, needs you soon',

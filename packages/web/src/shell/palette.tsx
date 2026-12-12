@@ -181,7 +181,7 @@ export function Palette({ views, onHelp }: PaletteProps) {
     <>
       <button
         type="button"
-        aria-label="Go to a repository, a pull request or a view"
+        title="Go to a repository, a pull request or a view"
         aria-keyshortcuts={onMac() ? 'Meta+K' : 'Control+K'}
         className="flex h-8 flex-none cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-2 text-sm text-muted transition-colors duration-100 hover:border-line-strong hover:text-fg max-sm:size-8 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0"
         onClick={() => {
@@ -189,9 +189,10 @@ export function Palette({ views, onHelp }: PaletteProps) {
         }}
       >
         <Icon icon={Search} />
-        <span className="max-md:hidden">Go to</span>
+        {/* The button is named by what is written on it, also where there is no room to write it. */}
+        <span className="max-md:sr-only">Go to</span>{' '}
         {/* The key is shown where there is a keyboard to press it on. */}
-        <span aria-hidden className="max-sm:hidden">
+        <span className="max-sm:hidden">
           <Kbd>{onMac() ? '⌘K' : 'Ctrl K'}</Kbd>
         </span>
       </button>

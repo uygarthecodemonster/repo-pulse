@@ -45,7 +45,7 @@ describe('the palette', () => {
   it('opens from its button, and from inside a field of the page', async () => {
     shell('/repos');
     await userEvent.click(
-      screen.getByRole('button', { name: 'Go to a repository, a pull request or a view' }),
+      screen.getByRole('button', { name: 'Go to Ctrl K', description: /a repository/ }),
     );
     fireEvent(screen.getByRole('dialog', { name: 'Go to' }), new Event('close'));
     expect(screen.queryByRole('combobox')).toBeNull();

@@ -82,6 +82,12 @@ describe('the tokens', () => {
       expect(lowest(theme, ['bg-surface'], ['st-fail', 'st-warn'])).toBeGreaterThanOrEqual(3);
     });
 
+    it('keep the word on a filled tag readable, which only the red one can carry', () => {
+      expect(lowest(theme, ['bg-surface'], ['st-fail'])).toBeGreaterThanOrEqual(4.5);
+      // Amber is too light for that in the light theme, so its tag is dark amber on pale amber.
+      expect(lowest('light', ['bg-surface'], ['st-warn'])).toBeLessThan(4.5);
+    });
+
     it('keep a primary button and a toast readable: the page colour on the text colour', () => {
       expect(lowest(theme, ['bg', 'bg-surface'], ['fg'])).toBeGreaterThanOrEqual(7);
     });

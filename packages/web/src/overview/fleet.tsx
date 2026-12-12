@@ -4,6 +4,22 @@ import { Disc } from '../ui/disc';
 import { Glyph } from '../ui/glyph';
 import { Icon, MOVING_ICON } from '../ui/icons';
 
+type TileWords = Pick<FleetTile, 'name' | 'state' | 'needs'>;
+
+/**
+ * What a tile says after what is written on it: its state in words. A tile
+ * with several things shows their count, and the words carry on from it.
+ */
+export function tileWords(tile: TileWords): string {
+  if (tile.needs < 2) return `, ${STATE_WORD[tile.state]}`;
+  return tile.state === 'later' ? 'things can wait' : `things need you ${tile.state}`;
+}
+
+/** A tile's whole name, as a screen reader says it: what is written on it, then its state in words. */
+export function tileLabel(tile: TileWords): string {
+  return `${tile.name}${tile.needs > 1 ? ` ${tile.needs} ` : ''}${tileWords(tile)}`;
+}
+
 /** What a tile's colour means, in words, for a screen reader and the hover text. */
 export const STATE_WORD: Record<FleetState, string> = {
   now: 'needs you now',
@@ -61,7 +77,6 @@ export function Fleet({ tiles, needs, moving, selected, onSelect }: FleetProps) 
             <button
               type="button"
               aria-pressed={pressed}
-              aria-label={`${tile.name}, ${STATE_WORD[tile.state]}`}
               title={`${tile.repo}: ${STATE_WORD[tile.state]}`}
               className={cn(
                 'flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-sm transition-shadow duration-100',
@@ -86,7 +101,14 @@ export function Fleet({ tiles, needs, moving, selected, onSelect }: FleetProps) 
                 />
               )}
               <span className="flex-1 truncate">{tile.name}</span>
-              {tile.needs > 1 && <span className="flex-none text-xs font-bold">{tile.needs}</span>}
+              {tile.needs > 1 && (
+                <>
+                  {' '}
+                  <span className="flex-none text-xs font-bold">{tile.needs}</span>{' '}
+                </>
+              )}
+              {/* The button is named by what is written on it, so the words for its colour are part of it. */}
+              <span className="sr-only">{tileWords(tile)}</span>
               {top !== undefined && live && <Glyph kind="run" size={12} />}
             </button>
           </li>

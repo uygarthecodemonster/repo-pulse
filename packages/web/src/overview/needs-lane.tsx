@@ -25,7 +25,8 @@ const EDGE = {
 
 const TAG = {
   now: 'bg-fail text-surface',
-  soon: 'bg-warn text-surface',
+  // Amber is too light to carry white text: the tag is dark amber on pale amber, with an amber edge.
+  soon: 'bg-warn-bg text-warn-fg shadow-[inset_0_0_0_1px_var(--st-warn)]',
   later: 'text-muted shadow-[inset_0_0_0_1px_var(--border-strong)]',
 } as const;
 
