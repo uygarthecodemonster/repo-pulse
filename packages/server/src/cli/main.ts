@@ -30,6 +30,8 @@ Usage
                                you or stops. Adds four hooks to Claude Code's settings, after a copy
   repo-pulse claude uninstall-hooks
                                Take those hooks out again
+  repo-pulse statusline        Print one line about the repository of the current folder, for Claude
+                               Code's status line: health, branch, CI and how much needs you
   repo-pulse mcp               Serve repo-pulse's read-only tools to an agent, over standard input and
                                output. Set up with: claude mcp add repo-pulse -- repo-pulse mcp
   repo-pulse help              Show this
@@ -98,6 +100,22 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         return await uninstall(io);
       case 'shell-init':
         return shellInit(io, rest[0]);
+      case 'statusline': {
+        // The program itself takes a shorter way to this, without loading the rest of the commands.
+        const [{ runStatusline }, { systemTimeZone }] = await Promise.all([
+          import('../rp/statusline.js'),
+          import('../data/calendar.js'),
+        ]);
+        return await runStatusline({
+          out: io.out,
+          environment: io.environment,
+          now: io.now,
+          input: () => Promise.resolve(null),
+          cwd: process.cwd(),
+          color: false,
+          timeZone: systemTimeZone(),
+        });
+      }
       case 'mcp': {
         // Loaded only here: nothing else needs the protocol's library.
         const { mcp } = await import('../mcp/run.js');
