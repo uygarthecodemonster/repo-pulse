@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { LABEL, plist, plistFile } from './autostart/macos.js';
 import { saidBy, xml } from './autostart/autostart.js';
 import { taskXml } from './autostart/windows.js';
 import { fakeIo, freePort, until, type FakeIo, type FakeIoOptions } from './cli.test-support.js';
@@ -170,6 +171,80 @@ describe('repo-pulse uninstall on Windows', () => {
     const io = await machine('win32', { programs: { '/Delete': { code: 1 } } });
     expect(await runCli(['uninstall'], io)).toBe(1);
     expect(io.errors).toEqual(['Task Scheduler did not remove the task: it ended with code 1']);
+  });
+});
+
+describe('repo-pulse install on macOS', () => {
+  const file = '/home/sam/Library/LaunchAgents/local.repo-pulse.plist';
+
+  it('writes a launch agent of the user, and loads it', async () => {
+    const io = await machine('darwin', { programs: { 'id -u': { stdout: '501\n' } } });
+    expect(await runCli(['install'], io)).toBe(0);
+    expect(plistFile('/home/sam')).toBe(file);
+    expect(io.written.get(file)).toBe(
+      plist(io.programs, '/usr/local/bin:/usr/bin:/opt/homebrew/bin'),
+    );
+    expect(io.ran).toEqual([
+      'id -u',
+      'launchctl bootout gui/501/local.repo-pulse',
+      `launchctl bootstrap gui/501 ${file}`,
+    ]);
+    expect(io.lines.slice(0, 2)).toEqual([
+      'repo-pulse now starts when you log in (launchd, agent "local.repo-pulse").',
+      'Started it.',
+    ]);
+  });
+
+  it('describes an agent that starts at login, comes back after a crash and can find gh', () => {
+    const agent = plist(
+      { node: '/usr/local/bin/node', repoPulse: '/Users/sam/R&D/repo-pulse.js', rp: '' },
+      '/opt/homebrew/bin:/usr/bin',
+    );
+    expect(agent).toContain(`<string>${LABEL}</string>`);
+    expect(agent).toContain(
+      '<array>\n    <string>/usr/local/bin/node</string>\n    <string>/Users/sam/R&amp;D/repo-pulse.js</string>\n    <string>start</string>\n  </array>',
+    );
+    expect(agent).toContain('<key>RunAtLoad</key>\n  <true/>');
+    expect(agent).toContain('<key>SuccessfulExit</key>\n    <false/>');
+    expect(agent).toContain('<key>PATH</key>\n    <string>/opt/homebrew/bin:/usr/bin</string>');
+    expect(agent).not.toMatch(/token/i);
+    expect(plist({ node: 'n', repoPulse: 'r', rp: '' }, undefined)).not.toContain(
+      'EnvironmentVariables',
+    );
+  });
+
+  it('is installed even when launchd cannot load it at once', async () => {
+    const io = await machine('darwin', {
+      programs: {
+        'id -u': { stdout: '501' },
+        bootstrap: { code: 5, stderr: 'Input/output error' },
+      },
+    });
+    expect(await runCli(['install'], io)).toBe(0);
+    expect(io.lines[1]).toContain('It could not be started just now (Input/output error).');
+    expect(io.written.has(file)).toBe(true);
+  });
+
+  it('does not guess the user', async () => {
+    const io = await machine('darwin', { programs: { 'id -u': { code: 1 } } });
+    expect(await runCli(['install'], io)).toBe(1);
+    expect(io.errors).toEqual(['Could not tell which user this is.']);
+    expect(io.written.size).toBe(0);
+  });
+
+  it('uninstalls by stopping the agent and removing its file', async () => {
+    const io = await machine('darwin', { programs: { 'id -u': { stdout: '501' } } });
+    expect(await runCli(['uninstall'], io)).toBe(0);
+    expect(io.lines).toEqual(['repo-pulse was not set to start when you log in.']);
+    expect(io.ran).toEqual([]);
+
+    io.written.set(file, 'x');
+    expect(await runCli(['uninstall'], io)).toBe(0);
+    expect(io.ran).toEqual(['id -u', 'launchctl bootout gui/501/local.repo-pulse']);
+    expect(io.written.size).toBe(0);
+    expect(io.lines.at(-1)).toBe(
+      'repo-pulse no longer starts when you log in (removed the agent "local.repo-pulse").',
+    );
   });
 });
 

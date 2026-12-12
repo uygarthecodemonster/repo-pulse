@@ -1,5 +1,6 @@
 import { ConfigError, loadConfig } from '../config/load.js';
 import type { Autostart } from './autostart/autostart.js';
+import { macos } from './autostart/macos.js';
 import { windows } from './autostart/windows.js';
 import type { Io } from './io.js';
 import { localUrl, probe } from './probe.js';
@@ -7,6 +8,7 @@ import { localUrl, probe } from './probe.js';
 /** This system's way of starting a program at login, or null where repo-pulse knows none. */
 export function autostartFor(platform: NodeJS.Platform): Autostart | null {
   if (platform === 'win32') return windows;
+  if (platform === 'darwin') return macos;
   return null;
 }
 
