@@ -168,8 +168,9 @@ describe('the statistics page', () => {
     server(stats());
     renderPage(<StatsPage />);
     const hours = await chart('When do I commit?');
-    const mark = hours.querySelector('[data-tip^="09:00"]');
-    fireEvent.pointerMove(mark as Element, { clientX: 10, clientY: 10 });
+    const [mark] = hours.querySelectorAll('[data-tip^="09:00"]');
+    if (mark === undefined) throw new Error('No mark for 09:00');
+    fireEvent.pointerMove(mark, { clientX: 10, clientY: 10 });
     expect(within(hours).getByRole('tooltip').textContent).toBe('09:00 to 10:00: 10 commits');
   });
 
