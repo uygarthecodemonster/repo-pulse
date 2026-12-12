@@ -145,6 +145,7 @@ describe('createSyncTasks', () => {
     expect(tasks.map((task) => [task.name, task.intervalMs, task.github])).toEqual([
       ['local', 5_000, false],
       ['agents', 15_000, false],
+      ['preflight', 60_000, false],
       ['repositories', 60_000, true],
       ['needs', 30_000, true],
       ['activity', 60_000, true],

@@ -49,6 +49,12 @@ export const fileSchema = z.strictObject({
       titles: z.boolean().optional(),
     })
     .optional(),
+  preflight: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+      path: z.string().optional(),
+    })
+    .optional(),
 });
 export type ConfigFile = z.infer<typeof fileSchema>;
 
@@ -74,6 +80,7 @@ export function defaultConfig(): Config {
     sync: { local: 30, needs: 60, activity: 300, stats: 3600 },
     notifications: { desktop: false, reviewRequests: true, failingCi: true, comments: true },
     claude: { enabled: true, dir: '~/.claude', titles: false },
+    preflight: { enabled: true, path: '' },
   };
 }
 
@@ -96,4 +103,6 @@ export const SETTINGS: Record<string, (config: Config, value?: unknown) => void>
   'claude.enabled': (c, v) => void (c.claude.enabled = v as boolean),
   'claude.dir': (c, v) => void (c.claude.dir = v as string),
   'claude.titles': (c, v) => void (c.claude.titles = v as boolean),
+  'preflight.enabled': (c, v) => void (c.preflight.enabled = v as boolean),
+  'preflight.path': (c, v) => void (c.preflight.path = v as string),
 };

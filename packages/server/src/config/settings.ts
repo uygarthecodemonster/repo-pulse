@@ -20,6 +20,8 @@ const READ: Record<string, (config: Config) => SettingValue> = {
   'claude.enabled': (c) => c.claude.enabled,
   'claude.dir': (c) => c.claude.dir,
   'claude.titles': (c) => c.claude.titles,
+  'preflight.enabled': (c) => c.preflight.enabled,
+  'preflight.path': (c) => c.preflight.path,
 };
 
 /**

@@ -3,6 +3,7 @@ import type { Config, Topic } from '@repo-pulse/shared';
 import { scanSessions } from '../claude/scan-sessions.js';
 import { removeSessionsBefore } from '../claude/session-store.js';
 import { refreshClones } from '../git/refresh.js';
+import { createClonesChecker } from '../preflight/check-clones.js';
 import { removeRunsExcept } from '../github/ci-runs.js';
 import { removeEventsBefore } from '../github/events.js';
 import { listRepos } from '../github/repo-store.js';
@@ -42,6 +43,8 @@ export const WINDOWS = {
 
 /** How often the transcripts of agent sessions are looked at. Looking is cheap: only files that grew are read. */
 export const AGENT_SCAN_SECONDS = 15;
+/** How often clones with uncommitted changes are looked at for preflight. It runs only for the ones that changed. */
+export const PREFLIGHT_SECONDS = 60;
 
 /** At most this many repositories are polled for runs and events on each round. */
 export const MAX_ACTIVE_REPOS = 40;
@@ -79,6 +82,8 @@ export function createSyncTasks({
   const ago = (days: number) => new Date(now().getTime() - days * DAY);
   const seconds = (value: number) => value * 1000;
 
+  const checkPreflight = createClonesChecker({ db, config: config.preflight, now });
+
   const agents: SyncTask[] = config.claude.enabled
     ? [
         {
@@ -104,6 +109,12 @@ export function createSyncTasks({
       },
     },
     ...agents,
+    {
+      name: 'preflight',
+      intervalMs: seconds(PREFLIGHT_SECONDS),
+      github: false,
+      run: async () => ((await checkPreflight()).changed ? ['findings'] : []),
+    },
     {
       name: 'repositories',
       intervalMs: seconds(config.sync.activity),

@@ -70,6 +70,8 @@ describe('loadConfig', () => {
     expect(config.sync).toEqual({ local: 30, needs: 60, activity: 300, stats: 3600 });
     expect(config.notifications.desktop).toBe(false);
     expect(config.claude).toEqual({ enabled: true, dir: '/home/sam/.claude', titles: false });
+    // No path: preflight is looked for on the PATH.
+    expect(config.preflight).toEqual({ enabled: true, path: '' });
     expect(new Set(Object.values(sources))).toEqual(new Set(['default']));
   });
 
@@ -109,6 +111,10 @@ describe('loadConfig', () => {
         enabled = false
         dir = "~/agents/claude"
         titles = true
+
+        [preflight]
+        enabled = false
+        path = "~/tools/preflight"
       `),
     );
     expect(config).toEqual({
@@ -122,6 +128,7 @@ describe('loadConfig', () => {
       sync: { local: 10, needs: 45, activity: 120, stats: 7200 },
       notifications: { desktop: true, reviewRequests: false, failingCi: false, comments: false },
       claude: { enabled: false, dir: '/home/sam/agents/claude', titles: true },
+      preflight: { enabled: false, path: '/home/sam/tools/preflight' },
     });
     expect(new Set(Object.values(sources))).toEqual(new Set(['file']));
   });
@@ -194,6 +201,9 @@ describe('loadConfig', () => {
 
     expect(loadConfig(linux(null, { CLAUDE_CONFIG_DIR: '' })).config.claude.dir).toBe(
       '/home/sam/.claude',
+    );
+    expect(() => loadConfig(linux('[preflight]\npath = "bin/preflight"'))).toThrow(
+      'preflight.path: "bin/preflight" must be an absolute path or start with ~',
     );
     expect(() => loadConfig(linux('[claude]\ndir = "claude"'))).toThrow(
       'claude.dir: "claude" must be an absolute path or start with ~',

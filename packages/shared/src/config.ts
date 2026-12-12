@@ -38,6 +38,13 @@ export interface Config {
     /** Session titles are text an agent or the user wrote, so they are shown only when turned on. */
     titles: boolean;
   };
+  /** Checking uncommitted work with git-preflight. */
+  preflight: {
+    /** Whether preflight is run at all. */
+    enabled: boolean;
+    /** The program to run. Empty means `preflight`, wherever the PATH finds it. */
+    path: string;
+  };
 }
 
 /** Where a setting's value came from. */

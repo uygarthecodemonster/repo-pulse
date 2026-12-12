@@ -216,4 +216,21 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 11,
+    name: 'what preflight found in uncommitted work',
+    sql: `
+      -- The latest check of each clone that has uncommitted changes:
+      -- the fingerprint of the changes that were checked, so that the same
+      -- changes are not checked twice, and the findings as JSON. A finding
+      -- holds a rule, a file, a line and a message, never the line itself.
+      CREATE TABLE preflight_checks (
+        clone      TEXT PRIMARY KEY,
+        state_key  TEXT NOT NULL,
+        checked_at TEXT NOT NULL,
+        ok         INTEGER NOT NULL,
+        findings   TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
 ];

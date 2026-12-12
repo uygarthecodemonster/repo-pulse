@@ -29,6 +29,8 @@ describe('listSettings', () => {
       'claude.enabled': false,
       'claude.dir': '/home/rowan/.claude-work',
       'claude.titles': true,
+      'preflight.enabled': false,
+      'preflight.path': '/opt/preflight/bin/preflight',
     };
     expect(Object.keys(samples)).toEqual(Object.keys(SETTINGS));
     const config = defaultConfig();

@@ -20,6 +20,8 @@ const ABOUT: Record<string, string> = {
   'claude.enabled': 'Read agent sessions from Claude Code on this machine',
   'claude.dir': 'The folder where Claude Code keeps its sessions',
   'claude.titles': 'Show the titles of sessions',
+  'preflight.enabled': 'Check uncommitted work with git-preflight',
+  'preflight.path': 'The preflight program to run, when it is not on the PATH',
 };
 
 const SECTION: Record<string, string> = {
@@ -29,6 +31,7 @@ const SECTION: Record<string, string> = {
   sync: 'Sync',
   notifications: 'Notifications',
   claude: 'Claude Code',
+  preflight: 'preflight',
 };
 
 export interface SettingSection {

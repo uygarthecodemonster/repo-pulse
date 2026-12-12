@@ -60,6 +60,9 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
     absolute(root, 'scan.roots', file, environment),
   );
   config.claude.dir = absolute(config.claude.dir, 'claude.dir', file, environment);
+  if (config.preflight.path !== '') {
+    config.preflight.path = absolute(config.preflight.path, 'preflight.path', file, environment);
+  }
   return { config, sources, file: { path: file, found: text !== null } };
 }
 
