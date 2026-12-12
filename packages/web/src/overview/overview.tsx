@@ -108,7 +108,9 @@ export function OverviewPage() {
         />
       </section>
       <div className={LANES}>
+        {/* A lane starts afresh with the filter, so that what the filter brings in is not marked as new. */}
         <NeedsLane
+          key={`needs:${filter ?? ''}`}
           needs={needs}
           selected={selected}
           hidden={shown.hidden}
@@ -117,8 +119,14 @@ export function OverviewPage() {
           now={now}
           className="row-span-2 max-md:col-span-2 max-md:row-span-1 max-sm:col-span-1"
         />
-        <MovingLane moving={shown.moving} now={now} />
-        <DoneLane done={shown.done} week={shown.week} filtered={filter !== null} now={now} />
+        <MovingLane key={`moving:${filter ?? ''}`} moving={shown.moving} now={now} />
+        <DoneLane
+          key={`done:${filter ?? ''}`}
+          done={shown.done}
+          week={shown.week}
+          filtered={filter !== null}
+          now={now}
+        />
         {stats !== undefined && (
           <River river={stats.river} filter={filter} className="col-span-2 max-sm:col-span-1" />
         )}

@@ -2,6 +2,7 @@ import type { HandledNeed, NeedItem } from '@repo-pulse/shared';
 import { AlarmClock, Ellipsis, EyeOff, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { runAction } from '../lib/actions';
+import { useArrivals } from '../lib/arrivals';
 import { cn } from '../lib/cn';
 import { snoozeChoices, useNeedActions, useNeeds } from '../lib/queries';
 import { ageWords, exact, plural } from '../lib/time';
@@ -68,11 +69,13 @@ function MoreMenu({ need }: { need: NeedItem }) {
 interface ItemProps {
   need: NeedItem;
   selected: boolean;
+  /** True when it came in while the page was open. */
+  fresh: boolean;
   now: Date;
 }
 
 /** What cannot wait: the problem with its evidence, what is at stake, and its next step, together. */
-function Card({ need, selected, now }: ItemProps) {
+function Card({ need, selected, fresh, now }: ItemProps) {
   return (
     <li
       data-need={need.id}
@@ -81,6 +84,7 @@ function Card({ need, selected, now }: ItemProps) {
         'flex gap-3 rounded-lg bg-surface p-4 shadow-[inset_0_0_0_1.5px_var(--edge)] max-sm:p-3',
         'data-[selected=true]:shadow-[inset_0_0_0_1.5px_var(--edge),0_0_0_3px_color-mix(in_oklab,var(--edge)_22%,transparent)]',
         EDGE[need.urgency],
+        fresh && 'fresh',
       )}
     >
       <Disc urgency={need.urgency} kind={need.kind} size="lg" />
@@ -112,12 +116,15 @@ function Card({ need, selected, now }: ItemProps) {
 }
 
 /** One thing per row, with its action always in view. */
-function Row({ need, selected }: ItemProps) {
+function Row({ need, selected, fresh }: ItemProps) {
   return (
     <li
       data-need={need.id}
       data-selected={selected}
-      className="flex min-h-[52px] items-center gap-3 rounded-lg bg-surface px-3 py-2 data-[selected=true]:shadow-[inset_0_0_0_1.5px_var(--fg)] max-sm:gap-2"
+      className={cn(
+        'flex min-h-[52px] items-center gap-3 rounded-lg bg-surface px-3 py-2 data-[selected=true]:shadow-[inset_0_0_0_1.5px_var(--fg)] max-sm:gap-2',
+        fresh && 'fresh',
+      )}
     >
       <Disc urgency={need.urgency} kind={need.kind} />
       <div className="min-w-0 flex-1">
@@ -206,6 +213,7 @@ export function NeedsLane({
   now,
   className,
 }: NeedsLaneProps) {
+  const arrived = useArrivals(needs.map((need) => need.id));
   const putAway = hidden > 0 && <PutAway count={hidden} />;
 
   if (needs.length === 0) {
@@ -259,12 +267,24 @@ export function NeedsLane({
     >
       <ul className="mb-2 grid grid-cols-[minmax(0,1fr)] gap-2">
         {cards.map((need) => (
-          <Card key={need.id} need={need} selected={need.id === selected} now={now} />
+          <Card
+            key={need.id}
+            need={need}
+            selected={need.id === selected}
+            fresh={arrived.has(need.id)}
+            now={now}
+          />
         ))}
       </ul>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
         {rows.map((need) => (
-          <Row key={need.id} need={need} selected={need.id === selected} now={now} />
+          <Row
+            key={need.id}
+            need={need}
+            selected={need.id === selected}
+            fresh={arrived.has(need.id)}
+            now={now}
+          />
         ))}
       </ul>
       {putAway}

@@ -1,4 +1,5 @@
 import type { MovingItem } from '@repo-pulse/shared';
+import { useArrivals } from '../lib/arrivals';
 import { cn } from '../lib/cn';
 import { plural } from '../lib/time';
 import { Glyph } from '../ui/glyph';
@@ -29,11 +30,16 @@ export function movingSummary(moving: readonly MovingItem[]): string {
     .join(', ');
 }
 
-function Row({ item, now }: { item: MovingItem; now: Date }) {
+function Row({ item, fresh, now }: { item: MovingItem; fresh: boolean; now: Date }) {
   const live = isLive(item);
   const percent = item.progress === null ? null : Math.round(item.progress * 100);
   return (
-    <li className="flex min-h-[46px] items-center gap-3 rounded-lg bg-surface px-3">
+    <li
+      className={cn(
+        'flex min-h-[46px] items-center gap-3 rounded-lg bg-surface px-3',
+        fresh && 'fresh',
+      )}
+    >
       <span
         className={cn(
           'grid size-7 flex-none place-items-center rounded-full',
@@ -93,6 +99,7 @@ export interface MovingLaneProps {
 
 /** The second zone: work in flight first, then what waits on other people. None of it is the user's problem. */
 export function MovingLane({ moving, now }: MovingLaneProps) {
+  const arrived = useArrivals(moving.map((item) => item.id));
   return (
     <Lane
       zone="moving"
@@ -103,7 +110,7 @@ export function MovingLane({ moving, now }: MovingLaneProps) {
     >
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
         {moving.map((item) => (
-          <Row key={item.id} item={item} now={now} />
+          <Row key={item.id} item={item} fresh={arrived.has(item.id)} now={now} />
         ))}
       </ul>
     </Lane>

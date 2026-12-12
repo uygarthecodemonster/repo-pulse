@@ -1,5 +1,6 @@
 import type { DoneItem, WeekDay } from '@repo-pulse/shared';
 import { Link } from 'react-router';
+import { useArrivals } from '../lib/arrivals';
 import { cn } from '../lib/cn';
 import { plural } from '../lib/time';
 import { Glyph } from '../ui/glyph';
@@ -126,6 +127,7 @@ export interface DoneLaneProps {
 export function DoneLane({ done, week, filtered, allHref = '/activity?me=1', now }: DoneLaneProps) {
   const repos = new Set(done.map((item) => item.repo)).size;
   const shown = done.slice(0, LISTED);
+  const arrived = useArrivals(done.map((item) => item.id));
   return (
     <Lane
       zone="done"
@@ -144,7 +146,13 @@ export function DoneLane({ done, week, filtered, allHref = '/activity?me=1', now
       {shown.length > 0 && (
         <ul className="rounded-lg bg-surface py-1">
           {shown.map((item) => (
-            <li key={item.id} className="flex min-h-[34px] items-center gap-2 px-3 text-sm">
+            <li
+              key={item.id}
+              className={cn(
+                'flex min-h-[34px] items-center gap-2 px-3 text-sm',
+                arrived.has(item.id) && 'fresh',
+              )}
+            >
               <Glyph kind="ok" />
               <p className="min-w-0 flex-1 truncate">
                 {item.url === null ? (

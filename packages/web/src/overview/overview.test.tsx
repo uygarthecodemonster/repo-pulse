@@ -465,6 +465,52 @@ describe('putting things away', () => {
   });
 });
 
+describe('what changes while the page is open', () => {
+  const tinted = () =>
+    [...document.querySelectorAll('.fresh')].map((row) => row.getAttribute('data-need'));
+
+  it('tints an item that comes in, and nothing that was there when the page opened', async () => {
+    server();
+    renderPage(
+      <>
+        <OverviewPage />
+        <Toaster />
+      </>,
+    );
+    await loaded();
+    expect(tinted()).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More for 1 branch never pushed' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Dismiss until it changes' }));
+    await waitFor(() => {
+      expect(screen.queryByText('1 branch never pushed')).toBeNull();
+    });
+    // Something left: nothing is new.
+    expect(tinted()).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(tinted()).toEqual(['push']);
+    });
+  });
+
+  it('tints nothing that a filter brings in or takes away', async () => {
+    server();
+    renderPage(<OverviewPage />);
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'quillmark, needs you soon' }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('1 thing needs you.');
+    });
+    expect(tinted()).toEqual([]);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => {
+      expect(within(lane('Need you')).getAllByRole('listitem')).toHaveLength(3);
+    });
+    expect(tinted()).toEqual([]);
+  });
+});
+
 describe('when there is little to show', () => {
   it('turns the first zone calm when nothing needs the user, and says when that was checked', async () => {
     server({

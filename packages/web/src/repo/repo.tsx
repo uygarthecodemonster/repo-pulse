@@ -155,6 +155,7 @@ export function RepoPage() {
       <Header detail={detail} />
       <div className={LANES}>
         <NeedsLane
+          key={`needs:${row.id}`}
           needs={detail.needs}
           selected={selected}
           hidden={detail.hidden}
@@ -163,8 +164,14 @@ export function RepoPage() {
           now={now}
           className="max-md:col-span-2 max-sm:col-span-1"
         />
-        <MovingLane moving={detail.moving} now={now} />
-        <DoneLane done={detail.done} filtered allHref={`${activityHref}&me=1`} now={now} />
+        <MovingLane key={`moving:${row.id}`} moving={detail.moving} now={now} />
+        <DoneLane
+          key={`done:${row.id}`}
+          done={detail.done}
+          filtered
+          allHref={`${activityHref}&me=1`}
+          now={now}
+        />
       </div>
 
       <div className={BLOCKS}>
