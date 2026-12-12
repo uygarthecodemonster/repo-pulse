@@ -1,0 +1,221 @@
+import path from 'node:path';
+import type { Config } from '@repo-pulse/shared';
+import { afterAll, describe, expect, it } from 'vitest';
+import { defaultConfig } from '../config/schema.js';
+import { openDatabase } from '../db/open.js';
+import { TempRepos } from '../git/temp-repo.test-support.js';
+import { listRuns, mapRun, saveRuns } from '../github/ci-runs.js';
+import { runNode } from '../github/ci.test-support.js';
+import { listCommits } from '../github/commit-store.js';
+import { listEvents, saveEvents } from '../github/events.js';
+import { fakeGitHub, type GraphqlCall, type RestCall } from '../github/github.test-support.js';
+import { listRepos } from '../github/repo-store.js';
+import { repoNode } from '../github/repos.test-support.js';
+import { GitHubSession } from '../github/session.js';
+import { Secret } from '../github/token.js';
+import { listPullRequests } from '../github/work-store.js';
+import { prNode } from '../github/work.test-support.js';
+import { activeRepos, createSyncTasks, MAX_ACTIVE_REPOS } from './tasks.js';
+
+const NOW = new Date('2026-03-09T10:00:00.000Z');
+const now = () => NOW;
+const repos = new TempRepos();
+const empty = path.join(repos.root, 'projects');
+afterAll(() => {
+  repos.remove();
+});
+
+const repo = (nameWithOwner: string, pushedAt: string | null) => {
+  const [owner = '', name = ''] = nameWithOwner.split('/');
+  return repoNode({ nameWithOwner, name, owner: { login: owner, __typename: 'User' }, pushedAt });
+};
+const page = <T>(nodes: T[]) => ({ pageInfo: { hasNextPage: false, endCursor: null }, nodes });
+
+/** A GitHub that knows three repositories, one open pull request, one run, one event and one commit. */
+function world() {
+  const graphql = (call: GraphqlCall) => {
+    if (call.query.includes('ViewerRepos')) {
+      return {
+        viewer: {
+          login: 'rowan-vale',
+          repositories: page([
+            repo('rowan-vale/atlas-cli', '2026-03-08T10:00:00Z'),
+            repo('rowan-vale/tinycron', '2026-01-01T10:00:00Z'),
+            repo('rowan-vale/old-notes', '2024-01-01T10:00:00Z'),
+          ]),
+        },
+      };
+    }
+    if (call.query.includes('WorkSearch')) {
+      const q = call.variables['q'] as string;
+      if (q.includes('is:open is:pr author:@me')) {
+        return {
+          search: page([
+            prNode({ id: 'open', repository: { nameWithOwner: 'rowan-vale/tinycron' } }),
+          ]),
+        };
+      }
+      if (q.includes('is:merged')) {
+        return {
+          search: page([
+            prNode({ id: 'merged', state: 'MERGED', mergedAt: '2026-03-08T09:00:00Z' }),
+          ]),
+        };
+      }
+      return { search: page([]) };
+    }
+    if (call.query.includes('ViewerId')) return { viewer: { id: 'U_synthetic' } };
+    if (call.query.includes('RepoCommits')) {
+      const nodes = [
+        {
+          oid: `c-${String(call.variables['name'])}`,
+          committedDate: '2026-03-01T10:00:00Z',
+          additions: 1,
+          deletions: 1,
+        },
+      ];
+      return { repository: { defaultBranchRef: { target: { history: page(nodes) } } } };
+    }
+    throw new Error(`unexpected query: ${call.query}`);
+  };
+  const rest = (call: RestCall) =>
+    call.path.includes('/actions/runs')
+      ? Response.json({ workflow_runs: [runNode({ id: call.path.length })] })
+      : Response.json([
+          {
+            id: `e-${call.path}`,
+            type: 'PushEvent',
+            created_at: '2026-03-09T09:00:00Z',
+            payload: { ref: 'refs/heads/main' },
+          },
+        ]);
+  return fakeGitHub(graphql, rest);
+}
+
+function setup(fake = world(), changes: Partial<Config['sync']> = {}) {
+  const db = openDatabase(':memory:');
+  const config = defaultConfig();
+  config.scan.roots = [empty];
+  config.sync = { ...config.sync, ...changes };
+  const session = new GitHubSession(
+    () =>
+      Promise.resolve({ token: new Secret('synthetic-value-for-tests'), source: 'gh' as const }),
+    () => fake.github,
+  );
+  const tasks = createSyncTasks({ db, config, session, now });
+  const run = (name: string) =>
+    tasks.find((task) => task.name === name)?.run() ?? Promise.reject(new Error(name));
+  return { db, tasks, run, fake };
+}
+
+describe('activeRepos', () => {
+  it('lists repositories pushed to lately, newest first, after the ones with the user’s open pull requests', async () => {
+    const { db, run } = setup();
+    await run('repositories');
+    expect(activeRepos(db, NOW)).toEqual(['rowan-vale/atlas-cli']);
+    await run('needs');
+    expect(activeRepos(db, NOW)).toEqual(['rowan-vale/tinycron', 'rowan-vale/atlas-cli']);
+  });
+
+  it('is bounded', async () => {
+    const many = Array.from({ length: MAX_ACTIVE_REPOS + 10 }, (_, index) =>
+      repo(`rowan-vale/repo-${String(index)}`, '2026-03-08T10:00:00Z'),
+    );
+    const fake = fakeGitHub(() => ({ viewer: { login: 'rowan-vale', repositories: page(many) } }));
+    const { db, run } = setup(fake);
+    await run('repositories');
+    expect(activeRepos(db, NOW)).toHaveLength(MAX_ACTIVE_REPOS);
+  });
+});
+
+describe('createSyncTasks', () => {
+  it('takes its intervals from the configuration, and marks what needs GitHub', () => {
+    const { tasks } = setup(world(), { local: 5, needs: 30, activity: 60, stats: 300 });
+    expect(tasks.map((task) => [task.name, task.intervalMs, task.github])).toEqual([
+      ['local', 5_000, false],
+      ['repositories', 60_000, true],
+      ['needs', 30_000, true],
+      ['activity', 60_000, true],
+      ['statistics', 300_000, true],
+    ]);
+  });
+
+  it('scans local folders and reports clones only when something changed', async () => {
+    const { run } = setup();
+    expect(await run('local')).toEqual([]);
+    repos.init('projects/sample');
+    expect(await run('local')).toEqual(['clones']);
+    expect(await run('local')).toEqual([]);
+  });
+
+  it('syncs repositories, and reports them once', async () => {
+    const { db, run } = setup();
+    expect(await run('repositories')).toEqual(['repos']);
+    expect(await run('repositories')).toEqual([]);
+    expect(listRepos(db)).toHaveLength(3);
+  });
+
+  it('syncs what needs the user: open work, then the runs of active repositories', async () => {
+    const { db, run, fake } = setup();
+    await run('repositories');
+    expect(await run('needs')).toEqual(['work', 'ci']);
+    expect(listPullRequests(db, { state: 'open' }).map((pr) => pr.id)).toEqual(['open']);
+    expect(fake.restCalls.map((call) => call.path)).toEqual([
+      '/repos/rowan-vale/tinycron/actions/runs?per_page=30',
+      '/repos/rowan-vale/atlas-cli/actions/runs?per_page=30',
+    ]);
+    expect(await run('needs')).toEqual([]);
+  });
+
+  it('syncs recent activity: what ended this week, then the events', async () => {
+    const { db, run, fake } = setup();
+    await run('repositories');
+    expect(await run('activity')).toEqual(['work', 'feed']);
+    const searches = fake.calls.filter((call) => call.query.includes('WorkSearch'));
+    expect(searches[0]?.variables['q']).toContain('>=2026-03-01');
+    expect(listEvents(db)).toHaveLength(1);
+    expect(await run('activity')).toEqual([]);
+  });
+
+  it('syncs the statistics for a season of work and a year of commits, then drops what is too old', async () => {
+    const { db, run, fake } = setup();
+    await run('repositories');
+    saveRuns(db, [
+      mapRun(runNode({ id: 1 }), 'gone/repo'),
+      mapRun(runNode({ id: 2 }), 'rowan-vale/atlas-cli'),
+    ]);
+    saveEvents(db, [
+      {
+        id: 'old',
+        kind: 'push',
+        repo: 'a/b',
+        actor: 'x',
+        at: '2026-01-01T00:00:00.000Z',
+        title: 'main',
+        number: null,
+        detail: null,
+        url: 'u',
+      },
+    ]);
+
+    expect(await run('statistics')).toEqual(['stats']);
+    const searches = fake.calls.filter((call) => call.query.includes('WorkSearch'));
+    expect(searches[0]?.variables['q']).toContain('>=2025-12-09');
+    expect(listCommits(db, new Date(0)).map((commit) => commit.oid)).toEqual([
+      'c-atlas-cli',
+      'c-tinycron',
+    ]);
+    expect(listRuns(db).map((entry) => entry.id)).toEqual([2]);
+    expect(listEvents(db)).toEqual([]);
+    expect(await run('statistics')).toEqual([]);
+  });
+
+  it('fails as "unauthorized" when there is no token', async () => {
+    const db = openDatabase(':memory:');
+    const session = new GitHubSession(() => Promise.resolve(null));
+    const tasks = createSyncTasks({ db, config: defaultConfig(), session });
+    for (const task of tasks.filter((entry) => entry.github)) {
+      await expect(task.run()).rejects.toMatchObject({ failure: 'unauthorized' });
+    }
+  });
+});
