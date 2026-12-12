@@ -2,6 +2,25 @@ import type { AgentState } from './state.js';
 import type { IsoDateTime } from './time.js';
 
 /**
+ * What a hook in Claude Code can tell repo-pulse about a session, the moment it happens:
+ * - `started`: a session began or was resumed
+ * - `active`: it ran a command
+ * - `waiting`: it stopped to ask the user for a permission or an answer
+ * - `stopped`: it finished what it was asked
+ */
+export const AGENT_EVENTS = ['started', 'active', 'waiting', 'stopped'] as const;
+export type AgentEventKind = (typeof AGENT_EVENTS)[number];
+
+/** The body of `POST /api/v1/agent-events`. It holds no text from the session. */
+export interface AgentEvent {
+  event: AgentEventKind;
+  /** The session's id. */
+  session: string;
+  /** The folder the session works in. */
+  cwd: string | null;
+}
+
+/**
  * One session of a coding agent. Everything here is metadata: numbers,
  * names of tools, times and places. Nothing a person or an agent wrote is
  * part of it, except the title, which is null unless the user turned
@@ -20,6 +39,8 @@ export interface AgentSession {
   startedAt: IsoDateTime;
   /** When it last wrote anything. */
   lastAt: IsoDateTime;
+  /** Since when it has been waiting for the user, or null when it is not. */
+  waitingSince: IsoDateTime | null;
   /** How long it was active, in milliseconds. Pauses of more than a few minutes are left out. */
   activeMs: number;
   /** Prompts typed by a person. */

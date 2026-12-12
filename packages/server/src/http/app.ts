@@ -23,6 +23,8 @@ export interface AppOptions extends LocalOnlyOptions {
   settings?: SettingsSource;
   /** False when reading agent sessions is turned off. */
   agents?: boolean;
+  /** Told when a hook in an agent said something. */
+  onAgentEvent?: () => void;
   /** The clock, for tests. */
   now?: () => Date;
   /** The time zone the user's days and weeks are counted in. By default the machine's. */
@@ -41,6 +43,7 @@ export function createApp({
   webDir = null,
   settings,
   agents,
+  onAgentEvent,
   now,
   timeZone,
   ...local
@@ -69,6 +72,7 @@ export function createApp({
     ...(now && { now }),
     ...(timeZone !== undefined && { timeZone }),
     ...(agents !== undefined && { agents }),
+    ...(onAgentEvent && { onAgentEvent }),
   });
 
   addPageRoutes(app, webDir);

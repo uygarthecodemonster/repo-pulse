@@ -69,6 +69,45 @@ describe('sessionState', () => {
   });
 });
 
+describe('sessionState with a hook', () => {
+  const quiet = { last: 'tool-use' as const, lastAt: ago(30) };
+
+  it('believes a hook until the transcript shows the session moved on', () => {
+    expect(sessionState(quiet, NOW, { event: 'waiting', at: ago(29) })).toBe('waiting');
+    // The hook and the entry it follows are written within the same moment.
+    expect(sessionState(quiet, NOW, { event: 'waiting', at: ago(30.02) })).toBe('waiting');
+    // The user answered, and the session wrote on.
+    expect(
+      sessionState({ last: 'tool-result', lastAt: ago(1) }, NOW, { event: 'waiting', at: ago(29) }),
+    ).toBe('working');
+    expect(
+      sessionState({ last: 'end-turn', lastAt: ago(1) }, NOW, { event: 'waiting', at: ago(29) }),
+    ).toBe('done');
+  });
+
+  it('stops taking a session to be waiting when it was never heard of again', () => {
+    expect(
+      sessionState({ last: 'tool-use', lastAt: ago(800) }, NOW, { event: 'waiting', at: ago(719) }),
+    ).toBe('waiting');
+    expect(
+      sessionState({ last: 'tool-use', lastAt: ago(800) }, NOW, { event: 'waiting', at: ago(721) }),
+    ).toBe('unknown');
+  });
+
+  it('knows a session stopped or ran a command before the transcript says so', () => {
+    expect(sessionState(quiet, NOW, { event: 'stopped', at: ago(20) })).toBe('done');
+    expect(
+      sessionState({ last: 'error', lastAt: ago(30) }, NOW, { event: 'stopped', at: ago(20) }),
+    ).toBe('failed');
+    expect(sessionState(quiet, NOW, { event: 'active', at: ago(2) })).toBe('working');
+    expect(sessionState(quiet, NOW, { event: 'active', at: ago(20) })).toBe('unknown');
+    expect(sessionState(quiet, NOW, { event: 'started', at: ago(1) })).toBe('unknown');
+    expect(sessionState({ last: null, lastAt: null }, NOW, { event: 'waiting', at: ago(1) })).toBe(
+      'waiting',
+    );
+  });
+});
+
 describe('cloneOfFolder', () => {
   const windows = clone({ path: 'C:\\Code\\Atlas-CLI', repoId: 'rowan-vale/atlas-cli' });
   const inner = clone({ path: '/work/harbor-web/vendor/tide', repoId: 'tidewater/tide' });
@@ -125,6 +164,7 @@ describe('buildAgents', () => {
         branch: 'feature/search',
         startedAt: ago(60),
         lastAt: ago(10),
+        waitingSince: null,
         activeMs: 30 * MINUTE,
         turns: 4,
         toolCalls: 29,
@@ -182,6 +222,29 @@ describe('buildAgents', () => {
       session(`s${String(index)}`, { lastAt: ago(index + 10) }),
     );
     expect(build({ sessions: many }).sessions).toHaveLength(MAX_SESSIONS);
+  });
+
+  it('puts a session that waits for the user on top, with since when', () => {
+    const agents = build({
+      sessions: [
+        session('working', { lastAt: ago(1), last: 'tool-use' }),
+        session('asking', { lastAt: ago(40), last: 'tool-use' }),
+      ],
+      live: [
+        { event: 'waiting', session: 'asking', at: ago(39), cwd: '/work/harbor-web' },
+        // A session whose transcript has not been read yet.
+        { event: 'waiting', session: 'brand-new', at: ago(5), cwd: '/work/notes/drafts' },
+        { event: 'stopped', session: 'working', at: ago(50), cwd: '/work/harbor-web' },
+      ],
+    });
+    expect(
+      agents.sessions.map((entry) => [entry.id, entry.state, entry.waitingSince, entry.name]),
+    ).toEqual([
+      ['brand-new', 'waiting', ago(5), 'notes'],
+      ['asking', 'waiting', ago(39), 'harbor-web'],
+      ['working', 'working', null, 'harbor-web'],
+    ]);
+    expect(agents.sessions[0]).toMatchObject({ turns: 0, toolCalls: 0, activeMs: 0, tokens: null });
   });
 
   it('adds up agent hours and sessions per week of the user’s calendar', () => {

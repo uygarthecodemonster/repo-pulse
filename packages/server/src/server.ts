@@ -108,6 +108,8 @@ export async function startServer({
         port: actual,
         webDir,
         agents: config.claude.enabled,
+        // What the hook spoke of is in the transcript a moment later: read it now, not at the next round.
+        onAgentEvent: () => void scheduler.runSoon('agents'),
         settings: () => ({
           settings: listSettings(config, loadedFrom?.sources),
           file: loadedFrom?.file ?? null,

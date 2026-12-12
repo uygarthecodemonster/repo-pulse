@@ -201,4 +201,19 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX agent_sessions_by_time ON agent_sessions (last_at);
     `,
   },
+  {
+    version: 10,
+    name: 'what hooks last said about a session',
+    sql: `
+      -- The latest event a hook sent for each session: which kind, when,
+      -- and in which folder. It is how a session that waits for the user
+      -- is known at once, and by the commands that only read the cache.
+      CREATE TABLE agent_live (
+        session TEXT PRIMARY KEY,
+        event   TEXT NOT NULL CHECK (event IN ('started', 'active', 'waiting', 'stopped')),
+        at      TEXT NOT NULL,
+        cwd     TEXT
+      ) STRICT;
+    `,
+  },
 ];

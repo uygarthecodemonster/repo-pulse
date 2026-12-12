@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Agents } from '@repo-pulse/shared';
+import { listAgentEvents } from '../claude/live-store.js';
 import { countUnrecognised, listSessions } from '../claude/session-store.js';
 import { listClones } from '../git/clone-store.js';
 import { listCommits } from '../github/commit-store.js';
@@ -16,6 +17,7 @@ export function loadAgents(db: DatabaseSync, now: Date, timeZone: string, enable
     enabled,
     unrecognised: countUnrecognised(db),
     sessions: listSessions(db, since),
+    live: listAgentEvents(db),
     clones: listClones(db),
     commits: listCommits(db, since),
     now,

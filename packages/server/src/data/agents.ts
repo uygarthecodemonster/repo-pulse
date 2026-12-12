@@ -7,8 +7,9 @@ import type {
   Commit,
   TrackedClone,
 } from '@repo-pulse/shared';
+import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
-import { activeMs, totalTokens, type Span, type Tally } from '../claude/tally.js';
+import { activeMs, emptyTally, totalTokens, type Span, type Tally } from '../claude/tally.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
 import { cloneRepoId } from './needs.js';
 import { WEEKS } from './stats.js';
@@ -25,17 +26,39 @@ export const RECENT_DAYS = 7;
 export const MAX_SESSIONS = 60;
 /** A commit this soon after a session ran `git commit`, or was active, is taken to be the agent's. */
 export const COMMIT_SLACK_MS = 2 * MINUTE;
+/** A session that asked for the user this long ago and was never heard of again is no longer taken to be waiting. */
+export const WAITING_EXPIRES_MS = 12 * HOUR;
+/** The clocks of a hook and of a transcript are the same machine's, a moment apart. */
+const SAME_MOMENT_MS = 2000;
 const TOP_TOOLS = 5;
 
 /**
- * What a session is doing, as far as its transcript says. A session that
- * finished its turn is done and one whose request failed has failed. One
- * that wrote something a moment ago is working. Anything else is unknown:
- * a session that went quiet in the middle of its work may be waiting for a
+ * What a session is doing. A hook, where the user installed them, says so
+ * the moment it happens, and is believed until the transcript shows that
+ * the session has moved on since.
+ *
+ * Without a hook the transcript alone speaks. A session that finished its
+ * turn is done and one whose request failed has failed. One that wrote
+ * something a moment ago is working. Anything else is unknown: a session
+ * that went quiet in the middle of its work may be waiting for a
  * permission, running something long, or gone, and the transcript cannot
  * tell which.
  */
-export function sessionState(tally: Pick<Tally, 'last' | 'lastAt'>, now: Date): AgentState {
+export function sessionState(
+  tally: Pick<Tally, 'last' | 'lastAt'>,
+  now: Date,
+  live: Pick<AgentLive, 'event' | 'at'> | null = null,
+): AgentState {
+  if (live !== null) {
+    const at = Date.parse(live.at);
+    const age = now.getTime() - at;
+    const newest = tally.lastAt === null || at >= Date.parse(tally.lastAt) - SAME_MOMENT_MS;
+    if (newest && live.event === 'waiting') {
+      return age <= WAITING_EXPIRES_MS ? 'waiting' : 'unknown';
+    }
+    if (newest && live.event === 'stopped' && tally.last !== 'error') return 'done';
+    if (newest && live.event === 'active' && age <= WORKING_WINDOW_MS) return 'working';
+  }
   if (tally.last === 'error') return 'failed';
   if (tally.last === 'end-turn') return 'done';
   if (tally.lastAt !== null && now.getTime() - Date.parse(tally.lastAt) <= WORKING_WINDOW_MS) {
@@ -106,7 +129,12 @@ const STATE_ORDER: Record<AgentState, number> = {
   done: 2,
 };
 
-function describeSession(session: StoredSession, place: Place, now: Date): AgentSession | null {
+function describeSession(
+  session: StoredSession,
+  place: Place,
+  now: Date,
+  live: AgentLive | null,
+): AgentSession | null {
   const { tally } = session;
   if (tally.startedAt === null || tally.lastAt === null) return null;
   const tools = Object.entries(tally.tools)
@@ -114,15 +142,17 @@ function describeSession(session: StoredSession, place: Place, now: Date): Agent
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   const tokens = totalTokens(tally);
   const input = tokens.input + tokens.cacheRead + tokens.cacheWrite;
+  const state = sessionState(tally, now, live);
   return {
     id: session.id,
-    state: sessionState(tally, now),
+    state,
     repo: place.repo,
     name: place.name,
     folder: tally.cwd ?? '',
     branch: tally.branch,
     startedAt: tally.startedAt,
     lastAt: tally.lastAt,
+    waitingSince: state === 'waiting' && live !== null ? live.at : null,
     activeMs: activeMs(tally),
     turns: tally.turns,
     toolCalls: tools.reduce((sum, tool) => sum + tool.count, 0),
@@ -131,6 +161,18 @@ function describeSession(session: StoredSession, place: Place, now: Date): Agent
     commits: tally.commits.length,
     title: tally.title,
     resume: `claude --resume ${session.id}`,
+  };
+}
+
+function sessionOfEvent(event: AgentLive): StoredSession {
+  return {
+    file: '',
+    id: event.session,
+    size: 0,
+    modifiedMs: 0,
+    readTo: 0,
+    withTitles: false,
+    tally: { ...emptyTally(), cwd: event.cwd, startedAt: event.at, lastAt: event.at },
   };
 }
 
@@ -186,6 +228,8 @@ export interface AgentsInput {
   unrecognised: number;
   /** Every session in the cache. */
   sessions: readonly StoredSession[];
+  /** What hooks last said, a session each. */
+  live?: readonly AgentLive[];
   clones: readonly TrackedClone[];
   /** The user's commits of the last twelve weeks or more. */
   commits: readonly Commit[];
@@ -202,7 +246,8 @@ const clip = (span: Span, from: number, to: number) => ({
 export function buildAgents({
   enabled,
   unrecognised,
-  sessions,
+  sessions: read,
+  live = [],
   clones,
   commits,
   now,
@@ -210,10 +255,22 @@ export function buildAgents({
 }: AgentsInput): Agents {
   const placeOf = placeFinder(clones);
   const recentFrom = now.getTime() - RECENT_DAYS * DAY;
+  const liveOf = new Map(live.map((event) => [event.session, event]));
+
+  // A session a hook spoke of before its transcript was read is listed with what the hook said.
+  const known = new Set(read.map((session) => session.id));
+  const sessions = [
+    ...read,
+    ...live.filter((event) => !known.has(event.session)).map(sessionOfEvent),
+  ];
 
   const listed = sessions
     .filter((session) => Date.parse(session.tally.lastAt ?? '') >= recentFrom)
-    .flatMap((session) => describeSession(session, placeOf(session.tally.cwd), now) ?? [])
+    .flatMap(
+      (session) =>
+        describeSession(session, placeOf(session.tally.cwd), now, liveOf.get(session.id) ?? null) ??
+        [],
+    )
     .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.lastAt.localeCompare(a.lastAt))
     .slice(0, MAX_SESSIONS);
 

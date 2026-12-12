@@ -1,5 +1,6 @@
-import type { Agents } from '@repo-pulse/shared';
+import type { Agents, LiveEvent } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
+import { listAgentEvents } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import { NOW } from '../data/data.test-support.js';
@@ -67,6 +68,54 @@ describe('GET /api/v1/agents', () => {
       otherCommits: 1,
     });
     expect(agents.timeline.rows.map((row) => row.name)).toEqual(['atlas-cli']);
+  });
+
+  it('takes what a hook says, tells the open pages, and shows the session as waiting', async () => {
+    const { db, live, get, post } = appWithData();
+    const events: LiveEvent[] = [];
+    live.bus.subscribe((event) => events.push(event));
+    const response = await post('/api/v1/agent-events', {
+      event: 'waiting',
+      session: '11111111-2222-4333-8444-555555555555',
+      cwd: 'C:\\code\\atlas-cli',
+    });
+    expect(response.status).toBe(204);
+    expect(listAgentEvents(db)).toEqual([
+      {
+        event: 'waiting',
+        session: '11111111-2222-4333-8444-555555555555',
+        cwd: 'C:\\code\\atlas-cli',
+        at: NOW.toISOString(),
+      },
+    ]);
+    expect(events).toContainEqual({ type: 'changed', topics: ['agents', 'needs'] });
+
+    const agents = (await (await get('/api/v1/agents')).json()) as Agents;
+    expect(agents.sessions).toMatchObject([
+      { state: 'waiting', repo: 'rowan-vale/atlas-cli', waitingSince: NOW.toISOString() },
+    ]);
+  });
+
+  it('refuses anything a hook has no business sending', async () => {
+    const { db, post } = appWithData();
+    for (const body of [
+      null,
+      'text',
+      {},
+      { event: 'waiting' },
+      { event: 'deleted', session: 'one', cwd: null },
+      { event: 'waiting', session: 'has spaces', cwd: null },
+      { event: 'waiting', session: 'x'.repeat(101), cwd: null },
+      { event: 'waiting', session: 'one', cwd: 'x'.repeat(1001) },
+      { event: 'waiting', session: 'one', cwd: null, message: 'what the agent asked' },
+      { event: 'waiting', session: 'one', cwd: null, prompt: 'text' },
+    ]) {
+      expect((await post('/api/v1/agent-events', body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect(listAgentEvents(db)).toEqual([]);
+    expect(
+      (await post('/api/v1/agent-events', { event: 'started', session: 'one', cwd: null })).status,
+    ).toBe(204);
   });
 
   it('says when reading sessions is turned off', async () => {

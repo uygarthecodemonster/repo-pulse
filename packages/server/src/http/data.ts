@@ -25,6 +25,8 @@ export interface DataSource {
   timeZone?: string;
   /** False when reading agent sessions is turned off, so the page can say so. */
   agents?: boolean;
+  /** Told when a hook in an agent said something. */
+  onAgentEvent?: () => void;
 }
 
 /** The cache and the clock, as every group of routes gets them. */
@@ -36,13 +38,27 @@ export type ResolvedSource = Required<Pick<DataSource, 'db' | 'now' | 'timeZone'
  */
 export function addDataRoutes(
   app: Hono,
-  { db, changed, now = () => new Date(), timeZone = systemTimeZone(), agents = true }: DataSource,
+  {
+    db,
+    changed,
+    now = () => new Date(),
+    timeZone = systemTimeZone(),
+    agents = true,
+    onAgentEvent,
+  }: DataSource,
 ): void {
   const source = { db, now, timeZone };
   addRepoRoutes(app, source);
   addActivityRoutes(app, source);
   addStatsRoutes(app, source);
-  addAgentRoutes(app, source, agents);
+  addAgentRoutes(app, source, {
+    enabled: agents,
+    onEvent: () => {
+      // A session that waits is something that needs the user.
+      changed?.(['agents', 'needs']);
+      onAgentEvent?.();
+    },
+  });
 
   /** The `repo` a request is narrowed to, or null for all of them. */
   const repoOf = (value: string | undefined) =>
