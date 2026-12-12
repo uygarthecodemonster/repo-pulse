@@ -12,7 +12,9 @@ import { Kbd } from '../ui/kbd';
 import { ACTION_ICON } from '../ui/icons';
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/menu';
 import { needsBreakdown, shortName } from './logic';
-import { ActionButton, Age, Lane, LaneCount } from './parts';
+import { ActionButton } from '../ui/action-button';
+import { Age } from '../ui/age';
+import { Lane, LaneCount } from './parts';
 
 const EDGE = {
   now: '[--edge:var(--st-fail)]',

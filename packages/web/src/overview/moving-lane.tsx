@@ -4,7 +4,8 @@ import { plural } from '../lib/time';
 import { Glyph } from '../ui/glyph';
 import { Icon, MOVING_ICON } from '../ui/icons';
 import { shortName } from './logic';
-import { Age, Lane, LaneCount } from './parts';
+import { Age } from '../ui/age';
+import { Lane, LaneCount } from './parts';
 
 /** Work that is running right now. Only this turns. */
 const isLive = (item: MovingItem) => item.kind === 'ci-running' || item.kind === 'agent-working';

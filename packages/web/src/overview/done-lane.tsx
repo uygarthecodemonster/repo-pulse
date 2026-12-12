@@ -11,7 +11,8 @@ import {
   weekTotals,
   type BrickKind,
 } from './logic';
-import { Age, Lane, LaneCount } from './parts';
+import { Age } from '../ui/age';
+import { Lane, LaneCount } from './parts';
 
 /** A merge is solid, a review an outline, a cleared problem round, a commit pale. */
 const BRICK: Record<BrickKind, string> = {
