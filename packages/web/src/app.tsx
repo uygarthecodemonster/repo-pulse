@@ -5,6 +5,7 @@ import { ActivityPage } from './activity/activity';
 import { connectLive } from './lib/live';
 import { createQueryClient } from './lib/queries';
 import { OverviewPage } from './overview/overview';
+import { RepoPage } from './repo/repo';
 import { ReposPage } from './repos/repos';
 import { NotFound, Shell, type View } from './shell/shell';
 import { TooltipProvider } from './ui/tooltip';
@@ -23,6 +24,7 @@ export function AppRoutes() {
       <Route element={<Shell views={VIEWS} />}>
         <Route index element={<OverviewPage />} />
         <Route path="repos" element={<ReposPage />} />
+        <Route path="repos/*" element={<RepoPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="*" element={<NotFound />} />
       </Route>

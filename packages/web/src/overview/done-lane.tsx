@@ -114,13 +114,16 @@ const LISTED = 6;
 
 export interface DoneLaneProps {
   done: readonly DoneItem[];
-  week: readonly WeekDay[];
+  /** The week's picture. Left out where the page has no days to draw. */
+  week?: readonly WeekDay[];
   filtered: boolean;
+  /** Where the rest of the week's list is. */
+  allHref?: string;
   now: Date;
 }
 
 /** The third zone: what was finished this week. It is small, because it needs nothing. */
-export function DoneLane({ done, week, filtered, now }: DoneLaneProps) {
+export function DoneLane({ done, week, filtered, allHref = '/activity?me=1', now }: DoneLaneProps) {
   const repos = new Set(done.map((item) => item.repo)).size;
   const shown = done.slice(0, LISTED);
   return (
@@ -137,7 +140,7 @@ export function DoneLane({ done, week, filtered, now }: DoneLaneProps) {
             : `Across ${plural(repos, 'repository', 'repositories')}`
       }
     >
-      <Bricks week={week} now={now} />
+      {week !== undefined && <Bricks week={week} now={now} />}
       {shown.length > 0 && (
         <ul className="rounded-lg bg-surface py-1">
           {shown.map((item) => (
@@ -157,15 +160,17 @@ export function DoneLane({ done, week, filtered, now }: DoneLaneProps) {
                   </a>
                 )}
               </p>
-              <span className="flex-none text-xs text-muted max-sm:hidden">
-                <span className="mono">{shortName(item.repo)}</span>
-              </span>
+              {!filtered && (
+                <span className="flex-none text-xs text-muted max-sm:hidden">
+                  <span className="mono">{shortName(item.repo)}</span>
+                </span>
+              )}
               <Age at={item.at} now={now} className="min-w-[30px] text-right" />
             </li>
           ))}
           {done.length > shown.length && (
             <li className="flex min-h-[34px] items-center px-3 pl-9 text-sm">
-              <Link to="/activity?me=1" className="text-muted hover:text-fg hover:underline">
+              <Link to={allHref} className="text-muted hover:text-fg hover:underline">
                 All {done.length} this week
               </Link>
             </li>

@@ -1,0 +1,241 @@
+// @vitest-environment jsdom
+import type { NeedItem, RepoDetail } from '@repo-pulse/shared';
+import { Route, Routes } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { feedEntry } from '../activity/activity.test-support';
+import { fakeServer, fireEvent, renderPage, screen, within } from '../test/render';
+import { RepoPage } from './repo';
+import { ciRun, clone, issue, pullRequest, repoDetail } from './repo.test-support';
+
+const NOW = new Date(2026, 2, 12, 15, 0);
+const ID = 'tidewater/harbor-api';
+const STATUS = { state: 'idle', lastSyncAt: new Date(NOW.getTime() - 180_000).toISOString() };
+
+const need = (id: string, changes: Partial<NeedItem> = {}): NeedItem => ({
+  id,
+  kind: 'checks-failing',
+  urgency: 'soon',
+  repo: ID,
+  title: `Title of ${id}`,
+  evidence: `Evidence of ${id}.`,
+  risk: `Risk of ${id}.`,
+  since: '2026-03-12T08:00:00.000Z',
+  primary: {
+    label: 'Open failing run',
+    method: 'link',
+    target: `https://github.com/${ID}/actions/runs/${id}`,
+  },
+  more: [],
+  ...changes,
+});
+
+const FULL: RepoDetail = repoDetail(
+  ID,
+  {
+    description: 'Orders, payments and webhooks',
+    needs: [need('1'), need('2', { urgency: 'later' })],
+    moving: [
+      {
+        id: 'm1',
+        kind: 'in-review',
+        repo: ID,
+        title: 'Add a retry budget',
+        detail: 'Waiting on dev-priya',
+        since: '2026-03-11T08:00:00.000Z',
+        progress: null,
+        url: `https://github.com/${ID}/pull/921`,
+      },
+    ],
+    done: [
+      {
+        id: 'd1',
+        kind: 'merged',
+        repo: ID,
+        title: 'Paginate the audit log endpoint',
+        at: '2026-03-12T06:00:00.000Z',
+        url: `https://github.com/${ID}/pull/905`,
+      },
+    ],
+    hidden: 1,
+    clones: [clone()],
+    pullRequests: [pullRequest(913, { checks: 'failing' }), pullRequest(921)],
+    issues: [issue(40)],
+    runs: [ciRun(2, { state: 'failing' }), ciRun(1)],
+    feed: [
+      feedEntry('push', { id: 'f1', actor: 'yuki-tan' }),
+      feedEntry('pr-merged', { id: 'f2', number: 905, title: 'Paginate the audit log endpoint' }),
+    ],
+  },
+  { health: 90, isPrivate: true, prs: 6, issues: 14, activity: 9, needs: 2, stars: 3 },
+);
+
+const server = (detail: RepoDetail | null, id = ID) =>
+  fakeServer({
+    ...(detail !== null && { [`/api/v1/repos/${id}`]: detail }),
+    '/api/v1/status': STATUS,
+    '/api/v1/needs': { needs: [], hidden: [] },
+  });
+const page = (id = ID) =>
+  renderPage(
+    <Routes>
+      <Route path="/repos/*" element={<RepoPage />} />
+    </Routes>,
+    { at: `/repos/${id}` },
+  );
+const block = (name: string) => screen.getByRole('region', { name });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('a repository’s page', () => {
+  it('is headed by its name, what kind of repository it is, and a link out', async () => {
+    server(FULL);
+    page();
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(heading.textContent).toBe('tidewater/harbor-api');
+    expect(screen.getByText('Private · TypeScript · 3 stars')).toBeDefined();
+    expect(screen.getByText('Orders, payments and webhooks')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Open on GitHub' }).getAttribute('href')).toBe(
+      'https://github.com/tidewater/harbor-api',
+    );
+    expect(screen.getByRole('link', { name: 'Repositories' }).getAttribute('href')).toBe('/repos');
+  });
+
+  it('shows the score with every reason behind it', async () => {
+    server(FULL);
+    page();
+    const health = await screen.findByRole('region', { name: 'Health' });
+    expect(within(health).getByText('90')).toBeDefined();
+    expect(within(health).getByText('Good health')).toBeDefined();
+    expect(within(health).getByText('CI failing on main')).toBeDefined();
+    expect(within(health).getByText('-10')).toBeDefined();
+    expect(within(health).getByText('Active this month')).toBeDefined();
+  });
+
+  it('shows the same three states as the overview, for this repository alone', async () => {
+    server(FULL);
+    page();
+    const needs = within(await screen.findByRole('region', { name: 'Need you' }));
+    expect(needs.getByText('Title of 1')).toBeDefined();
+    expect(needs.getByText('Title of 2')).toBeDefined();
+    expect(within(block('Moving')).getByText('Add a retry budget')).toBeDefined();
+    const done = within(block('Done this week'));
+    expect(done.getByText('Paginate the audit log endpoint')).toBeDefined();
+    expect(done.getByText('In this repository')).toBeDefined();
+    // The week's bricks belong to the overview: here there are no days to draw.
+    expect(done.queryByText('Built this week')).toBeNull();
+  });
+
+  it('moves through what needs the user with J and K', async () => {
+    server(FULL);
+    page();
+    await screen.findByText('Title of 1');
+    const selected = () =>
+      document.querySelector('[data-selected="true"]')?.getAttribute('data-need');
+    expect(selected()).toBe('1');
+    fireEvent.keyDown(document.body, { key: 'j' });
+    expect(selected()).toBe('2');
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(selected()).toBe('1');
+  });
+
+  it('lists what is behind the states, each block with a way to the full list', async () => {
+    server(FULL);
+    page();
+    const prs = within(await screen.findByRole('region', { name: 'Pull requests' }));
+    expect(prs.getAllByRole('listitem')).toHaveLength(2);
+    expect(prs.getByRole('link', { name: 'All 6 open on GitHub' }).getAttribute('href')).toBe(
+      'https://github.com/tidewater/harbor-api/pulls',
+    );
+    expect(
+      within(block('Issues')).getByRole('link', { name: 'All 14 open on GitHub' }),
+    ).toBeDefined();
+    expect(within(block('CI history')).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(block('Lately')).getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      within(block('Lately')).getByRole('link', { name: 'All activity here' }).getAttribute('href'),
+    ).toBe('/activity?repo=tidewater%2Fharbor-api');
+    expect(within(block('On this machine')).getByText('/home/rowan/code/harbor-api')).toBeDefined();
+    expect(
+      within(block('Commits')).getByRole('img', { name: /^9 commits of yours/ }),
+    ).toBeDefined();
+    expect(within(block('Branches')).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(block('Active here lately')).getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('says so in each block that has nothing in it', async () => {
+    server(repoDetail(ID));
+    page();
+    expect(await screen.findByText('No open pull request here involves you.')).toBeDefined();
+    expect(
+      within(block('Pull requests')).getByRole('link', { name: 'None open on GitHub' }),
+    ).toBeDefined();
+    expect(screen.getByText('No open issue here involves you.')).toBeDefined();
+    expect(screen.getByText('No workflow run has been read for this repository.')).toBeDefined();
+    expect(screen.getByText(/No clone of this repository was found/)).toBeDefined();
+    expect(screen.getByText('No commit of yours in the last 12 weeks.')).toBeDefined();
+    expect(screen.getAllByText('Nothing has happened here lately.')).toHaveLength(2);
+    expect(screen.getByText('All clear.')).toBeDefined();
+    expect(screen.getByText('Public · TypeScript')).toBeDefined();
+  });
+
+  it('leaves out everything about GitHub for a repository that is only on this machine', async () => {
+    const id = 'local:/home/rowan/code/scratch';
+    const detail = repoDetail(id, {
+      clones: [clone({ path: '/home/rowan/code/scratch', hasRemote: false })],
+    });
+    detail.row = { ...detail.row, owner: null, name: 'scratch', url: null, relation: 'local' };
+    const calls = server(detail, 'local%3A/home/rowan/code/scratch');
+    page('local%3A/home/rowan/code/scratch');
+
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('scratch');
+    expect(calls.map((call) => call.url)).toContain(
+      '/api/v1/repos/local%3A/home/rowan/code/scratch',
+    );
+    expect(screen.getByText('On this machine only · TypeScript')).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Open on GitHub' })).toBeNull();
+    for (const name of ['Pull requests', 'Issues', 'CI history', 'Lately', 'Active here lately']) {
+      expect(screen.queryByRole('region', { name })).toBeNull();
+    }
+    expect(block('On this machine')).toBeDefined();
+    expect(block('Branches')).toBeDefined();
+  });
+});
+
+describe('a repository’s page without its data', () => {
+  it('shows the shape of the page while the first answer is on its way', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => undefined)),
+    );
+    page();
+    expect(screen.getByLabelText('Loading the repository').getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('says that it does not know a repository, and offers the way back', async () => {
+    server(null);
+    page('tidewater/gone');
+    expect(
+      await screen.findByRole('heading', { name: 'repo-pulse does not know this repository' }),
+    ).toBeDefined();
+    expect(screen.getByText('tidewater/gone')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Go to all repositories' }).getAttribute('href')).toBe(
+      '/repos',
+    );
+  });
+
+  it('says so when the local server fails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{"error":"internal"}', { status: 500 }))),
+    );
+    page();
+    expect(await screen.findByText(/repo-pulse is not answering/)).toBeDefined();
+  });
+});
