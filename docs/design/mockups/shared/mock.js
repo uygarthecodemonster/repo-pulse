@@ -69,14 +69,14 @@
     );
   }
 
-  /* Twelve weekly cells, darker means more: the same data as a strip. */
+  /* Twelve weekly cells, stronger means more. Levels are absolute commit
+     counts, not scaled per row, so two repositories can be compared. */
   function strip(values, opts) {
-    const o = Object.assign({ cell: 9, gap: 2 }, opts || {});
-    const max = Math.max(1, ...values);
+    const o = Object.assign({ cell: 9, gap: 2, steps: [1, 4, 10, 20] }, opts || {});
     const w = values.length * (o.cell + o.gap) - o.gap;
     const total = values.reduce((a, b) => a + b, 0);
     const cells = values.map((v, i) => {
-      const level = v === 0 ? 0 : Math.min(4, 1 + Math.floor((v / max) * 3.999));
+      const level = o.steps.filter((t) => v >= t).length;
       return '<rect class="strip-' + level + '" x="' + i * (o.cell + o.gap) + '" y="0" width="' +
         o.cell + '" height="' + o.cell + '" rx="2"/>';
     }).join('');
