@@ -8,6 +8,9 @@
   "files": [
     "dist"
   ],
+  "bin": {
+    "repo-pulse": "dist/bin/repo-pulse.js"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },

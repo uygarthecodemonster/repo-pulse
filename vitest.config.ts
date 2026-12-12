@@ -19,7 +19,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['packages/shared/src/**/*.ts', 'packages/server/src/**/*.ts'],
-      exclude: ['**/*.test.ts', '**/*.test-support.ts', '**/*.d.ts'],
+      // The files in bin only hand the command line to a function that is tested.
+      exclude: ['**/*.test.ts', '**/*.test-support.ts', '**/*.d.ts', '**/src/bin/**'],
       reporter: ['text-summary', 'html'],
       thresholds: { lines: 85, functions: 85, branches: 85, statements: 85 },
     },

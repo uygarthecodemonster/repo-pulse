@@ -1,0 +1,127 @@
+import { createServer } from 'node:net';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Settings } from '@repo-pulse/shared';
+import { afterEach, describe, expect, it } from 'vitest';
+import { fakeIo, freePort, until, type FakeIo, type FakeIoOptions } from './cli.test-support.js';
+import { runCli, USAGE } from './main.js';
+
+const made: FakeIo[] = [];
+const closers: (() => void)[] = [];
+afterEach(async () => {
+  for (const close of closers.splice(0)) close();
+  await Promise.all(made.splice(0).map((io) => io.remove()));
+});
+
+async function machine(options: FakeIoOptions = {}): Promise<FakeIo & { port: number }> {
+  const port = await freePort();
+  const io = fakeIo({ ...options, env: { REPO_PULSE_PORT: String(port), ...options.env } });
+  made.push(io);
+  return Object.assign(io, { port });
+}
+
+/** Runs `start` or `demo` in the background and waits until it says where it is. */
+async function running(io: FakeIo, ...argv: string[]): Promise<{ done: Promise<number> }> {
+  const done = runCli(argv, io);
+  await until(
+    () => io.lines.some((line) => line.includes('running at')) || io.errors.length > 0,
+    'the server to start',
+  );
+  expect(io.errors).toEqual([]);
+  // Wrapped, because a promise returned from here would be waited for.
+  return { done };
+}
+
+const json = async <T>(url: string) => (await (await fetch(url)).json()) as T;
+
+describe('repo-pulse start', () => {
+  it('serves on the configured port until it is told to stop', async () => {
+    const io = await machine();
+    const { done } = await running(io, 'start');
+    const url = `http://127.0.0.1:${io.port}`;
+    expect(io.lines).toEqual([
+      expect.stringMatching(new RegExp(`^repo-pulse \\S+ is running at ${url}$`)),
+      'Press Ctrl+C to stop.',
+    ]);
+
+    // The settings view can say which file was looked for, because start passes that on.
+    const settings = await json<Settings>(`${url}/api/v1/settings`);
+    expect(settings.file).toEqual({ path: path.join(io.dir, 'config.toml'), found: false });
+    expect(settings.settings.find((setting) => setting.key === 'port')).toMatchObject({
+      value: io.port,
+      source: 'environment',
+    });
+
+    io.stop();
+    expect(await done).toBe(0);
+    expect(io.lines.at(-1)).toBe('repo-pulse has stopped.');
+    await expect(fetch(`${url}/api/v1/meta`)).rejects.toThrow();
+  });
+
+  it('is content when repo-pulse is already running', async () => {
+    const io = await machine();
+    const { done } = await running(io, 'start');
+
+    const second = fakeIo({ env: { REPO_PULSE_PORT: String(io.port) } });
+    made.push(second);
+    expect(await runCli(['start'], second)).toBe(0);
+    expect(second.lines).toEqual([`repo-pulse is already running at http://127.0.0.1:${io.port}`]);
+    expect(second.servers).toHaveLength(0);
+
+    io.stop();
+    await done;
+  });
+
+  it('says so when another program has the port', async () => {
+    const io = await machine();
+    const other = createServer().listen(io.port, '127.0.0.1');
+    closers.push(() => other.close());
+    await new Promise((resolve) => other.once('listening', resolve));
+
+    expect(await runCli(['start'], io)).toBe(1);
+    expect(io.errors).toEqual([
+      `Port ${io.port} is already in use. repo-pulse may already be running.`,
+    ]);
+  });
+
+  it('names what is wrong in the configuration file, and starts nothing', async () => {
+    const io = await machine();
+    writeFileSync(path.join(io.dir, 'config.toml'), '[sync]\nlocal = "often"\n');
+
+    for (const command of ['start']) {
+      expect(await runCli([command], io)).toBe(2);
+    }
+    expect(io.errors).toHaveLength(1);
+    expect(io.errors[0]).toContain('sync.local');
+    expect(io.servers).toHaveLength(0);
+    expect(io.launched).toEqual([]);
+  });
+});
+
+describe('the command line', () => {
+  it('shows the commands when asked, and when nothing is asked', async () => {
+    for (const argv of [[], ['help'], ['--help'], ['start', '-h']]) {
+      const io = await machine();
+      expect(await runCli(argv, io)).toBe(0);
+      expect(io.lines).toEqual([USAGE]);
+    }
+  });
+
+  it('shows the version', async () => {
+    const io = await machine();
+    expect(await runCli(['--version'], io)).toBe(0);
+    expect(io.lines).toEqual([expect.stringMatching(/^\d+\.\d+\.\d+/)]);
+  });
+
+  it('points to the help for a command or an option it does not know', async () => {
+    const io = await machine();
+    expect(await runCli(['frobnicate'], io)).toBe(2);
+    expect(await runCli(['start', '--loud'], io)).toBe(2);
+    expect(io.errors).toEqual([
+      '"frobnicate" is not a repo-pulse command.',
+      'Run "repo-pulse help" to see the commands.',
+      expect.stringContaining('--loud'),
+      'Run "repo-pulse help" to see the commands.',
+    ]);
+  });
+});
