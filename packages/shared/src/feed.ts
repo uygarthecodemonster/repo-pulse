@@ -39,3 +39,8 @@ export interface FeedEntry extends FeedEvent {
   /** True when the user did it, or when it happened to something of theirs. */
   involvesMe: boolean;
 }
+
+/** `GET /api/v1/activity`: the feed, newest first. */
+export interface FeedList {
+  entries: readonly FeedEntry[];
+}

@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { systemTimeZone } from '../data/calendar.js';
 import { loadNeeds, loadNeedsList, loadOverview } from '../data/overview.js';
 import { clearItemState, setItemState } from '../db/item-state.js';
+import { addActivityRoutes } from './activity-routes.js';
 import { addRepoRoutes } from './repo-routes.js';
 
 export interface DataSource {
@@ -35,6 +36,7 @@ export function addDataRoutes(
 ): void {
   const source = { db, now, timeZone };
   addRepoRoutes(app, source);
+  addActivityRoutes(app, source);
 
   /** The `repo` a request is narrowed to, or null for all of them. */
   const repoOf = (value: string | undefined) =>
