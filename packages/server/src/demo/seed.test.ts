@@ -28,8 +28,9 @@ const count = <T>(items: readonly T[], key: (item: T) => string) =>
 describe('seedDemo', () => {
   it('shows every state of work, with a few things that cannot wait', () => {
     const overview = loadOverview(demo(THURSDAY), { now: THURSDAY, timeZone: 'UTC' });
-    expect(count(overview.needs, (need) => need.urgency)).toEqual({ now: 3, soon: 8, later: 2 });
+    expect(count(overview.needs, (need) => need.urgency)).toEqual({ now: 4, soon: 8, later: 2 });
     expect(count(overview.needs, (need) => need.kind)).toEqual({
+      secret: 1,
       'agent-waiting': 1,
       'review-requested': 3,
       'checks-failing': 1,
@@ -61,7 +62,7 @@ describe('seedDemo', () => {
       1,
     );
     expect(count(overview.fleet, (tile) => tile.state)).toMatchObject({
-      now: 3,
+      now: 4,
       moving: 1,
       asleep: 1,
     });

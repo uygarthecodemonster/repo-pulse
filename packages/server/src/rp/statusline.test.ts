@@ -65,9 +65,9 @@ describe('repo-pulse statusline', () => {
   });
 
   it('says how much needs the user anywhere when the folder is no known repository', async () => {
-    expect((await statusline('demo')).lines).toEqual(['repo-pulse · 13 need you']);
+    expect((await statusline('demo')).lines).toEqual(['repo-pulse · 14 need you']);
     expect((await statusline('demo', { input: from('/tmp/scratch') })).lines).toEqual([
-      'repo-pulse · 13 need you',
+      'repo-pulse · 14 need you',
     ]);
     expect((await statusline('empty')).lines).toEqual(['repo-pulse · nothing needs you']);
   });
@@ -90,7 +90,7 @@ describe('repo-pulse statusline', () => {
   it('paints the count by how urgent it is, and nothing else but the name', async () => {
     const { lines } = await statusline('demo', { color: true });
     expect(lines[0]).toContain('\u001b[1mrepo-pulse\u001b[22m');
-    expect(lines[0]).toContain('\u001b[31m13 need you\u001b[39m');
+    expect(lines[0]).toContain('\u001b[31m14 need you\u001b[39m');
   });
 
   it('ends with success and one quiet line when there is nothing to read', async () => {

@@ -19,6 +19,7 @@ import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork, type WorkItem } from '../github/work-store.js';
 import { seedDemoAgents } from './agents.js';
+import { seedDemoFindings } from './findings.js';
 
 /*
  * The demo's world. Every person, organisation, repository, pull request and
@@ -631,6 +632,7 @@ export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone(
   cloned(clone('dotfiles', 'rowan-vale/dotfiles', { lastCommitAt: ago(4 * DAY) }));
   cloned(clone('advent-2026', 'rowan-vale/advent-2026', { lastCommitAt: ago(3 * DAY) }));
   cloned(clone('scratch-experiments', null, { lastCommitAt: ago(16 * DAY) }));
+  seedDemoFindings(db, now);
 
   /* ---- A year of the user's commits ---- */
   const next = random(20260309);
