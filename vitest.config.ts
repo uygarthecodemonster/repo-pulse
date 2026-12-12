@@ -10,7 +10,8 @@ export default defineConfig({
     alias: { '@repo-pulse/shared': src('shared') },
   },
   test: {
-    include: ['packages/*/src/**/*.test.ts'],
+    // A test of the page names its own environment, since only those need a document.
+    include: ['packages/*/src/**/*.test.{ts,tsx}'],
     // Tests that start git take seconds, not milliseconds, on a busy Windows machine.
     testTimeout: 30_000,
     coverage: {
