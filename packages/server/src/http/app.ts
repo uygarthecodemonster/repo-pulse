@@ -7,6 +7,7 @@ import { localOnly, type LocalOnlyOptions } from '../security/local-only.js';
 import { addDataRoutes } from './data.js';
 import { addLiveRoutes, type LiveSource } from './live.js';
 import { addPageRoutes } from './pages.js';
+import { addSettingsRoutes, type SettingsSource } from './settings-routes.js';
 
 export interface AppOptions extends LocalOnlyOptions {
   db: DatabaseSync;
@@ -18,6 +19,8 @@ export interface AppOptions extends LocalOnlyOptions {
   onError?: (error: unknown) => void;
   /** The folder that holds the built page. Without one, only the API is served. */
   webDir?: string | null;
+  /** The configuration in effect, for the settings page. Without it there is no such route. */
+  settings?: SettingsSource;
   /** The clock, for tests. */
   now?: () => Date;
   /** The time zone the user's days and weeks are counted in. By default the machine's. */
@@ -34,6 +37,7 @@ export function createApp({
   live,
   onError,
   webDir = null,
+  settings,
   now,
   timeZone,
   ...local
@@ -53,6 +57,7 @@ export function createApp({
   });
 
   addLiveRoutes(app, live);
+  if (settings !== undefined) addSettingsRoutes(app, settings);
   addDataRoutes(app, {
     db,
     changed: (topics) => {

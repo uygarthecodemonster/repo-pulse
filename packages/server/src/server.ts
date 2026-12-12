@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Config, LiveEvent } from '@repo-pulse/shared';
+import type { Config, EffectiveConfig, LiveEvent } from '@repo-pulse/shared';
+import { listSettings } from './config/settings.js';
 import { trackNeeds } from './data/track-needs.js';
 import { seedDemo } from './demo/seed.js';
 import { databaseFile, openDatabase } from './db/open.js';
@@ -16,6 +17,8 @@ import { createSyncTasks } from './sync/tasks.js';
 
 export interface ServerOptions {
   config: Config;
+  /** Where each setting came from, and the file that was looked for, as the settings page shows them. */
+  loadedFrom?: Pick<EffectiveConfig, 'sources' | 'file'>;
   /** The folder that holds the cache. `:memory:` keeps the cache in memory, for tests. */
   dataDir: string;
   version: string;
@@ -59,6 +62,7 @@ function builtPage(): string | null {
  */
 export async function startServer({
   config,
+  loadedFrom,
   dataDir,
   version,
   port = config.port,
@@ -95,7 +99,22 @@ export async function startServer({
   let running: RunningServer;
   try {
     running = await listen(port, (actual) =>
-      createApp({ db, version, live, port: actual, webDir, ...(onError && { onError }) }),
+      createApp({
+        db,
+        version,
+        live,
+        port: actual,
+        webDir,
+        settings: () => ({
+          settings: listSettings(config, loadedFrom?.sources),
+          file: loadedFrom?.file ?? null,
+          // Only where the token was found. The token itself stays inside the session.
+          token: demo ? 'demo' : (session.source() ?? 'none'),
+          dataDir: inMemory ? null : dataDir,
+          version,
+        }),
+        ...(onError && { onError }),
+      }),
     );
   } catch (error) {
     db.close();

@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Overview, SyncStatus } from '@repo-pulse/shared';
+import type { Overview, Settings, SyncStatus } from '@repo-pulse/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defaultConfig } from './config/schema.js';
 import { TempRepos } from './git/temp-repo.test-support.js';
@@ -69,6 +69,14 @@ describe('startServer', () => {
       expect(status.problem).toBe('Not signed in to GitHub. Run "gh auth login".');
       expect(status.tasks.find((task) => task.name === 'local')).toMatchObject({ ok: true });
       expect(status.lastSyncAt).toBeNull();
+
+      const settings = JSON.parse((await get(server, '/api/v1/settings')).body) as Settings;
+      expect(settings).toMatchObject({ token: 'none', dataDir: null, file: null });
+      expect(settings.settings.find((setting) => setting.key === 'scan.roots')).toEqual({
+        key: 'scan.roots',
+        value: [path.join(repos.root, 'projects')],
+        source: 'default',
+      });
     } finally {
       await server.close();
     }
@@ -82,9 +90,19 @@ describe('startServer', () => {
       version: '1',
       port: 0,
       session: signedOut(),
+      loadedFrom: {
+        sources: { port: 'environment' },
+        file: { path: path.join(repos.root, 'config.toml'), found: true },
+      },
     });
     const port = first.port;
     expect(existsSync(path.join(dataDir, 'repo-pulse.db'))).toBe(true);
+    const settings = JSON.parse((await get(first, '/api/v1/settings')).body) as Settings;
+    expect(settings).toMatchObject({
+      dataDir,
+      file: { path: path.join(repos.root, 'config.toml'), found: true },
+    });
+    expect(settings.settings[0]).toMatchObject({ key: 'port', source: 'environment' });
 
     await expect(
       startServer({
@@ -126,6 +144,9 @@ describe('startServer', () => {
       expect(overview.needs.length).toBeGreaterThan(5);
       expect(overview.fleet.map((tile) => tile.name)).toContain('harbor-web');
       expect(existsSync(dataDir)).toBe(false);
+
+      const settings = JSON.parse((await get(server, '/api/v1/settings')).body) as Settings;
+      expect(settings).toMatchObject({ token: 'demo', dataDir: null, file: null, version: '1' });
     } finally {
       await server.close();
     }
