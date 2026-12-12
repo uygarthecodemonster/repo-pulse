@@ -1,6 +1,18 @@
 import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { agent, clone, daysAgo, issue, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
+import {
+  agent,
+  clone,
+  cloneFindings,
+  daysAgo,
+  finding,
+  issue,
+  NOW,
+  pr,
+  repo,
+  run,
+  VIEWER,
+} from './data.test-support.js';
 import {
   buildNeeds,
   cloneRepoId,
@@ -38,6 +50,77 @@ const comment = (author: string, typename = 'User') => ({
   ],
 });
 const url = 'https://github.com/tidewater/harbor-web/pull/482';
+
+describe('a secret in uncommitted work', () => {
+  const checkedAt = new Date(NOW.getTime() - 2 * 60_000).toISOString();
+
+  it('needs the user now, and leads to the line it is on', () => {
+    expect(only({ findings: [cloneFindings()] })).toEqual({
+      id: 'secret:C:\\code\\atlas-cli',
+      kind: 'secret',
+      urgency: 'now',
+      repo: 'rowan-vale/atlas-cli',
+      title: 'Secret in config/deploy.env',
+      evidence:
+        'AWS access key ID detected in config/deploy.env, line 3. Found by preflight in changes that are not committed yet.',
+      risk: 'Once it is committed and pushed it cannot be taken back. Remove it, and rotate it if it is real.',
+      since: checkedAt,
+      primary: {
+        label: 'Open in editor',
+        method: 'editor',
+        target: 'vscode://file/C:/code/atlas-cli/config/deploy.env:3',
+      },
+      more: [{ label: 'Copy preflight command', method: 'copy', target: 'preflight check --all' }],
+    });
+  });
+
+  it('is one item for a clone, however many secrets it holds', () => {
+    const need = only({
+      findings: [
+        cloneFindings([
+          finding(),
+          finding({ rule: 'PF002', name: 'secret-assignment', path: 'src/db.py', line: null }),
+          finding({ path: 'src/db.py', line: 40 }),
+        ]),
+      ],
+    });
+    expect(need.title).toBe('3 secrets in uncommitted work');
+    expect(need.evidence).toBe(
+      'AWS access key ID detected in config/deploy.env, line 3, and 2 more in 2 files. Found by preflight in changes that are not committed yet.',
+    );
+    expect(need.primary.target).toBe('vscode://file/C:/code/atlas-cli/config/deploy.env:3');
+  });
+
+  it('names a file without a line when preflight gave none', () => {
+    const need = only({ findings: [cloneFindings([finding({ line: null })])] });
+    expect(need.evidence).toContain('detected in config/deploy.env. Found');
+    expect(need.primary.target).toBe('vscode://file/C:/code/atlas-cli/config/deploy.env');
+  });
+
+  it('is only about secrets: other findings are on the repository’s page', () => {
+    expect(
+      needs({
+        findings: [
+          cloneFindings([
+            finding({ rule: 'PF004', name: 'debugger-statement', secret: false }),
+            finding({ rule: 'PF003', name: 'secret-entropy', severity: 'warning', secret: false }),
+          ]),
+          cloneFindings([], { clone: '/code/other' }),
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('comes before everything, an agent that waits included', () => {
+    const ranked = needs({
+      findings: [cloneFindings()],
+      agents: [agent({ state: 'waiting', waitingSince: daysAgo(1) })],
+      clones: [clone({ conflicted: 2 })],
+    });
+    expect(ranked.map((need) => need.kind).slice(0, 2)).toEqual(['secret', 'agent-waiting']);
+    expect(ranked.length).toBeGreaterThan(2);
+  });
+});
 
 describe('an agent waiting for the user', () => {
   const since = new Date(NOW.getTime() - 4 * 60_000).toISOString();
@@ -568,6 +651,12 @@ describe('helpers', () => {
       'vscode://file/C:/Users/sam/my%20code/atlas',
     );
     expect(editorLink('/home/sam/code/atlas')).toBe('vscode://file//home/sam/code/atlas');
+    expect(editorLink('/home/sam/code/atlas/', 'src/my app.py', 12)).toBe(
+      'vscode://file//home/sam/code/atlas/src/my%20app.py:12',
+    );
+    expect(editorLink('C:\\code\\atlas', 'README.md')).toBe(
+      'vscode://file/C:/code/atlas/README.md',
+    );
   });
 
   it('finds no failing workflow in an empty history', () => {

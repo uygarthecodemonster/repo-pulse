@@ -4,6 +4,8 @@ import {
   type Action,
   type AgentSession,
   type CiRun,
+  type CloneFindings,
+  type Finding,
   type Issue,
   type NeedItem,
   type NeedKind,
@@ -37,6 +39,8 @@ export interface NeedsInput {
   runs: readonly CiRun[];
   /** The sessions of coding agents, when there are any. Only the ones waiting for the user matter here. */
   agents?: readonly AgentSession[];
+  /** What preflight found in uncommitted work, clone by clone. Only the secrets matter here. */
+  findings?: readonly CloneFindings[];
   now: Date;
 }
 
@@ -53,8 +57,14 @@ export function cloneRepoId(clone: Pick<TrackedClone, 'repoId' | 'path'>): strin
 }
 
 /** A link that opens a folder in the editor. The server opens nothing itself. */
-export function editorLink(folder: string): string {
-  return `vscode://file/${encodeURI(folder.replaceAll('\\', '/'))}`;
+export function editorLink(
+  folder: string,
+  file: string | null = null,
+  line: number | null = null,
+): string {
+  const target = file === null ? folder : `${folder.replace(/[\\/]+$/, '')}/${file}`;
+  const at = file === null || line === null ? '' : `:${String(line)}`;
+  return `vscode://file/${encodeURI(target.replaceAll('\\', '/'))}${at}`;
 }
 
 const CHECK_WORDS = {
@@ -74,6 +84,7 @@ const CHECK_WORDS = {
  */
 export function buildNeeds(input: NeedsInput): NeedItem[] {
   const needs = [
+    ...(input.findings ?? []).flatMap(secretNeeds),
     ...(input.agents ?? []).flatMap(agentNeeds),
     ...input.pullRequests.flatMap((pr) => pullRequestNeeds(pr, input)),
     ...input.issues.flatMap((issue) => issueNeeds(issue, input)),
@@ -92,6 +103,47 @@ export function rankNeeds(needs: readonly NeedItem[]): NeedItem[] {
       a.since.localeCompare(b.since) ||
       a.id.localeCompare(b.id),
   );
+}
+
+/** The command that shows the user what preflight found, where they work. */
+export const PREFLIGHT_COMMAND = 'preflight check --all';
+
+/**
+ * A credential in uncommitted work. It is the one thing that comes before
+ * everything else: once it is committed and pushed it cannot be taken
+ * back. It is named by its kind, its file and its line, and never shown.
+ */
+function secretNeeds(found: CloneFindings): NeedItem[] {
+  const secrets = found.findings.filter((finding) => finding.secret);
+  const [first] = secrets;
+  if (first === undefined) return [];
+  const where = (finding: Finding) =>
+    finding.line === null ? finding.path : `${finding.path}, line ${String(finding.line)}`;
+  const files = new Set(secrets.map((finding) => finding.path)).size;
+  return [
+    {
+      id: `secret:${found.clone}`,
+      kind: 'secret',
+      urgency: 'now',
+      repo: found.repo,
+      title:
+        secrets.length === 1
+          ? `Secret in ${first.path}`
+          : `${String(secrets.length)} secrets in uncommitted work`,
+      evidence:
+        secrets.length === 1
+          ? `${first.message} in ${where(first)}. Found by preflight in changes that are not committed yet.`
+          : `${first.message} in ${where(first)}, and ${String(secrets.length - 1)} more in ${plural(files, 'file')}. Found by preflight in changes that are not committed yet.`,
+      risk: 'Once it is committed and pushed it cannot be taken back. Remove it, and rotate it if it is real.',
+      since: found.checkedAt,
+      primary: {
+        label: 'Open in editor',
+        method: 'editor',
+        target: editorLink(found.clone, first.path, first.line),
+      },
+      more: [copy('Copy preflight command', PREFLIGHT_COMMAND)],
+    },
+  ];
 }
 
 /** An agent that stopped in the middle of its work to ask the user for a permission or an answer. */

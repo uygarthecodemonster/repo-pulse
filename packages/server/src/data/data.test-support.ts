@@ -1,5 +1,7 @@
 import type {
   AgentSession,
+  CloneFindings,
+  Finding,
   Involvement,
   Issue,
   PullRequest,
@@ -125,6 +127,36 @@ export function clone(changes: Partial<TrackedClone> = {}): TrackedClone {
     scannedAt: NOW.toISOString(),
     dirtySince: null,
     unpushedSince: null,
+    ...changes,
+  };
+}
+
+/** One thing preflight found. By default a credential, the kind that needs the user at once. */
+export function finding(changes: Partial<Finding> = {}): Finding {
+  return {
+    rule: 'PF001',
+    name: 'secret-token',
+    severity: 'error',
+    path: 'config/deploy.env',
+    line: 3,
+    message: 'AWS access key ID detected',
+    fix: 'Remove the secret and load it from the environment.',
+    secret: true,
+    ...changes,
+  };
+}
+
+/** What preflight found in the uncommitted work of one clone. */
+export function cloneFindings(
+  findings: Finding[] = [finding()],
+  changes: Partial<CloneFindings> = {},
+): CloneFindings {
+  return {
+    clone: 'C:\\code\\atlas-cli',
+    repo: 'rowan-vale/atlas-cli',
+    checkedAt: new Date(NOW.getTime() - 2 * 60_000).toISOString(),
+    ok: true,
+    findings,
     ...changes,
   };
 }

@@ -8,7 +8,9 @@ import { listClones } from '../git/clone-store.js';
 import { listRuns } from '../github/ci-runs.js';
 import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
+import { listChecks } from '../preflight/store.js';
 import { describeSessions, RECENT_DAYS } from './agent-sessions.js';
+import { describeChecks } from './findings.js';
 import { splitHandled } from './handled.js';
 import { buildNeeds } from './needs.js';
 
@@ -68,6 +70,7 @@ export function loadNeeds(db: DatabaseSync, now: Date): NeedItem[] {
     issues: listIssues(db, { state: 'open' }),
     clones,
     agents: loadWaitingAgents(db, now, clones),
+    findings: describeChecks(listChecks(db), clones),
     repos: listRepos(db),
     runs: listRuns(db),
     now,
