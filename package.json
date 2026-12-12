@@ -10,10 +10,13 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "prettier": "^3.10.2",
     "typescript": "~6.0.3"
   }
 }
