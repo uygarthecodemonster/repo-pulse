@@ -2,6 +2,12 @@ import { ConfigError, loadConfig } from '../config/load.js';
 import type { Autostart } from './autostart/autostart.js';
 import { linux } from './autostart/linux.js';
 import { macos } from './autostart/macos.js';
+import {
+  createShortcut,
+  DEFAULT_HOTKEY,
+  parseHotkey,
+  removeShortcut,
+} from './autostart/shortcut.js';
 import { windows } from './autostart/windows.js';
 import type { Io } from './io.js';
 import { localUrl, probe } from './probe.js';
@@ -17,12 +23,27 @@ export function autostartFor(platform: NodeJS.Platform): Autostart | null {
 const UNKNOWN_SYSTEM =
   'repo-pulse does not know how to start at login on this system. Start it yourself with: repo-pulse start';
 
+export interface InstallOptions {
+  /** The keys that open the dashboard, on Windows. By default Ctrl+Alt+P. */
+  hotkey?: string | undefined;
+  /** False to leave the Start Menu alone. */
+  shortcut?: boolean;
+}
+
 /**
  * `repo-pulse install`: registers repo-pulse to start when the user logs in,
- * and starts it now unless it is running already. It changes nothing that
+ * and starts it now unless it is running already. On Windows it also puts
+ * a shortcut with a hotkey into the Start Menu. It changes nothing that
  * needs admin rights, and `repo-pulse uninstall` takes all of it back.
  */
-export async function install(io: Io): Promise<number> {
+export async function install(io: Io, options: InstallOptions = {}): Promise<number> {
+  const hotkey = parseHotkey(options.hotkey ?? DEFAULT_HOTKEY);
+  if (hotkey === null) {
+    io.err(
+      `"${options.hotkey ?? ''}" is not a hotkey repo-pulse can set. Use Ctrl or Alt with a letter, a digit or a function key, such as Ctrl+Alt+P.`,
+    );
+    return 2;
+  }
   let config;
   try {
     ({ config } = loadConfig(io.environment));
@@ -44,6 +65,11 @@ export async function install(io: Io): Promise<number> {
   if (!outcome.ok) return 1;
 
   if (running !== null) io.out('It is running already, so it was left as it is.');
+  if (io.environment.platform === 'win32' && options.shortcut !== false) {
+    // The start at login stands without the shortcut, so a shortcut that fails is said and not fatal.
+    const shortcut = await createShortcut(io, localUrl(config.port), hotkey);
+    for (const line of shortcut.lines) (shortcut.ok ? io.out : io.err)(line);
+  }
   io.out(`The dashboard is at ${localUrl(config.port)}`);
   io.out('To undo this: repo-pulse uninstall');
   return 0;
@@ -58,5 +84,6 @@ export async function uninstall(io: Io): Promise<number> {
   }
   const outcome = await autostart.uninstall(io);
   for (const line of outcome.lines) (outcome.ok ? io.out : io.err)(line);
+  if (io.environment.platform === 'win32') for (const line of removeShortcut(io)) io.out(line);
   return outcome.ok ? 0 : 1;
 }

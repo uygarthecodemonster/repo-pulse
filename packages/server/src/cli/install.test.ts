@@ -2,6 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LABEL, plist, plistFile } from './autostart/macos.js';
 import { unit, unitFile } from './autostart/linux.js';
 import { saidBy, xml } from './autostart/autostart.js';
+import {
+  appWindow,
+  hotkeyWords,
+  parseHotkey,
+  shortcutFile,
+  shortcutScript,
+} from './autostart/shortcut.js';
 import { taskXml } from './autostart/windows.js';
 import { fakeIo, freePort, until, type FakeIo, type FakeIoOptions } from './cli.test-support.js';
 import { autostartFor } from './install.js';
@@ -20,7 +27,14 @@ async function machine(
   const port = await freePort();
   const account =
     platform === 'win32'
-      ? { USERDOMAIN: 'WORKSHOP', USERNAME: 'sam', LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local' }
+      ? {
+          USERDOMAIN: 'WORKSHOP',
+          USERNAME: 'sam',
+          LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local',
+          APPDATA: 'C:\\Users\\sam\\AppData\\Roaming',
+          ProgramFiles: 'C:\\Program Files',
+          'ProgramFiles(x86)': 'C:\\Program Files (x86)',
+        }
       : { PATH: '/usr/local/bin:/usr/bin:/opt/homebrew/bin' };
   const io = fakeIo({
     ...options,
@@ -64,7 +78,7 @@ describe('repo-pulse install on Windows', () => {
     expect(await runCli(['install'], io)).toBe(0);
 
     const file = 'C:\\Users\\sam\\AppData\\Local\\repo-pulse\\autostart-task.xml';
-    expect(io.ran).toEqual([
+    expect(io.ran.slice(0, 2)).toEqual([
       `schtasks.exe /Create /TN repo-pulse /XML ${file} /F`,
       'schtasks.exe /Run /TN repo-pulse',
     ]);
@@ -75,6 +89,7 @@ describe('repo-pulse install on Windows', () => {
     expect(io.lines).toEqual([
       'repo-pulse now starts when you log in (Task Scheduler, task "repo-pulse").',
       'Started it.',
+      'Ctrl+Alt+P now opens the dashboard (Start Menu shortcut "repo-pulse").',
       `The dashboard is at http://127.0.0.1:${io.port}`,
       'To undo this: repo-pulse uninstall',
     ]);
@@ -107,7 +122,7 @@ describe('repo-pulse install on Windows', () => {
     await until(() => io.lines.length > 0, 'the server to start');
     io.lines.length = 0;
 
-    expect(await runCli(['install'], io)).toBe(0);
+    expect(await runCli(['install', '--no-shortcut'], io)).toBe(0);
     expect(io.ran).toHaveLength(1);
     expect(io.ran[0]).toContain('/Create');
     expect(io.lines).toEqual([
@@ -144,6 +159,131 @@ describe('repo-pulse install on Windows', () => {
     expect(await runCli(['install'], io)).toBe(1);
     expect(io.errors[0]).toContain('USERDOMAIN and USERNAME are not set');
     expect(io.ran).toEqual([]);
+  });
+});
+
+describe('the Start Menu shortcut', () => {
+  const lnk =
+    'C:\\Users\\sam\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\repo-pulse.lnk';
+  const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+  const powershell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+
+  it('opens the dashboard in a window of its own where Edge is, with the default hotkey', async () => {
+    const io = await machine('win32');
+    io.written.set(edge, '');
+    expect(await runCli(['install'], io)).toBe(0);
+    expect(io.ran.at(-1)).toBe(
+      `${powershell} -NoProfile -NonInteractive -Command ` +
+        shortcutScript({
+          file: lnk,
+          target: edge,
+          args: `--app=http://127.0.0.1:${io.port}`,
+          hotkey: 'CTRL+ALT+P',
+        }),
+    );
+    expect(io.lines).toContain(
+      'Ctrl+Alt+P now opens the dashboard in a window of its own (Start Menu shortcut "repo-pulse").',
+    );
+  });
+
+  it('writes a script that holds no double quote, whatever the paths hold', () => {
+    const script = shortcutScript({
+      file: "C:\\Users\\Sam O'Neil\\repo-pulse.lnk",
+      target: 'C:\\Program Files\\x.exe',
+      args: '--app=http://127.0.0.1:4242',
+      hotkey: 'CTRL+ALT+P',
+    });
+    expect(script).toBe(
+      "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('C:\\Users\\Sam O''Neil\\repo-pulse.lnk'); " +
+        "$s.TargetPath = 'C:\\Program Files\\x.exe'; " +
+        "$s.Arguments = '--app=http://127.0.0.1:4242'; " +
+        "$s.Hotkey = 'CTRL+ALT+P'; " +
+        "$s.Description = 'repo-pulse: what needs you across your repositories'; " +
+        '$s.Save()',
+    );
+    expect(script).not.toContain('"');
+  });
+
+  it('prefers Edge, then Chrome, then whatever opens web addresses', async () => {
+    const io = await machine('win32');
+    const url = 'http://127.0.0.1:4242';
+    expect(appWindow(io, url)).toEqual({
+      target: 'C:\\Windows\\explorer.exe',
+      args: url,
+      own: false,
+    });
+    const chrome = 'C:\\Users\\sam\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe';
+    io.written.set(chrome, '');
+    expect(appWindow(io, url)).toEqual({ target: chrome, args: `--app=${url}`, own: true });
+    io.written.set(edge, '');
+    expect(appWindow(io, url).target).toBe(edge);
+  });
+
+  it('takes another hotkey, and refuses what is not one before changing anything', async () => {
+    const io = await machine('win32');
+    expect(await runCli(['install', '--hotkey', 'alt+shift+f9'], io)).toBe(0);
+    expect(io.ran.at(-1)).toContain("$s.Hotkey = 'ALT+SHIFT+F9'");
+    expect(io.lines).toContain(
+      'Alt+Shift+F9 now opens the dashboard (Start Menu shortcut "repo-pulse").',
+    );
+
+    const refused = await machine('win32');
+    expect(await runCli(['install', '--hotkey', 'P'], refused)).toBe(2);
+    expect(refused.errors).toEqual([
+      '"P" is not a hotkey repo-pulse can set. Use Ctrl or Alt with a letter, a digit or a function key, such as Ctrl+Alt+P.',
+    ]);
+    expect(refused.ran).toEqual([]);
+  });
+
+  it('reads a hotkey as Windows writes it, or not at all', () => {
+    expect(parseHotkey('Ctrl+Alt+P')).toBe('CTRL+ALT+P');
+    expect(parseHotkey(' alt + ctrl + 7 ')).toBe('CTRL+ALT+7');
+    expect(parseHotkey('Ctrl+Shift+F12')).toBe('CTRL+SHIFT+F12');
+    for (const bad of [
+      'P',
+      'Shift+P',
+      'Ctrl+Alt',
+      'Ctrl+Alt+F13',
+      'Ctrl+Win+P',
+      'Ctrl+Ctrl+P',
+      'Ctrl+Alt+PP',
+      '',
+    ]) {
+      expect(parseHotkey(bad)).toBeNull();
+    }
+    expect(hotkeyWords('CTRL+SHIFT+F12')).toBe('Ctrl+Shift+F12');
+  });
+
+  it('is left out when asked, and is not fatal when it cannot be made', async () => {
+    const without = await machine('win32');
+    expect(await runCli(['install', '--no-shortcut'], without)).toBe(0);
+    expect(without.ran.some((line) => line.includes('powershell'))).toBe(false);
+
+    const failing = await machine('win32', {
+      programs: { 'WScript.Shell': { code: 1, stderr: 'Access is denied.' } },
+    });
+    expect(await runCli(['install'], failing)).toBe(0);
+    expect(failing.errors).toEqual(['No Start Menu shortcut was made: Access is denied.']);
+
+    const bare = await machine('win32');
+    delete (bare.environment.env as Record<string, string | undefined>)['APPDATA'];
+    expect(await runCli(['install'], bare)).toBe(0);
+    expect(bare.errors).toEqual(['No Start Menu shortcut was made: APPDATA is not set.']);
+    expect(shortcutFile({})).toBeNull();
+  });
+
+  it('is not made on other systems', async () => {
+    const io = await machine('linux');
+    expect(await runCli(['install'], io)).toBe(0);
+    expect(io.ran.some((line) => line.includes('powershell'))).toBe(false);
+  });
+
+  it('is removed by uninstall', async () => {
+    const io = await machine('win32');
+    io.written.set(lnk, '');
+    expect(await runCli(['uninstall'], io)).toBe(0);
+    expect(io.written.has(lnk)).toBe(false);
+    expect(io.lines.at(-1)).toBe('Removed the Start Menu shortcut "repo-pulse".');
   });
 });
 

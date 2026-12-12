@@ -13,6 +13,8 @@ export const USAGE = `repo-pulse: one dashboard for every repository you work on
 Usage
   repo-pulse start             Run the server and the sync, until Ctrl+C
   repo-pulse install           Start repo-pulse whenever you log in, without admin rights, and start it now
+                                 --hotkey <keys>   on Windows: the keys that open the dashboard, by default Ctrl+Alt+P
+                                 --no-shortcut     on Windows: leave the Start Menu alone
   repo-pulse uninstall         Stop that, and remove what install set up
   repo-pulse status [--json]   Is it running, when did it last sync, how much of GitHub's limit is left
   repo-pulse open [view]       Open the dashboard in the browser, for example: repo-pulse open /repos
@@ -49,6 +51,8 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         json: { type: 'boolean', default: false },
         port: { type: 'string' },
         'no-open': { type: 'boolean', default: false },
+        hotkey: { type: 'string' },
+        'no-shortcut': { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
         version: { type: 'boolean', short: 'v', default: false },
       },
@@ -81,7 +85,7 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
       case 'demo':
         return await demo(io, { port: portOf(values.port), open: !values['no-open'] });
       case 'install':
-        return await install(io);
+        return await install(io, { hotkey: values.hotkey, shortcut: !values['no-shortcut'] });
       case 'uninstall':
         return await uninstall(io);
       case 'shell-init':
