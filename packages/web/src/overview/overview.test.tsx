@@ -491,8 +491,8 @@ describe('when there is little to show', () => {
     expect((await loaded()).textContent).toBe("1 thing can't wait.");
     expect(within(lane('Moving')).getByText('Nothing in flight')).toBeDefined();
     expect(within(lane('Done this week')).getByText('The week has just begun')).toBeDefined();
-    // Only the legend is left: no brick is drawn for a day on which nothing happened.
-    expect(lane('Done this week').querySelectorAll('ol rect')).toHaveLength(0);
+    // No brick is drawn for a day on which nothing happened, and no key to bricks that are not there.
+    expect(lane('Done this week').querySelectorAll('rect')).toHaveLength(0);
   });
 
   it('says that the first sync is running instead of claiming that nothing needs the user', async () => {

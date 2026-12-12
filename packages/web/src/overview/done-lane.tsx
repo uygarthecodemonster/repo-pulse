@@ -44,12 +44,15 @@ function Bricks({ week, now }: { week: readonly WeekDay[]; now: Date }) {
     plural(totals.cleared, 'problem cleared', 'problems cleared'),
   ].join(', ');
 
-  const legend: [BrickKind, string][] = [
-    ['merged', `${totals.merged} merged`],
-    ['review', plural(totals.reviews, 'review')],
-    ['cleared', `${totals.cleared} cleared`],
-    ['commit', plural(totals.commits, 'commit')],
-  ];
+  // A kind with nothing this week has no bricks, so it has no place in the key to them.
+  const legend = (
+    [
+      ['merged', totals.merged, `${totals.merged} merged`],
+      ['review', totals.reviews, plural(totals.reviews, 'review')],
+      ['cleared', totals.cleared, `${totals.cleared} cleared`],
+      ['commit', totals.commits, plural(totals.commits, 'commit')],
+    ] satisfies [BrickKind, number, string][]
+  ).filter(([, count]) => count > 0);
 
   return (
     <figure className="mb-2 rounded-lg bg-surface px-4 py-3">
@@ -86,7 +89,7 @@ function Bricks({ week, now }: { week: readonly WeekDay[]; now: Date }) {
         ))}
       </ol>
       <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-        {legend.map(([kind, text]) => (
+        {legend.map(([kind, , text]) => (
           <li key={kind} className="flex items-center gap-1.5 whitespace-nowrap">
             <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden>
               <rect
