@@ -7,10 +7,6 @@
 /* ---- Fonts: open licence, self-hosted, Latin subset ---- */
 @font-face { font-family: 'Atkinson Hyperlegible Next'; src: url('fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
 @font-face { font-family: 'Atkinson Hyperlegible Mono'; src: url('fonts/atkinson-hyperlegible-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
-@font-face { font-family: 'Source Sans 3'; src: url('fonts/source-sans-3-latin-wght-normal.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
-@font-face { font-family: 'Source Code Pro'; src: url('fonts/source-code-pro-latin-wght-normal.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
-@font-face { font-family: 'Public Sans'; src: url('fonts/public-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'JetBrains Mono'; src: url('fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
 
 :root {
   /* Spacing scale */
