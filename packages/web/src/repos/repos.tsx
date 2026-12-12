@@ -233,7 +233,8 @@ export function ReposPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-surface px-2 text-sm focus-within:border-line-strong max-sm:w-full">
+          {/* The field has no outline of its own: its box wears the ring while the keyboard is in it. */}
+          <div className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-surface px-2 text-sm focus-within:border-line-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent max-sm:w-full">
             <Icon icon={Search} size={14} className="text-muted" />
             <input
               ref={input}
