@@ -1,4 +1,5 @@
 import type {
+  Agents,
   FeedKind,
   FeedList,
   Meta,
@@ -89,6 +90,11 @@ export function useActivity({ repo, kinds, me }: ActivityFilter) {
 
 export function useStats() {
   return useQuery({ queryKey: [...DATA, 'stats'], queryFn: () => getJson<Stats>('/stats') });
+}
+
+/** What the coding agents are doing and have done. */
+export function useAgents() {
+  return useQuery({ queryKey: [...DATA, 'agents'], queryFn: () => getJson<Agents>('/agents') });
 }
 
 /** The configuration in effect. It is read-only: a setting is changed in the file. */

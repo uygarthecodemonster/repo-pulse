@@ -100,6 +100,7 @@ export function agent(changes: Partial<AgentSession> = {}): AgentSession {
     commits: 0,
     title: null,
     resume: 'claude --resume session-1',
+    editor: 'vscode://file/C:/code/atlas-cli',
     ...changes,
   };
 }

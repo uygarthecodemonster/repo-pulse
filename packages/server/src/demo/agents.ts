@@ -157,7 +157,7 @@ export function seedDemoAgents(db: DatabaseSync, now: Date, commits: readonly Co
     const spans: { from: number; to: number }[] = [];
     for (const time of times.sort((a, b) => a - b)) {
       const span = {
-        from: Math.round(time - (12 + next() * 34) * MINUTE),
+        from: Math.round(time - (20 + next() * 70) * MINUTE),
         to: Math.round(Math.min(time + (1 + next() * 3) * MINUTE, at - 12 * MINUTE)),
       };
       const before = spans.at(-1);

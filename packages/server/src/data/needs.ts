@@ -98,11 +98,10 @@ export function rankNeeds(needs: readonly NeedItem[]): NeedItem[] {
 function agentNeeds(agent: AgentSession): NeedItem[] {
   if (agent.state !== 'waiting' || agent.waitingSince === null) return [];
   const resume = copy('Copy resume command', agent.resume);
-  const editor: Action = {
-    label: 'Open in editor',
-    method: 'editor',
-    target: editorLink(agent.folder),
-  };
+  const editor: Action | null =
+    agent.editor === null
+      ? null
+      : { label: 'Open in editor', method: 'editor', target: agent.editor };
   return [
     {
       id: `agent-waiting:${agent.id}`,
@@ -114,8 +113,8 @@ function agentNeeds(agent: AgentSession): NeedItem[] {
       risk: 'It does nothing until you answer.',
       since: agent.waitingSince,
       // The session waits in the terminal it runs in, which is most often the editor's.
-      primary: agent.folder === '' ? resume : editor,
-      more: agent.folder === '' ? [] : [resume],
+      primary: editor ?? resume,
+      more: editor === null ? [] : [resume],
     },
   ];
 }

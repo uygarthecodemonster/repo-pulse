@@ -57,6 +57,8 @@ export interface AgentSession {
   title: string | null;
   /** The command that takes the user back into the session. */
   resume: string;
+  /** The address that opens its folder in the editor, or null when its folder is not known. */
+  editor: string | null;
 }
 
 /** One week of agent work. */

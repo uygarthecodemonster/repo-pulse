@@ -82,7 +82,7 @@ describe('an agent waiting for the user', () => {
       evidence: 'A Claude Code session stopped to ask for a permission or an answer.',
     });
     const nowhere = only({
-      agents: [agent({ state: 'waiting', waitingSince: since, folder: '' })],
+      agents: [agent({ state: 'waiting', waitingSince: since, folder: '', editor: null })],
     });
     expect(nowhere.primary).toEqual({
       label: 'Copy resume command',

@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { ActivityPage } from './activity/activity';
+import { AgentsPage } from './agents/agents';
 import { connectLive } from './lib/live';
 import { createQueryClient } from './lib/queries';
 import { OverviewPage } from './overview/overview';
@@ -16,6 +17,7 @@ import { TooltipProvider } from './ui/tooltip';
 export const VIEWS: readonly View[] = [
   { to: '/', label: 'Overview', goKey: 'o' },
   { to: '/repos', label: 'Repositories', goKey: 'r' },
+  { to: '/agents', label: 'Agents', goKey: 'c' },
   { to: '/activity', label: 'Activity', goKey: 'a' },
   { to: '/stats', label: 'Statistics', goKey: 's' },
   { to: '/settings', label: 'Settings', goKey: ',' },
@@ -29,6 +31,7 @@ export function AppRoutes() {
         <Route index element={<OverviewPage />} />
         <Route path="repos" element={<ReposPage />} />
         <Route path="repos/*" element={<RepoPage />} />
+        <Route path="agents" element={<AgentsPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="stats" element={<StatsPage />} />
         <Route path="settings" element={<SettingsPage />} />

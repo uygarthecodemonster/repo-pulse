@@ -5,7 +5,7 @@ import { Chart, Figure, Hover } from './chart';
 import { busiestHours, repoWeeks, shortCount, shortDay, spanWords, weekStrip } from './logic';
 
 /** The height every chart's picture has, whether it is loading, empty or full. */
-const PICTURE = 'h-[176px]';
+export const PICTURE = 'h-[176px]';
 
 /** The share of a height a value takes. Anything above zero stays visible. */
 const share = (value: number, top: number) => (value <= 0 ? 0 : Math.max(2, (value / top) * 100));
@@ -24,7 +24,7 @@ interface ColumnsProps {
 }
 
 /** Columns standing on a baseline. A value of zero has no column. */
-function Columns({
+export function Columns({
   values,
   top,
   tip,
@@ -55,7 +55,7 @@ function Columns({
 }
 
 /** The labels under a row of columns: the first and the last, which is all an even run of weeks needs. */
-function Ends({ first, last }: { first: string; last: string }) {
+export function Ends({ first, last }: { first: string; last: string }) {
   return (
     <p
       className="mt-1 flex justify-between border-t border-line pt-1 text-xs text-muted"

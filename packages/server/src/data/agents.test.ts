@@ -180,6 +180,7 @@ describe('buildAgents', () => {
         commits: 2,
         title: null,
         resume: 'claude --resume one',
+        editor: 'vscode://file//work/harbor-web/src',
       },
     ]);
     expect(agents).toMatchObject({ enabled: true, unrecognised: 0 });

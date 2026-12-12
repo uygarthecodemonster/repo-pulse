@@ -2,7 +2,7 @@ import type { AgentSession, AgentState, TrackedClone } from '@repo-pulse/shared'
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
 import { activeMs, emptyTally, totalTokens, type Tally } from '../claude/tally.js';
-import { cloneRepoId } from './needs.js';
+import { cloneRepoId, editorLink } from './needs.js';
 
 /*
  * Sessions as the page, the needs and the commands show them. It is kept
@@ -156,6 +156,7 @@ function describeSession(
     commits: tally.commits.length,
     title: tally.title,
     resume: `claude --resume ${session.id}`,
+    editor: tally.cwd === null || tally.cwd === '' ? null : editorLink(tally.cwd),
   };
 }
 
