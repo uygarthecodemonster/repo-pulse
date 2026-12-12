@@ -1,0 +1,96 @@
+import type { Action, DoneKind, FeedKind, MovingKind, NeedKind } from '@repo-pulse/shared';
+import {
+  ArrowUpFromLine,
+  ArrowUpRight,
+  Check,
+  CircleCheck,
+  CircleDot,
+  CodeXml,
+  Copy,
+  Eye,
+  FilePenLine,
+  GitBranch,
+  GitCommitHorizontal,
+  GitCompareArrows,
+  GitMerge,
+  GitPullRequest,
+  GitPullRequestClosed,
+  GitPullRequestDraft,
+  Hourglass,
+  KeyRound,
+  MessageSquare,
+  MessageSquareText,
+  MessageSquareWarning,
+  Rocket,
+  SquareTerminal,
+  Users,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
+
+/*
+ * One icon per kind of thing, so that kind can be read without colour.
+ * All of them are Lucide's (ISC licence), at one size and one stroke.
+ */
+export const NEED_ICON: Record<NeedKind, LucideIcon> = {
+  secret: KeyRound,
+  'agent-waiting': SquareTerminal,
+  'review-requested': Eye,
+  'checks-failing': Workflow,
+  conflict: GitCompareArrows,
+  'changes-requested': MessageSquareWarning,
+  'unanswered-comment': MessageSquare,
+  unpushed: ArrowUpFromLine,
+  uncommitted: FilePenLine,
+  'ci-failing': Workflow,
+  'stale-pr': Hourglass,
+};
+
+export const MOVING_ICON: Record<MovingKind, LucideIcon> = {
+  'agent-working': SquareTerminal,
+  'ci-running': Workflow,
+  'ready-to-merge': GitMerge,
+  'in-review': Users,
+  draft: GitPullRequestDraft,
+  branch: GitBranch,
+};
+
+export const DONE_ICON: Record<DoneKind, LucideIcon> = {
+  merged: GitMerge,
+  reviewed: Eye,
+  resolved: Check,
+  released: Rocket,
+  closed: CircleDot,
+};
+
+export const FEED_ICON: Record<FeedKind, LucideIcon> = {
+  push: GitCommitHorizontal,
+  'pr-opened': GitPullRequest,
+  'pr-merged': GitMerge,
+  'pr-closed': GitPullRequestClosed,
+  'issue-opened': CircleDot,
+  'issue-closed': CircleCheck,
+  comment: MessageSquare,
+  review: Eye,
+  'review-comment': MessageSquareText,
+  release: Rocket,
+  ci: Workflow,
+};
+
+/** How an action is carried out: a link out, a command on the clipboard, or the editor. */
+export const ACTION_ICON: Record<Action['method'], LucideIcon> = {
+  link: ArrowUpRight,
+  copy: Copy,
+  editor: CodeXml,
+};
+
+export interface IconProps {
+  icon: LucideIcon;
+  size?: number;
+  className?: string;
+}
+
+/** A utility icon. It is decoration beside a label, so it is hidden from screen readers. */
+export function Icon({ icon: Shape, size = 16, className }: IconProps) {
+  return <Shape size={size} strokeWidth={1.75} aria-hidden className={className} />;
+}

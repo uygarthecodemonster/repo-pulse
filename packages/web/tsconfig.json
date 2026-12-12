@@ -7,6 +7,8 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
+    // Components pass optional props on as they got them, which may be `undefined`.
+    "exactOptionalPropertyTypes": false,
     "types": ["vite/client"],
     "paths": { "@repo-pulse/shared": ["../shared/src/index.ts"] }
   },
