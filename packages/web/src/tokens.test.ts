@@ -1,13 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import css from './tokens.css?raw';
 
 /*
  * DIRECTION.md promises a contrast for every pair of colours that can meet.
  * This reads the tokens as the page gets them and checks each promise with
  * the WCAG 2 formula, in both themes.
  */
-const css = readFileSync(fileURLToPath(new URL('./tokens.css', import.meta.url)), 'utf8');
 
 type Theme = 'light' | 'dark';
 const tokens: Record<Theme, Record<string, string>> = { light: {}, dark: {} };
