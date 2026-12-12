@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import type { Config, LiveEvent } from '@repo-pulse/shared';
+import { trackNeeds } from './data/track-needs.js';
 import { databaseFile, openDatabase } from './db/open.js';
 import { LAST_SYNC_KEY, readSyncState, writeSyncState } from './db/sync-state.js';
 import { GitHubSession } from './github/session.js';
@@ -70,6 +71,8 @@ export async function startServer({
     db.close();
     throw error;
   }
+  // Before the sync starts, so that the first thing it changes is compared with what was there.
+  const stopTracking = trackNeeds({ db, bus, ...(onError && { onError }) });
   scheduler.start();
 
   return {
@@ -77,6 +80,7 @@ export async function startServer({
     scheduler,
     close: async () => {
       scheduler.stop();
+      stopTracking();
       await running.close();
       // A sync that is still running finishes against a closed cache and fails quietly.
       db.close();
