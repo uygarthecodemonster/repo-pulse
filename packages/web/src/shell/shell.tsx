@@ -2,6 +2,7 @@ import { Menu as MenuIcon, Monitor, Moon, Sun, type LucideIcon } from 'lucide-re
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { cn } from '../lib/cn';
+import { useAppBadge } from '../lib/badge';
 import { useNeedNotifications } from '../lib/notify';
 import {
   setCalm,
@@ -94,6 +95,7 @@ export function Shell({ views, tools }: ShellProps) {
   };
   useShellKeys(views, showHelp);
   useNeedNotifications();
+  useAppBadge();
   return (
     <>
       <a
