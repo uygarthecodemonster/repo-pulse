@@ -207,9 +207,9 @@ The neutrals are in [section 5](#5-the-chosen-direction).
 #### Data colours
 
 - **Progress pictures** (P5) use the `done` teal only, with kinds of mark told apart by shape and fill.
-- **Commit heatmap (Statistics):** five levels in a single blue hue. The empty cell is `bg-inset`, not the lightest blue. Light: `#BDD7F9`, `#80ADED`, `#3D7BDB`, `#1545A2`, darkest is most. Dark: `#233C69`, `#3860AC`, `#5D91E7`, `#A2CAFE`, lightest is most (Carbon and Primer, R5, R9). Blue is used because it is the safest hue and because green here would read as "passing".
-- **Chart series:** at most five named series plus a grey "Other". In order: blue, amber, teal, orange-red, steel. Light: `#2C6CD6`, `#AE7102`, `#006966`, `#BC0002`, `#3B4D6E`, other `#A2A5AA`. Dark: `#719CF5`, `#F5B845`, `#6FE1D7`, `#ED5E37`, `#C0D3EB`, other `#616368`. Each named series reaches 3:1 on its surface. Where a chart has one series, it uses the text colour or blue, not a rainbow.
-- **Added and removed lines:** blue for added and orange-red for removed, mirrored around a zero line so position carries the sign, with `+` and `−` on the values (R5).
+- **Commit heatmap (Statistics):** five levels in a single blue hue. The empty cell is `bg-inset`, not the lightest blue. Light: `#89B3F1`, `#568FE3`, `#236BCF`, `#01489F`, darkest is most. Dark: `#2D5289`, `#366DBE`, `#5492EC`, `#96C0FE`, lightest is most (Carbon and Primer, R5, R9). The steps are even in lightness and the lowest level reaches 2:1 on its surface, so a day with one commit is not mistaken for an empty one. Blue is used because it is the safest hue and because green here would read as "passing".
+- **Chart series:** one named series, blue (`#2C6CD6` light, `#6095FA` dark), and a grey for everything else (`#85888E` light, `#7B7E84` dark). Both reach 3:1 on their surface. A chart that compares repositories repeats one small chart per repository in the same hue instead of giving each a colour. The state colours are never a series: an amber, teal or red bar would read as a warning, a pass or a failure. A categorical palette is added only when a chart needs one, and it must avoid the state hues and pass a colour-vision check.
+- **Added and removed lines:** blue for added above a zero line, grey for removed below it, so position carries the sign, with `+` and `−` on the values (R5). Never red and green.
 
 ### Typography
 
@@ -394,7 +394,7 @@ Each rule is checkable against a screenshot or the source. Rules marked "changed
 | 19 | (changed) A pie, donut, gauge or closing ring | Length and position for amounts; pips for small counts |
 | 20 | Gradient area fills, 3D, or a detached legend | Flat marks with direct labels |
 | 21 | A chart without the question it answers above it | A question as the title, or a table |
-| 22 | Red against green to mean removed and added | Orange-red against blue, mirrored around zero |
+| 22 | Red against green to mean removed and added | Blue above a zero line and grey below it, with `+` and `−` on the values |
 | 23 | Animation on a keyboard action | Instant for the keyboard |
 | 24 | Hover lift, scale or entrance animation; `transition: all` | A background change on hover |
 | 25 | A spinner for a view, or any indicator for a local read | A layout-matching skeleton on first sync only |

@@ -47,7 +47,7 @@ function lowest(theme: Theme, fronts: string[], backs: string[]): number {
 describe('the tokens', () => {
   it('are all read from the file', () => {
     expect(Object.keys(tokens.light)).toHaveLength(Object.keys(tokens.dark).length);
-    expect(Object.keys(tokens.light).length).toBeGreaterThanOrEqual(35);
+    expect(Object.keys(tokens.light).length).toBeGreaterThanOrEqual(30);
   });
 
   describe.each(THEMES)('in the %s theme', (theme) => {
@@ -93,9 +93,22 @@ describe('the tokens', () => {
       expect(lowest(theme, ['on-accent'], ['accent'])).toBeGreaterThanOrEqual(4.5);
     });
 
-    it('give every named chart series at least 3:1 on the surfaces charts sit on', () => {
-      const series = [1, 2, 3, 4, 5].map((index) => `series-${index}`);
-      expect(lowest(theme, series, ['bg', 'bg-surface'])).toBeGreaterThanOrEqual(3);
+    it('give the chart series, and the grey for everything else, at least 3:1 on the surfaces charts sit on', () => {
+      expect(
+        lowest(theme, ['series-1', 'series-other'], ['bg', 'bg-surface']),
+      ).toBeGreaterThanOrEqual(3);
+    });
+
+    it('keep the state colours out of the charts', () => {
+      const states = ['st-ok', 'st-warn', 'st-fail'].map((name) => tokens[theme][name]);
+      for (const name of ['series-1', 'series-other', 'heat-1', 'heat-2', 'heat-3', 'heat-4']) {
+        expect(tokens[theme][name]).toBeDefined();
+        expect(states).not.toContain(tokens[theme][name]);
+      }
+    });
+
+    it('make the lowest level of the heatmap visible on its surface', () => {
+      expect(lowest(theme, ['heat-1'], ['bg', 'bg-surface'])).toBeGreaterThanOrEqual(2);
     });
 
     it('order the heatmap so that more is further from the empty cell', () => {

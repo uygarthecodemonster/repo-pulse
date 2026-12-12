@@ -73,18 +73,17 @@
   );
 
   /* Commit heatmap: one blue hue. In light the darkest is the most, in dark the lightest. */
-  --heat-1: light-dark(#bdd7f9, #233c69);
-  --heat-2: light-dark(#80aded, #3860ac);
-  --heat-3: light-dark(#3d7bdb, #5d91e7);
-  --heat-4: light-dark(#1545a2, #a2cafe);
+  --heat-1: light-dark(#89b3f1, #2d5289);
+  --heat-2: light-dark(#568fe3, #366dbe);
+  --heat-3: light-dark(#236bcf, #5492ec);
+  --heat-4: light-dark(#01489f, #96c0fe);
 
-  /* Chart series, in order: blue, amber, teal, orange-red, steel, and grey for the rest. */
-  --series-1: light-dark(#2c6cd6, #719cf5);
-  --series-2: light-dark(#ae7102, #f5b845);
-  --series-3: light-dark(#006966, #6fe1d7);
-  --series-4: light-dark(#bc0002, #ed5e37);
-  --series-5: light-dark(#3b4d6e, #c0d3eb);
-  --series-other: light-dark(#a2a5aa, #616368);
+  /*
+   * Charts have one named series, blue, and a grey for everything else. The
+   * state colours are never a series: a red bar would read as a failure.
+   */
+  --series-1: light-dark(#2c6cd6, #6095fa);
+  --series-other: light-dark(#85888e, #7b7e84);
 
   /* Shadows, on floating layers only. In dark a ring carries what the shadow cannot. */
   --elevation-popover:
