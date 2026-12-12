@@ -1,7 +1,7 @@
 /*
- * Tokens and resets every mockup direction shares. These are the parts of
+ * Tokens and resets every concept shares. These are the parts of
  * DIRECTION.md that do not vary: state colours, scales, motion, focus.
- * Each direction adds its own neutrals, accent, typeface and layout.
+ * Each concept adds its own neutrals, accent, typeface and layout.
  */
 
 /* ---- Fonts: open licence, self-hosted, Latin subset ---- */
@@ -157,6 +157,27 @@ kbd {
 .palette-list li[aria-selected='true'] { background: var(--bg-selected); }
 .palette-hint { display: inline-flex; align-items: center; gap: var(--s-4); color: var(--fg-muted); font-size: var(--text-xs); flex: none; }
 .palette-empty { color: var(--fg-muted); cursor: default; }
+
+/* ---- Toast: confirms an action in one line. A floating layer. ---- */
+.toast {
+  position: fixed; left: 50%; bottom: var(--s-24); z-index: 60;
+  display: flex; align-items: center; gap: var(--s-8);
+  max-width: calc(100vw - 32px); padding: var(--s-8) var(--s-16);
+  background: var(--fg); color: var(--bg-surface);
+  border-radius: var(--r-8); box-shadow: var(--shadow-popover);
+  font-size: var(--text-sm); line-height: var(--lh-sm);
+  transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+  transition: opacity var(--duration-base) var(--ease-standard), transform var(--duration-base) var(--ease-standard);
+}
+.toast[data-show='true'] { opacity: 1; transform: translate(-50%, 0); }
+.toast .icon { color: inherit; }
+.toast span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- The three states of work, and three levels of urgency ---- */
+:root {
+  --needs: var(--st-fail); --moving: var(--st-run); --done: var(--st-ok);
+  --urg-now: var(--st-fail); --urg-soon: var(--st-warn); --urg-later: var(--st-none);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

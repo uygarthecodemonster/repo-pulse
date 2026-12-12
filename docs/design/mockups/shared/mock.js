@@ -1,10 +1,11 @@
 /*
- * Helpers shared by every mockup direction: theme, routing between the two
- * mocked views, status glyphs, sparklines and list keyboard navigation.
+ * Helpers shared by every concept: theme, status glyphs, sparklines, the
+ * icon for each kind of item, running an item's action, toasts, keyboard
+ * navigation and the command palette.
  *
- * Each direction supplies its own markup and CSS. Nothing in here decides
- * how a direction looks, except the status glyph shapes, which are fixed on
- * purpose: status has to be readable by shape alone, in every direction.
+ * Each concept supplies its own markup and CSS. Nothing in here decides how
+ * a concept looks, except the status glyph shapes, which are fixed on
+ * purpose: status has to be readable by shape alone, in every concept.
  */
 (function () {
   /* ---- Theme: ?theme=light|dark wins, then the saved choice, then the OS. ---- */
@@ -90,78 +91,130 @@
   const healthWord = (score) => (score >= 80 ? 'Healthy' : score >= 60 ? 'Needs care' : 'At risk');
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  /* ---- Routing between the two mocked views: #home and #repos ---- */
-  const views = ['home', 'repos'];
-  function currentView() {
-    const v = location.hash.replace('#', '');
-    return views.includes(v) ? v : 'home';
-  }
-  function startRouter(render) {
-    const go = () => {
-      const v = currentView();
-      document.body.dataset.view = v;
-      document.querySelectorAll('[data-nav]').forEach((a) => {
-        if (a.dataset.nav === v) a.setAttribute('aria-current', 'page');
-        else a.removeAttribute('aria-current');
-      });
-      render(v);
-    };
-    addEventListener('hashchange', go);
-    go();
+  /* ---- One icon per kind of item, so kind is readable without colour ---- */
+  const KIND_ICON = {
+    'secret': 'key-round', 'agent-waiting': 'square-terminal', 'review-requested': 'eye',
+    'checks-failing': 'workflow', 'conflict': 'git-compare-arrows', 'unanswered': 'message-square',
+    'unpushed': 'arrow-up-from-line', 'uncommitted': 'file-pen-line', 'ci-default': 'workflow',
+    'stale-pr': 'hourglass',
+    'agent': 'square-terminal', 'ci': 'workflow', 'ready': 'git-merge', 'in-review': 'users',
+    'branch': 'git-branch', 'draft': 'git-pull-request-draft',
+    'merged': 'git-merge', 'resolved': 'check', 'review': 'eye', 'release': 'rocket', 'closed': 'circle-dot',
+  };
+  const HOW_ICON = { link: 'arrow-up-right', copy: 'copy', editor: 'code-xml', terminal: 'terminal' };
+  const kindIcon = (kind, opts) => window.icon(KIND_ICON[kind] || 'circle-dot', opts);
+  const howIcon = (how, opts) => window.icon(HOW_ICON[how] || 'arrow-up-right', opts);
+  const URGENCY_WORD = { now: 'Now', soon: 'Soon', later: 'Can wait' };
+
+  /* ---- Demo state: ?clear=1 shows the page with nothing needing the user ---- */
+  if (params.get('clear') && window.DEMO) {
+    window.DEMO.needs = [];
+    window.DEMO.repos.forEach((r) => {
+      if (r.needs) r.health = { score: 90, reasons: ['Nothing open for you'] };
+      r.needs = 0;
+      if (r.agent === 'waiting') r.agent = 'working';
+    });
   }
 
-  /* ---- Keyboard: j/k move through rows, g then h/r switch view, t theme ---- */
+  /* ---- Toast: one line, bottom centre, replaces the previous one ---- */
+  let toastTimer = null;
+  function toast(html) {
+    let el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.innerHTML = html;
+    el.dataset.show = 'true';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.dataset.show = 'false'; }, 2600);
+  }
+
+  /* ---- Actions. The product never writes to GitHub: an action is a deep
+     link, a command on the clipboard, or a local open. In the mockup a link
+     only says where it would go. ---- */
+  function perform(a) {
+    if (!a) return;
+    if (a.how === 'copy') {
+      const done = () => toast(window.icon('check', { size: 14 }) + '<span>Copied <span class="mono">' + esc(a.target) + '</span></span>');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.target).then(done, done);
+      else done();
+    } else if (a.how === 'link') {
+      toast('<span>Mockup: would open <span class="mono">' + esc(a.target.replace('https://', '')) + '</span></span>');
+    } else if (a.how === 'editor') {
+      toast('<span>Mockup: would open <span class="mono">' + esc(a.target) + '</span> in your editor</span>');
+    } else {
+      toast('<span>Mockup: would bring up <span class="mono">' + esc(a.target) + '</span></span>');
+    }
+  }
+  function findAction(ref) {
+    const D = window.DEMO;
+    const [id, which] = ref.split(':');
+    const n = D.needs.find((x) => x.id === id);
+    if (!n) return null;
+    return which === 'p' ? n.primary : n.more[Number(which)];
+  }
+  /* Any element with data-act="n3:p" (primary) or "n3:0" (first extra) runs it. */
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    e.stopPropagation();
+    perform(findAction(b.dataset.act));
+  });
+
+  /* ---- Live clock: "synced 12s ago" counts up and wraps at a sync. ---- */
+  function startClock() {
+    let s = window.DEMO.sync.lastSyncSecondsAgo;
+    const paint = () => document.querySelectorAll('[data-sync]').forEach((el) => { el.textContent = s + 's ago'; });
+    paint();
+    setInterval(() => { s = s >= 29 ? 0 : s + 1; paint(); }, 1000);
+  }
+
+  /* ---- Keyboard: j/k move through items, Enter runs the item's action ---- */
   function startKeys(onSelect) {
-    let chord = null;
+    const select = (row, scroll) => {
+      document.querySelectorAll('[data-row]').forEach((r) => r.setAttribute('aria-selected', 'false'));
+      row.setAttribute('aria-selected', 'true');
+      if (scroll) row.scrollIntoView({ block: 'nearest' });
+      if (onSelect) onSelect(row);
+    };
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
-      const rows = Array.from(document.querySelectorAll('[data-row]')).filter((r) => r.offsetParent);
+      const rows = Array.from(document.querySelectorAll('[data-row]')).filter((r) => r.getClientRects().length);
       const cur = rows.findIndex((r) => r.getAttribute('aria-selected') === 'true');
-      const move = (to) => {
-        if (!rows.length) return;
-        const i = Math.max(0, Math.min(rows.length - 1, to));
-        rows.forEach((r) => r.setAttribute('aria-selected', 'false'));
-        rows[i].setAttribute('aria-selected', 'true');
-        rows[i].scrollIntoView({ block: 'nearest' });
-        if (onSelect) onSelect(rows[i]);
-      };
-      if (chord === 'g') {
-        chord = null;
-        if (e.key === 'h') location.hash = 'home';
-        if (e.key === 'r') location.hash = 'repos';
-        return;
-      }
-      if (e.key === 'g') { chord = 'g'; setTimeout(() => { chord = null; }, 900); return; }
+      const move = (to) => { if (rows.length) select(rows[Math.max(0, Math.min(rows.length - 1, to))], true); };
       if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(cur + 1); }
       if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(cur - 1); }
+      if (e.key === 'Enter' && cur >= 0 && document.activeElement.tagName !== 'BUTTON') {
+        const b = rows[cur].querySelector('[data-act]') || (rows[cur].dataset.act ? rows[cur] : null);
+        if (b) perform(findAction(b.dataset.act));
+      }
       if (e.key === 't') toggleTheme();
     });
     document.addEventListener('click', (e) => {
       const row = e.target.closest('[data-row]');
-      if (!row) return;
-      document.querySelectorAll('[data-row]').forEach((r) => r.setAttribute('aria-selected', 'false'));
-      row.setAttribute('aria-selected', 'true');
-      if (onSelect) onSelect(row);
+      if (row) select(row, false);
     });
+    return select;
   }
 
-  /* ---- Command palette: Ctrl or Cmd+K. Jumps to a view or a repository. ---- */
+  /* ---- Command palette: Ctrl or Cmd+K. Runs an action or finds a repository. ---- */
   function startPalette() {
     const D = window.DEMO;
-    const entries = [
-      { label: 'Needs you', hint: 'View', keys: ['G', 'H'], go: 'home' },
-      { label: 'Repositories', hint: 'View', keys: ['G', 'R'], go: 'repos' },
-      { label: 'Switch theme', hint: 'Action', keys: ['T'], run: toggleTheme },
-    ].concat(D.repos.map((r) => ({ label: fullName(r), hint: 'Repository', go: 'repos' })));
+    const entries = D.needs.map((n) => ({ label: n.primary.label + ': ' + n.title, hint: n.repo.split('/')[1], run: () => perform(n.primary) }))
+      .concat([{ label: 'Switch theme', hint: 'Action', keys: ['T'], run: toggleTheme }])
+      .concat(D.repos.map((r) => ({ label: fullName(r), hint: 'Repository', run: () => toast('<span>Mockup: would open the page for <span class="mono">' + esc(r.name) + '</span></span>') })));
 
     const root = document.createElement('div');
     root.className = 'palette-backdrop';
     root.hidden = true;
     root.innerHTML =
-      '<div class="palette" role="dialog" aria-modal="true" aria-label="Jump to">' +
-      '<input class="palette-input" type="text" placeholder="Jump to a view or repository" ' +
-      'aria-label="Jump to a view or repository" autocomplete="off" spellcheck="false">' +
+      '<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">' +
+      '<input class="palette-input" type="text" placeholder="Do something, or find a repository" ' +
+      'aria-label="Do something, or find a repository" autocomplete="off" spellcheck="false">' +
       '<ul class="palette-list" role="listbox"></ul></div>';
     document.body.appendChild(root);
     const input = root.querySelector('input');
@@ -177,7 +230,7 @@
       list.innerHTML = shown.length
         ? shown.map((e, i) =>
           '<li role="option" aria-selected="' + (i === active) + '" data-i="' + i + '">' +
-          '<span class="truncate">' + esc(e.label) + '</span><span class="palette-hint">' + e.hint +
+          '<span class="truncate">' + esc(e.label) + '</span><span class="palette-hint">' + esc(e.hint) +
           (e.keys ? ' ' + e.keys.map((k) => '<kbd>' + k + '</kbd>').join(' ') : '') + '</span></li>').join('')
         : '<li class="palette-empty">Nothing matches. Try a repository name.</li>';
     };
@@ -186,12 +239,7 @@
       opener = document.activeElement;
       root.hidden = false; input.value = ''; active = 0; draw(); input.focus();
     };
-    const choose = (e) => {
-      if (!e) return;
-      close();
-      if (e.run) e.run();
-      if (e.go) location.hash = e.go;
-    };
+    const choose = (e) => { if (!e) return; close(); e.run(); };
 
     input.addEventListener('input', () => { active = 0; draw(); });
     input.addEventListener('keydown', (ev) => {
@@ -214,8 +262,19 @@
     document.addEventListener('click', (ev) => { if (ev.target.closest('[data-palette]')) open(); });
   }
 
+  /* Counts every concept states the same way. */
+  function counts() {
+    const D = window.DEMO;
+    const by = (u) => D.needs.filter((n) => n.urgency === u).length;
+    return {
+      needs: D.needs.length, now: by('now'), soon: by('soon'), later: by('later'),
+      moving: D.inProgress.length, done: D.done.length,
+    };
+  }
+
   window.mock = {
     toggleTheme, glyph, spark, strip, fullName, healthKind, healthWord, esc,
-    currentView, startRouter, startKeys, startPalette,
+    kindIcon, howIcon, URGENCY_WORD, toast, perform, counts,
+    startClock, startKeys, startPalette,
   };
 })();
