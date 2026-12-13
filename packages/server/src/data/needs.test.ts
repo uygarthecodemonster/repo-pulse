@@ -175,6 +175,22 @@ describe('an agent waiting for the user', () => {
     expect(nowhere.more).toEqual([]);
   });
 
+  it('leads a team’s session that waits on its own to its mission, when there is a Conductor to link to', () => {
+    const mission = { id: 'm-1', agent: null, parent: null, name: 'helper', depth: null };
+    const page = 'http://127.0.0.1:3000/missions/m-1';
+    const marked = agent({ state: 'waiting', waitingSince: since, mission });
+    expect(only({ agents: [marked], missionLinks: new Map([['m-1', page]]) }).more).toEqual([
+      { label: 'Copy resume command', method: 'copy', target: 'claude --resume session-1' },
+      { label: 'Open mission', method: 'link', target: page },
+    ]);
+    // With no Conductor configured there is no page for it, and the user's own session has no mission.
+    expect(only({ agents: [marked], missionLinks: new Map() }).more).toEqual([
+      { label: 'Copy resume command', method: 'copy', target: 'claude --resume session-1' },
+    ]);
+    const own = agent({ state: 'waiting', waitingSince: since });
+    expect(only({ agents: [own], missionLinks: new Map([['m-1', page]]) }).more).toHaveLength(1);
+  });
+
   it('is not a need while the agent works, is done, or went quiet', () => {
     expect(
       needs({

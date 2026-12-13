@@ -192,7 +192,12 @@ describe('loadOverview', () => {
       );
       seedConductor(db, {
         readAt,
-        missions: [mission('m-1', readAt, { repo: 'rowan-vale/atlas-cli' })],
+        missions: [
+          mission('m-1', readAt, {
+            repo: 'rowan-vale/atlas-cli',
+            link: `${CONDUCTOR_URL}/missions/m-1?tab=team`,
+          }),
+        ],
       });
       return loadOverview(db, options);
     };
@@ -210,6 +215,20 @@ describe('loadOverview', () => {
     expect(stale.moving.map((item) => item.id).sort()).toEqual([
       'agent-working:busy',
       'agent-working:elsewhere',
+    ]);
+    // Each still leads to its mission in Conductor: by the link Conductor gave it, else its fixed page.
+    expect(stale.needs[0]?.more).toContainEqual({
+      label: 'Open mission',
+      method: 'link',
+      target: `${CONDUCTOR_URL}/missions/m-1?tab=team`,
+    });
+    expect(
+      stale.moving
+        .map((item) => [item.id, item.url])
+        .sort(([a], [b]) => String(a).localeCompare(String(b))),
+    ).toEqual([
+      ['agent-working:busy', `${CONDUCTOR_URL}/missions/m-1?tab=team`],
+      ['agent-working:elsewhere', `${CONDUCTOR_URL}/missions/m-unknown`],
     ]);
   });
 

@@ -17,8 +17,8 @@ import { saveCommits } from '../github/commit-store.js';
 import { replaceRepos } from '../github/repo-store.js';
 import { saveWork } from '../github/work-store.js';
 import { isLive, LIVE_FOR_MS } from './conductor.js';
-import { clone, daysAgo, NOW, pr, repo } from './data.test-support.js';
-import { loadNeeds, loadNeedsList } from './load-needs.js';
+import { agent, clone, daysAgo, NOW, pr, repo } from './data.test-support.js';
+import { loadMissionLinks, loadNeeds, loadNeedsList } from './load-needs.js';
 
 const MINUTE = 60_000;
 const at = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE).toISOString();
@@ -133,6 +133,33 @@ describe('what Conductor waits for, from the cache', () => {
     const list = loadNeedsList(db, NOW, 'tidewater/harbor-api', 'UTC');
     expect(list.needs).toEqual([]);
     expect(list.hidden.map((entry) => entry.need.id)).toEqual(['mission-waiting:m-1']);
+    db.close();
+  });
+});
+
+describe('the mission a team’s session leads to, from the cache', () => {
+  const marked = (id: string) =>
+    agent({ id, mission: { id, agent: null, parent: null, name: null, depth: null } });
+
+  it('is the page Conductor gave the mission, else its fixed page, live or not', () => {
+    const readAt = at(-10);
+    const db = cache(readAt, 'not-running', {
+      missions: [mission('m-1', readAt, { link: `${CONDUCTOR_URL}/missions/m-1?tab=team` })],
+    });
+    expect([...loadMissionLinks(db, [marked('m-1'), marked('m-9'), agent()])]).toEqual([
+      ['m-1', `${CONDUCTOR_URL}/missions/m-1?tab=team`],
+      ['m-9', `${CONDUCTOR_URL}/missions/m-9`],
+    ]);
+    // Until the Conductor at another address is read, what the cache holds may be another's.
+    const config = defaultConfig();
+    config.conductor.url = 'http://127.0.0.1:3999';
+    writeConfigView(db, configView(config), NOW);
+    expect([...loadMissionLinks(db, [marked('m-1')])]).toEqual([
+      ['m-1', 'http://127.0.0.1:3999/missions/m-1'],
+    ]);
+    // With no Conductor configured, nothing links to it.
+    db.prepare("DELETE FROM sync_state WHERE key = 'config.view'").run();
+    expect(loadMissionLinks(db, [marked('m-1')]).size).toBe(0);
     db.close();
   });
 });

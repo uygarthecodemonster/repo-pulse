@@ -17,7 +17,7 @@ import { splitHandled } from './handled.js';
 import { projectKey } from './last-activity.js';
 import { loadAside } from './load-aside.js';
 import { buildMoving } from './moving.js';
-import { cachedViewer, loadAgentSessions, loadNeeds } from './load-needs.js';
+import { cachedViewer, loadAgentSessions, loadMissionLinks, loadNeeds } from './load-needs.js';
 import { listCleared } from './need-log.js';
 
 export { cachedViewer, loadNeeds, loadNeedsList } from './load-needs.js';
@@ -59,7 +59,16 @@ export function loadOverview(
       ? []
       : findMissions(db, { states: OPEN_MISSION_STATES }).filter((mission) => !mission.gone);
   const conductor = live === null ? null : { ...live, missions: open };
-  const moving = buildMoving({ pullRequests, clones, runs, needs: all, agents, conductor, now });
+  const moving = buildMoving({
+    pullRequests,
+    clones,
+    runs,
+    needs: all,
+    agents,
+    missionLinks: loadMissionLinks(db, agents),
+    conductor,
+    now,
+  });
   // Only a team shown at work counts its agents: a held one, or one waiting for the user, is not at work.
   const atWork = new Set(
     moving.filter((item) => item.kind === 'mission-running').map((item) => item.id),

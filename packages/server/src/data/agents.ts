@@ -11,6 +11,7 @@ import type {
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
 import type { Span } from '../claude/tally.js';
+import { linkOr, PAGES } from '../conductor/links.js';
 import {
   allSessions,
   describeSessions,
@@ -225,6 +226,7 @@ export function buildAgents({
             killed: conductor.status.killed,
             budgets: conductor.budgets,
             usage: conductor.usage,
+            link: linkOr(null, conductor.url, PAGES.front()),
           },
     weeks,
     timeline: {

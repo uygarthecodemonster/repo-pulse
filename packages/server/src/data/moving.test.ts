@@ -65,6 +65,21 @@ describe('agents at work', () => {
     });
     expect(moving({ agents: [agent({ branch: null })] })[0]?.title).toBe('Agent at work');
   });
+
+  it('lead to their mission in Conductor when they are a team’s, shown with the user’s own', () => {
+    const mark = { id: 'm-1', agent: null, parent: null, name: 'helper', depth: null };
+    const page = 'http://127.0.0.1:3000/missions/m-1';
+    const items = moving({
+      agents: [agent({ id: 'team', mission: mark }), agent({ id: 'own' })],
+      missionLinks: new Map([['m-1', page]]),
+    });
+    expect(items.map((item) => [item.id, item.url])).toEqual([
+      ['agent-working:own', null],
+      ['agent-working:team', page],
+    ]);
+    // With no Conductor to link to, there is no page for it.
+    expect(moving({ agents: [agent({ mission: mark })] })[0]?.url).toBeNull();
+  });
 });
 
 describe('a running workflow', () => {

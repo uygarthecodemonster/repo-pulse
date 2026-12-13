@@ -150,6 +150,7 @@ describe('startFakeConductor', () => {
   it('shows a plain page for each address Conductor links to, which cannot be framed', async () => {
     const fake = await conductor();
     const pages: [string, string, string[]][] = [
+      ['/', 'Front page', []],
       ['/attention', 'Waiting for you', []],
       ['/attention/ap-118', 'Waiting for you', ['ap-118']],
       ['/missions/m-4c1e', 'Mission', ['m-4c1e']],

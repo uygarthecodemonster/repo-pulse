@@ -43,10 +43,13 @@ export function resolveLink(raw: unknown, base: string): string | null {
 
 /**
  * The fixed addresses of Conductor's pages (contract §5.3), for an object
- * that came without a usable link. The ids are checked before they get
- * here, so they need no escaping.
+ * that came without a usable link, and its front page, for what is
+ * Conductor's own and no object's: its budgets and its hold. The
+ * configured address is Conductor's origin, so its front page is the root.
+ * The ids are checked before they get here, so they need no escaping.
  */
 export const PAGES = {
+  front: (): string => '/',
   attention: (id: string): string => `/attention/${id}`,
   mission: (id: string): string => `/missions/${id}`,
   agent: (mission: string, agent: string): string => `/missions/${mission}/agents/${agent}`,

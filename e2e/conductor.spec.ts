@@ -220,6 +220,10 @@ test.describe('Conductor in the demo', () => {
     await expect(
       teams.getByText(/^Conductor: today \$4\.20 of \$25\.00 \(estimated\) · /),
     ).toBeVisible();
+    // What Conductor says of itself leads to its front page.
+    const front = teams.getByRole('link', { name: 'Open Conductor' });
+    await expect(front).toHaveAttribute('href', `${origin}/`);
+    await checkStandInPage(await follow(front), 'Front page', []);
 
     const team = teams.getByRole('article', { name: 'Payments retry' });
     await expect(team.getByRole('list', { name: 'Budgets' }).getByRole('listitem')).toHaveText([

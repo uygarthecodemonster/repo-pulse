@@ -138,9 +138,13 @@ function decoded(text: string): string {
   }
 }
 
-/** The kind of page and what it shows for one of the addresses Conductor links to (contract §3, §5.3), or null. */
+/**
+ * The kind of page and what it shows for one of the addresses Conductor
+ * links to (contract §3, §5.3), or for its front page, or null.
+ */
 function pageFor(url: URL): string | null {
   const path = url.pathname;
+  if (path === '/') return page('Front page', []);
   if (path === '/attention') return page('Waiting for you', []);
   if (path === '/missions/new') {
     const fields = ['repo', 'task', 'source', 'ref'] as const;

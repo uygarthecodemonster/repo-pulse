@@ -142,6 +142,9 @@ export interface AgentTimelineRow {
  */
 export type SwarmAgentState = AgentState | 'idle';
 
+/** The pages of Conductor's an agent of a team can link to. */
+export type SwarmAgentLink = 'agent' | 'mission';
+
 /** One agent of a team, in its place in the tree. */
 export interface SwarmAgent {
   id: string;
@@ -159,8 +162,15 @@ export interface SwarmAgent {
   spendUsd: number | null;
   /** The Claude Code session it runs in, when known. */
   session: string | null;
-  /** Its page in Conductor, or null when there is no Conductor to link to. */
+  /** Where it opens in Conductor, or null when there is no Conductor to link to. */
   link: string | null;
+  /**
+   * Which of Conductor's pages `link` is: the agent's own, or its mission's
+   * for an agent no mark gave an id to (only its worktree's path named its
+   * team, or the hook had no valid agent id), so that its row still leads
+   * into Conductor.
+   */
+  linkTo: SwarmAgentLink;
 }
 
 /**
@@ -233,6 +243,8 @@ export interface AgentsConductor {
   /** Its own budgets, over all missions. */
   budgets: ConductorBudget[];
   usage: UsageSource[];
+  /** Conductor's front page, at the configured address: where its budgets and its hold are seen to. */
+  link: string;
 }
 
 /** `GET /api/v1/agents`: what the user's coding agents are doing and have done. */

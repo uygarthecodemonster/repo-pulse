@@ -10,7 +10,9 @@ import {
 } from '@repo-pulse/shared';
 import { listAgentEvents } from '../claude/live-store.js';
 import { listSessions, listSessionsById } from '../claude/session-store.js';
+import { linkOr, PAGES } from '../conductor/links.js';
 import { listMarks } from '../conductor/marks.js';
+import { readConductorStatus } from '../conductor/status.js';
 import { findMissions, getTree, listAttention } from '../conductor/store.js';
 import { neglectEntry } from '../config/schema.js';
 import { readConfigView } from '../config/view.js';
@@ -67,6 +69,33 @@ export function loadAgentSessions(
     keep: (session) => !isClaimed(session, claiming),
     now,
   });
+}
+
+/**
+ * The page in Conductor of each mission these sessions are marked for, by
+ * its id: the link Conductor gave the mission, else its fixed page
+ * (contract §5.3). A team's session that is shown with the user's own,
+ * while its team does not speak for it, still leads into Conductor this
+ * way. None while Conductor is off. Until the Conductor at the configured
+ * address was read, what the cache holds may be another's, so then only
+ * the fixed pages are used.
+ */
+export function loadMissionLinks(
+  db: DatabaseSync,
+  sessions: readonly AgentSession[],
+): ReadonlyMap<string, string> {
+  const ids = [...new Set(sessions.flatMap((session) => session.mission?.id ?? []))];
+  if (ids.length === 0) return new Map();
+  const { url } = readConfigView(db).conductor;
+  const { state } = readConductorStatus(db, url);
+  if (state === 'off') return new Map();
+  const given = new Map(
+    (state === 'connecting' ? [] : findMissions(db, { ids })).map((mission) => [
+      mission.id,
+      mission.link,
+    ]),
+  );
+  return new Map(ids.map((id) => [id, given.get(id) ?? linkOr(null, url, PAGES.mission(id))]));
 }
 
 /**
@@ -167,12 +196,14 @@ function loadQuiet(db: DatabaseSync, now: Date, timeZone: string): QuietInput | 
 export function loadNeeds(db: DatabaseSync, now: Date, timeZone: string): NeedItem[] {
   const clones = listClones(db);
   const repos = listRepos(db);
+  const agents = loadWaitingAgents(db, now, clones, repos);
   return buildNeeds({
     viewer: cachedViewer(db),
     pullRequests: listPullRequests(db, { state: 'open' }),
     issues: listIssues(db, { state: 'open' }),
     clones,
-    agents: loadWaitingAgents(db, now, clones, repos),
+    agents,
+    missionLinks: loadMissionLinks(db, agents),
     findings: describeChecks(listChecks(db), clones),
     repos,
     runs: listRuns(db),

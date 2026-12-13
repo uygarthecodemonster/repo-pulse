@@ -143,6 +143,7 @@ export function teamAgent(id: string, changes: Partial<SwarmAgent> = {}): SwarmA
     spendUsd: null,
     session: null,
     link: `${CONDUCTOR}/missions/m-1/agents/${id}`,
+    linkTo: 'agent',
     ...changes,
   };
 }
@@ -207,6 +208,7 @@ export function conductor(changes: Partial<AgentsConductor> = {}): AgentsConduct
     killed: false,
     budgets: [{ name: 'spendUsd', used: 4.2, limit: 25, estimated: true }],
     usage: [{ name: 'Claude plan', usedShare: 0.62, resetsAt: ago(-60) }],
+    link: `${CONDUCTOR}/`,
     ...changes,
   };
 }

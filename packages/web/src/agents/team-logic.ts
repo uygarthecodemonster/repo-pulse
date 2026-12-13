@@ -7,6 +7,7 @@ import {
   type MissionBudgets,
   type Swarm,
   type SwarmAgent,
+  type SwarmAgentLink,
   type SwarmAgentState,
   unclaimedSessions,
 } from '@repo-pulse/shared';
@@ -299,6 +300,25 @@ export function waitingTeams(swarms: readonly Swarm[]): Swarm[] {
 export function waitingSessions(agents: Pick<Agents, 'sessions' | 'swarms'>): AgentSession[] {
   return unclaimedSessions(agents).filter((session) => session.state === 'waiting');
 }
+
+/**
+ * The team a session works for, as its marks say: for a session of a team
+ * that is shown with the user's own, so it still leads to its mission in
+ * Conductor. Undefined for the user's own sessions.
+ */
+export function teamOf(session: AgentSession, swarms: readonly Swarm[]): Swarm | undefined {
+  const id = session.mission?.id;
+  return id === undefined ? undefined : swarms.find((swarm) => swarm.id === id);
+}
+
+/** What an agent's link into Conductor says, and the name a screen reader gives it, by the page it opens. */
+export const AGENT_LINK_WORDS: Record<
+  SwarmAgentLink,
+  { word: string; name: (agent: string) => string }
+> = {
+  agent: { word: 'Open agent', name: (agent) => `Open agent ${agent}` },
+  mission: { word: 'Open mission', name: (agent) => `Open mission of ${agent}` },
+};
 
 /** Whether the page has teams to show: some of late, or a Conductor that is connected and says how it stands. */
 export function showsTeams(agents: Pick<Agents, 'swarms' | 'conductor'>): boolean {

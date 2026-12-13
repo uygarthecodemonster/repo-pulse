@@ -9,7 +9,7 @@ import {
 } from '@repo-pulse/shared';
 import type { StoredMission } from '../conductor/store.js';
 import { buildMissionMoving } from './mission-moving.js';
-import { cloneRepoId } from './needs.js';
+import { cloneRepoId, missionLinkOf } from './needs.js';
 
 /** What Conductor's teams are doing, while what it said is live. */
 export interface MovingConductor {
@@ -30,6 +30,8 @@ export interface MovingInput {
   needs: readonly NeedItem[];
   /** The sessions of coding agents, when there are any. Only the ones at work matter here. */
   agents?: readonly AgentSession[];
+  /** The page in Conductor of each mission a session is marked for, by its id, when there is a Conductor to link to. */
+  missionLinks?: ReadonlyMap<string, string>;
   /** Conductor's teams, or null while it is off or not live: then none of them moves. */
   conductor?: MovingConductor | null;
   now: Date;
@@ -53,6 +55,7 @@ export function buildMoving({
   runs,
   needs,
   agents = [],
+  missionLinks,
   conductor = null,
   now,
 }: MovingInput): MovingItem[] {
@@ -87,7 +90,8 @@ export function buildMoving({
       since: agent.activeSince,
       // An agent does not say how far along it is.
       progress: null,
-      url: null,
+      // A team's session shown with the user's own leads to its mission in Conductor.
+      url: missionLinkOf(agent, missionLinks),
       team: null,
     });
   }

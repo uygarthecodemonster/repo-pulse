@@ -15,7 +15,7 @@ import { Disc } from '../ui/disc';
 import { Glyph } from '../ui/glyph';
 import { Icon } from '../ui/icons';
 import { activeWords, restSummary, STATE, tokenWords } from './logic';
-import { teamAnchor, waitingWords } from './team-logic';
+import { teamAnchor, teamOf, waitingWords } from './team-logic';
 
 /** The command that makes a waiting session show up the moment it stops. */
 export const INSTALL_HOOKS = 'repo-pulse claude install-hooks';
@@ -26,6 +26,23 @@ export function sessionActions(session: AgentSession): Action[] {
   return session.editor === null
     ? [resume]
     : [{ label: 'Open in editor', method: 'editor', target: session.editor }, resume];
+}
+
+/**
+ * The way into Conductor for a session of one of its teams that is shown
+ * with the user's own: its mission's page. Nothing for the user's own
+ * sessions, or when there is no Conductor to link to.
+ */
+export function OpenMission({ team, compact = false }: { team?: Swarm; compact?: boolean }) {
+  if (team === undefined || team.link === null) return null;
+  return (
+    <ActionButton
+      action={{ label: 'Open mission', method: 'link', target: team.link }}
+      variant="quiet"
+      compact={compact}
+      name={`Open mission ${team.name}`}
+    />
+  );
 }
 
 /** Where a session works: its repository, as a link when there is a page for it, and its branch. */
@@ -58,10 +75,13 @@ export function facts(session: AgentSession): string {
 
 function WaitingCard({
   session,
+  team,
   fresh,
   now,
 }: {
   session: AgentSession;
+  /** The team it works for, when it is one of Conductor's. */
+  team: Swarm | undefined;
   fresh: boolean;
   now: Date;
 }) {
@@ -93,6 +113,7 @@ function WaitingCard({
           {more.map((action) => (
             <ActionButton key={action.label} action={action} variant="quiet" />
           ))}
+          <OpenMission team={team} />
         </div>
       </div>
     </li>
@@ -159,6 +180,8 @@ export interface LiveProps {
 export interface WaitingProps extends LiveProps {
   /** Conductor's teams that wait for the user, while it is live. */
   teams?: readonly Swarm[];
+  /** All of Conductor's teams, for the mission a session of one of them opens in Conductor. */
+  swarms?: readonly Swarm[];
 }
 
 /** What the lane says it holds: agents that stopped to ask, teams that wait, or both. */
@@ -169,7 +192,7 @@ export function waitingSummary(sessions: number, teams: number): string {
 }
 
 /** The sessions that stopped to ask, and the teams that wait. They come before everything else on the page. */
-export function WaitingLane({ sessions, teams = [], now }: WaitingProps) {
+export function WaitingLane({ sessions, teams = [], swarms = [], now }: WaitingProps) {
   const arrived = useArrivals([
     ...sessions.map((session) => session.id),
     ...teams.map((swarm) => `team:${swarm.id}`),
@@ -228,6 +251,7 @@ export function WaitingLane({ sessions, teams = [], now }: WaitingProps) {
           <WaitingCard
             key={session.id}
             session={session}
+            team={teamOf(session, swarms)}
             fresh={arrived.has(session.id)}
             now={now}
           />

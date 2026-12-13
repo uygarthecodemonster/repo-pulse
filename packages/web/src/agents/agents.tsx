@@ -118,7 +118,12 @@ function Body({ agents, now }: { agents: Agents; now: Date }) {
       {showsTeams(agents) ? (
         // A team that waits is among the first things on the page; the teams come before the user's own sessions at work.
         <>
-          <WaitingLane sessions={waiting} teams={waitingTeams(agents.swarms)} now={now} />
+          <WaitingLane
+            sessions={waiting}
+            teams={waitingTeams(agents.swarms)}
+            swarms={agents.swarms}
+            now={now}
+          />
           <Teams swarms={agents.swarms} conductor={agents.conductor} now={now} />
           <WorkingLane sessions={working} now={now} />
         </>

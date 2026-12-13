@@ -205,7 +205,10 @@ When it is not live, what was read is kept and shown with its age:
   and when ("Last known, from Conductor, 14:02").
 - Done keeps finished missions. That is history.
 - A team's sessions behave as ordinary agent sessions again, so an agent
-  that waits for you is never lost while Conductor is away.
+  that waits for you is never lost while Conductor is away. One that waits
+  is in Needs you, in the Agents view's Waiting lane and on its
+  repository's page; one at work is in Moving. Each still leads to its
+  mission in Conductor: "Open mission" beside it, or its title in Moving.
 
 When the last good read is more than a minute old, a need from Conductor
 says when it was read ("As of 14:02").
@@ -216,7 +219,9 @@ Each team gets a section under "Teams" in the Agents view. The section has
 the mission's state, its project, how many agents are done, its budgets as
 text with a thin bar, where the tree came from, and a link to the mission.
 Under it is the team as an outline: each agent with its state, its name,
-how long it ran, its spend and "Open agent".
+how long it ran, its spend and "Open agent". An agent whose marks give no
+id (only its folder named its team, or the hook had no valid agent id) has
+"Open mission" instead.
 
 The tree comes from the first of these that exists:
 
@@ -275,7 +280,9 @@ show as "Unknown": the file cannot say what they do now.
 - While Conductor is connected, a line above the teams gives its own
   budgets and how much of each usage window is used: "Conductor: today
   $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at
-  16:00".
+  16:00". While it is live, it also says when everything is on hold or the
+  kill switch was used. "Open Conductor" beside it goes to Conductor's front
+  page, the configured address.
 
 ### How a session is known to be a team's
 
@@ -443,8 +450,13 @@ repo-pulse reads leniently and sticks to these assumptions:
   rebuilt on the configured address. A link to Conductor's front page leads
   to no object, so it does not count. An object without a usable link gets
   its fixed page from contract §5.3 (`/attention/<id>`, `/missions/<id>`,
-  `/missions/<id>/agents/<agent>`, `/missions/<id>/result`). So every item
-  has a link, and it always goes to the Conductor you named.
+  `/missions/<id>/agents/<agent>`, `/missions/<id>/result`). An agent with
+  no id, and a team's session shown with your own, link to their mission's
+  page. Conductor's own line and hold link to its front page, `/` on the
+  configured address: §5.3 does not list it, so repo-pulse assumes
+  Conductor serves one there. So every item has a link, and it always goes
+  to the Conductor you named. With no `conductor.url`, nothing links to
+  Conductor.
 - **The token** is sent as `Authorization: Bearer <token>`. The contract
   says "in the `Authorization` header" without a scheme.
 - **`/queues` and one mission by id** are not read yet.

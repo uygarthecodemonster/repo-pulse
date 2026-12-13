@@ -90,4 +90,9 @@ describe('linkOr', () => {
       'http://127.0.0.1:3000/attention/ap-9',
     );
   });
+
+  it('gives Conductor’s front page on the configured address, as it is written', () => {
+    expect(linkOr(null, BASE, PAGES.front())).toBe('http://127.0.0.1:3000/');
+    expect(linkOr(null, 'http://localhost:3000', PAGES.front())).toBe('http://localhost:3000/');
+  });
 });

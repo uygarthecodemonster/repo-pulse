@@ -9,6 +9,7 @@ import { Glyph } from '../ui/glyph';
 import { ACTION_ICON, Icon } from '../ui/icons';
 import {
   AGENT_GLYPH,
+  AGENT_LINK_WORDS,
   budgetRows,
   conductorLine,
   doneWords,
@@ -67,8 +68,8 @@ function AgentRow({ agent, now }: { agent: SwarmAgent; now: Date }) {
       {agent.spendUsd !== null && <span className="text-muted">{money(agent.spendUsd)}</span>}
       {agent.link !== null && (
         <span className="ml-auto">
-          <ConductorLink href={agent.link} label={`Open agent ${agent.name}`}>
-            Open agent
+          <ConductorLink href={agent.link} label={AGENT_LINK_WORDS[agent.linkTo].name(agent.name)}>
+            {AGENT_LINK_WORDS[agent.linkTo].word}
           </ConductorLink>
         </span>
       )}
@@ -209,6 +210,7 @@ export interface TeamsProps {
 export function Teams({ swarms, conductor, now }: TeamsProps) {
   const { hash } = useLocation();
   const hold = holdWords(conductor);
+  const line = conductor?.state === 'connected' ? conductorLine(conductor, now) : null;
   // A link to a team ("Show team" in Moving) brings it into view once it is drawn.
   useEffect(() => {
     if (!hash.startsWith('#mission-')) return;
@@ -222,10 +224,18 @@ export function Teams({ swarms, conductor, now }: TeamsProps) {
         </h2>
         <p className="text-sm text-muted">{teamsSummary(swarms)}</p>
       </header>
-      {conductor?.state === 'connected' && (
-        <p className="mb-2 px-1 text-sm text-muted">{conductorLine(conductor, now)}</p>
+      {conductor !== null && (line !== null || hold !== null) && (
+        // What is Conductor's own, over all its teams, is seen to on its front page.
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
+          <div className="grid min-w-0 flex-1 gap-1">
+            {line !== null && <p className="text-sm text-muted">{line}</p>}
+            {hold !== null && <p className="text-sm font-medium">{hold}</p>}
+          </div>
+          <ConductorLink href={conductor.link} label="Open Conductor">
+            Open Conductor
+          </ConductorLink>
+        </div>
       )}
-      {hold !== null && <p className="mb-2 px-1 text-sm font-medium">{hold}</p>}
       {swarms.length > 0 && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {swarms.map((swarm) => (

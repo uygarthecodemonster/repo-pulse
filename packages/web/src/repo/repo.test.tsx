@@ -309,6 +309,39 @@ describe('a repository’s page', () => {
       'Waiting for you feat/idempotency-keys',
       'Done main',
     ]);
+    // It still leads to its mission in Conductor; the user's own sessions have no mission.
+    const [team, own] = rows;
+    if (team === undefined || own === undefined) throw new Error('a row is missing');
+    const mission = within(team).getByRole('link', { name: 'Open mission Payments retry' });
+    expect(mission.getAttribute('href')).toBe('http://127.0.0.1:3000/missions/m-1');
+    expect(mission.getAttribute('target')).toBe('_blank');
+    // Its own way back in comes first, as for any session.
+    const editor = within(team).getByRole('link', { name: 'Open in editor' });
+    expect(editor.compareDocumentPosition(mission) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(own).queryByRole('link', { name: /^Open mission/ })).toBeNull();
+    expect(block.getAllByRole('link', { name: /^Open mission/ })).toHaveLength(1);
+  });
+
+  it('offers no mission for a team’s session when there is no Conductor to link to', async () => {
+    const stray = session({
+      id: 'stray',
+      state: 'waiting',
+      branch: 'conductor/worker',
+      lastAt: ago(1),
+      waitingSince: ago(1),
+      mission: { id: 'm-1', agent: null, parent: null, name: null, depth: null },
+    });
+    server(
+      FULL,
+      ID,
+      agents({
+        swarms: [swarm({ claimed: false, waiting: null, link: null, sessions: [stray] })],
+      }),
+    );
+    page();
+    const block = within(await screen.findByRole('region', { name: 'Agent sessions' }));
+    expect(await block.findAllByRole('listitem')).toHaveLength(3);
+    expect(block.queryByRole('link', { name: /^Open mission/ })).toBeNull();
   });
 
   it('shows what preflight found in the clone, and nothing of it without a clone', async () => {

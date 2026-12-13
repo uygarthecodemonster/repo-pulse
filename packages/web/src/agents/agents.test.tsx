@@ -383,6 +383,10 @@ describe('Conductor’s teams on the Agents view', () => {
         'Conductor: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
       ),
     ).toBeDefined();
+    // What Conductor says of itself is seen to on its front page.
+    const front = within(region_).getByRole('link', { name: 'Open Conductor' });
+    expect(front.getAttribute('href')).toBe(`${CONDUCTOR}/`);
+    expect(front.getAttribute('target')).toBe('_blank');
     const team = within(region_).getByRole('article', { name: 'Payments retry' });
     expect(team.id).toBe('mission-m-1');
     expect(within(team).getByText('Running')).toBeDefined();
@@ -441,6 +445,12 @@ describe('Conductor’s teams on the Agents view', () => {
     renderPage(<AgentsPage />);
     const region_ = await region('Teams');
     expect(within(region_).getByText('Everything is on hold in Conductor')).toBeDefined();
+    // One way into Conductor for its line and its hold, where the hold is lifted.
+    expect(
+      within(region_)
+        .getAllByRole('link', { name: 'Open Conductor' })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([`${CONDUCTOR}/`]);
     const team = within(region_).getByRole('article', { name: 'Payments retry' });
     expect(within(team).getByText('Paused')).toBeDefined();
     expect(within(team).getByText('Spend $10.00 of $10.00').className).toContain('text-warn-fg');
@@ -462,7 +472,8 @@ describe('Conductor’s teams on the Agents view', () => {
     server(
       teams({
         sessions: [],
-        conductor: conductor({ state: 'not-running', live: false }),
+        // No Conductor is configured, so nothing links to it.
+        conductor: null,
         swarms: [
           swarm({
             live: false,
@@ -489,6 +500,67 @@ describe('Conductor’s teams on the Agents view', () => {
     expect(within(team).getByText('From hook events')).toBeDefined();
     expect(within(team).queryByRole('link', { name: /^Open mission/ })).toBeNull();
     expect(within(team).queryByRole('list', { name: 'Budgets' })).toBeNull();
+    // With no Conductor to link to, the session that waits has none either.
+    expect(within(waiting).queryByRole('link', { name: /^Open mission/ })).toBeNull();
+  });
+
+  it('leads a team’s session that waits on its own, and an agent known by its folder, to the mission', async () => {
+    const stray = session({
+      id: 'stray',
+      state: 'waiting',
+      lastAt: ago(2),
+      waitingSince: ago(2),
+      mission: { id: 'm-1', agent: null, parent: null, name: 'helper', depth: null },
+    });
+    server(
+      teams({
+        sessions: [],
+        conductor: conductor({ state: 'not-running', live: false }),
+        swarms: [
+          swarm({
+            live: false,
+            claimed: false,
+            waiting: null,
+            source: 'sessions',
+            state: null,
+            budgets: null,
+            progress: null,
+            sessions: [stray],
+            agents: [
+              teamAgent('session-stray', {
+                name: 'helper',
+                state: 'waiting',
+                word: 'Waiting for you',
+                link: `${CONDUCTOR}/missions/m-1`,
+                linkTo: 'mission',
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderPage(<AgentsPage />);
+    const waiting = await region('Waiting for you');
+    const card = within(waiting).getByRole('heading', {
+      name: 'Waiting in harbor-api',
+    }).parentElement;
+    if (card === null) throw new Error('the card is missing');
+    const mission = within(card).getByRole('link', { name: 'Open mission Payments retry' });
+    expect(mission.getAttribute('href')).toBe(`${CONDUCTOR}/missions/m-1`);
+    expect(mission.getAttribute('target')).toBe('_blank');
+    // Its own way back in comes first, as for any session.
+    const editor = within(card).getByRole('link', { name: 'Open in editor' });
+    expect(editor.compareDocumentPosition(mission) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const teams_ = await region('Teams');
+    // While Conductor is not connected, it says nothing of itself, so there is no way to its front page.
+    expect(within(teams_).queryByRole('link', { name: 'Open Conductor' })).toBeNull();
+    const team = within(teams_).getByRole('article', { name: 'Payments retry' });
+    const outline = within(team).getByRole('list', { name: 'Agents of Payments retry' });
+    expect(within(outline).queryByRole('link', { name: /^Open agent/ })).toBeNull();
+    const helper = within(outline).getByRole('link', { name: 'Open mission of helper' });
+    expect(helper.textContent).toBe('Open mission');
+    expect(helper.getAttribute('href')).toBe(`${CONDUCTOR}/missions/m-1`);
   });
 
   it('says what Conductor says of itself, even with no team', async () => {

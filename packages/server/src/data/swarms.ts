@@ -8,6 +8,7 @@ import {
   type IsoDateTime,
   type Swarm,
   type SwarmAgent,
+  type SwarmAgentLink,
   type SwarmAgentState,
   type SwarmSource,
   type TreeAgent,
@@ -279,8 +280,31 @@ function agentsOfTree(
       spendUsd: node.spendUsd,
       session: node.sessionId ?? sessionOf.get(node.id) ?? null,
       link: node.link,
+      linkTo: 'agent' as const,
     };
   });
+}
+
+/** Where an agent known only by its session opens in Conductor. */
+interface Opens {
+  link: string | null;
+  linkTo: SwarmAgentLink;
+}
+
+/**
+ * Where an agent known only by its session opens: its own page when a mark
+ * gave its id, else its mission's, which lists it. With no Conductor
+ * configured there is nothing to open.
+ */
+function agentLink(
+  mission: string,
+  agent: string | null,
+  url: string | null,
+  missionLink: string | null,
+): Opens {
+  if (url === null) return { link: null, linkTo: 'agent' };
+  if (agent === null) return { link: missionLink, linkTo: 'mission' };
+  return { link: linkOr(null, url, PAGES.agent(mission, agent)), linkTo: 'agent' };
 }
 
 /**
@@ -293,6 +317,7 @@ function agentsOfSessions(
   { id, sessions }: Parts,
   claimed: boolean,
   url: string | null,
+  missionLink: string | null,
 ): SwarmAgent[] {
   const nodes = sessions.map((session) => {
     const mark = session.mission;
@@ -306,7 +331,7 @@ function agentsOfSessions(
       startedAt: session.startedAt,
       endedAt: going ? null : session.lastAt,
       session: session.id,
-      link: agent === null || url === null ? null : linkOr(null, url, PAGES.agent(id, agent)),
+      opens: agentLink(id, agent, url, missionLink),
       said: sessionWords(session, claimed),
     };
   });
@@ -320,7 +345,7 @@ function agentsOfSessions(
     endedAt: node.endedAt,
     spendUsd: null,
     session: node.session,
-    link: node.link,
+    ...node.opens,
   }));
 }
 
@@ -342,8 +367,11 @@ function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
   const live = conductor?.live === true && mission !== null && !mission.gone;
   // A mission Conductor described is its say, even when its agents are known by their sessions alone.
   const source: SwarmSource = tree?.source ?? (mission !== null ? 'conductor' : 'sessions');
+  const link = mission?.link ?? (url === null ? null : linkOr(null, url, PAGES.mission(id)));
   const agents =
-    tree !== null ? agentsOfTree(parts, tree.agents, live) : agentsOfSessions(parts, claimed, url);
+    tree !== null
+      ? agentsOfTree(parts, tree.agents, live)
+      : agentsOfSessions(parts, claimed, url, link);
   const name = mission?.name ?? `Mission ${id}`;
   const [oldest] = asks;
   const newest = asks.at(-1);
@@ -369,7 +397,7 @@ function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
             since: newest.since,
             expiresAt: firstExpiry(asks),
           },
-    link: mission?.link ?? (url === null ? null : linkOr(null, url, PAGES.mission(id))),
+    link,
     source,
     readAt: tree?.readAt ?? mission?.readAt ?? latest(sessions.map((session) => session.lastAt)),
     live,

@@ -41,6 +41,8 @@ export interface NeedsInput {
   runs: readonly CiRun[];
   /** The sessions of coding agents, when there are any. Only the ones waiting for the user matter here. */
   agents?: readonly AgentSession[];
+  /** The page in Conductor of each mission a session is marked for, by its id, when there is a Conductor to link to. */
+  missionLinks?: ReadonlyMap<string, string>;
   /** What preflight found in uncommitted work, clone by clone. Only the secrets matter here. */
   findings?: readonly CloneFindings[];
   /** What Conductor said, when it is on and live. Only what it waits for matters here. */
@@ -91,7 +93,7 @@ const CHECK_WORDS = {
 export function buildNeeds(input: NeedsInput): NeedItem[] {
   const needs = [
     ...(input.findings ?? []).flatMap(secretNeeds),
-    ...(input.agents ?? []).flatMap(agentNeeds),
+    ...(input.agents ?? []).flatMap((agent) => agentNeeds(agent, input.missionLinks)),
     ...(input.conductor
       ? buildMissionNeeds({ ...input.conductor, repos: input.repos, now: input.now })
       : []),
@@ -156,14 +158,28 @@ function secretNeeds(found: CloneFindings): NeedItem[] {
   ];
 }
 
+/**
+ * The page in Conductor of the mission a session works for, or null for
+ * the user's own sessions and when there is no Conductor to link to. A
+ * team's session is shown with the user's own while its team does not
+ * speak for it, and still leads into Conductor this way.
+ */
+export function missionLinkOf(
+  agent: Pick<AgentSession, 'mission'>,
+  links: ReadonlyMap<string, string> = new Map(),
+): string | null {
+  return agent.mission === null ? null : (links.get(agent.mission.id) ?? null);
+}
+
 /** An agent that stopped in the middle of its work to ask the user for a permission or an answer. */
-function agentNeeds(agent: AgentSession): NeedItem[] {
+function agentNeeds(agent: AgentSession, links?: ReadonlyMap<string, string>): NeedItem[] {
   if (agent.state !== 'waiting' || agent.waitingSince === null) return [];
   const resume = copy('Copy resume command', agent.resume);
   const editor: Action | null =
     agent.editor === null
       ? null
       : { label: 'Open in editor', method: 'editor', target: agent.editor };
+  const mission = missionLinkOf(agent, links);
   return [
     {
       id: `agent-waiting:${agent.id}`,
@@ -176,7 +192,10 @@ function agentNeeds(agent: AgentSession): NeedItem[] {
       since: agent.waitingSince,
       // The session waits in the terminal it runs in, which is most often the editor's.
       primary: editor ?? resume,
-      more: editor === null ? [] : [resume],
+      more: [
+        ...(editor === null ? [] : [resume]),
+        ...(mission === null ? [] : [link('Open mission', mission)]),
+      ],
     },
   ];
 }

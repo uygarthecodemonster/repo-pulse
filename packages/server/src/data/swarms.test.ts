@@ -451,16 +451,43 @@ describe('buildSwarms', () => {
       link: null,
     });
 
-    // With Conductor on, each agent and the team link to their pages; while the team speaks for
-    // its sessions, one that waits or failed is the team's business.
+    // With Conductor on, each agent and the team link to their pages: an agent no mark gave an
+    // id to, to its mission's. While the team speaks for its sessions, one that waits or failed
+    // is the team's business.
     const [claimed] = build({ sessions, claiming: new Set(['m-1']) });
     expect(claimed).toMatchObject({ claimed: true, link: `${CONDUCTOR_URL}/missions/m-1` });
-    expect(claimed?.agents.map((entry) => [entry.state, entry.word, entry.link])).toEqual([
-      ['working', 'Working', `${CONDUCTOR_URL}/missions/m-1/agents/a-1`],
-      ['idle', 'Waiting on its team', `${CONDUCTOR_URL}/missions/m-1/agents/a-2`],
-      ['done', 'Done', null],
-      ['idle', 'Failed', null],
+    expect(
+      claimed?.agents.map((entry) => [entry.state, entry.word, entry.link, entry.linkTo]),
+    ).toEqual([
+      ['working', 'Working', `${CONDUCTOR_URL}/missions/m-1/agents/a-1`, 'agent'],
+      ['idle', 'Waiting on its team', `${CONDUCTOR_URL}/missions/m-1/agents/a-2`, 'agent'],
+      ['done', 'Done', `${CONDUCTOR_URL}/missions/m-1`, 'mission'],
+      ['idle', 'Failed', `${CONDUCTOR_URL}/missions/m-1`, 'mission'],
     ]);
+  });
+
+  it('links an agent no mark gave an id to, to the page Conductor gave its mission', () => {
+    const sessions = [teamSession('helper-session', { name: 'helper' }, { state: 'working' })];
+    const [known] = build({
+      sessions,
+      conductor: conductor({
+        live: false,
+        missions: [mission('m-1', READ, { link: `${CONDUCTOR_URL}/missions/m-1?tab=team` })],
+      }),
+    });
+    expect(known?.link).toBe(`${CONDUCTOR_URL}/missions/m-1?tab=team`);
+    expect(known?.agents.map((entry) => [entry.name, entry.link, entry.linkTo])).toEqual([
+      ['helper', `${CONDUCTOR_URL}/missions/m-1?tab=team`, 'mission'],
+    ]);
+    // A mission the cache does not hold has its fixed page.
+    const [unknown] = build({ sessions, conductor: conductor({ live: false, missions: [] }) });
+    expect(unknown?.link).toBe(`${CONDUCTOR_URL}/missions/m-1`);
+    expect(unknown?.agents.map((entry) => [entry.link, entry.linkTo])).toEqual([
+      [`${CONDUCTOR_URL}/missions/m-1`, 'mission'],
+    ]);
+    // With no Conductor configured, nothing can be linked.
+    const [off] = build({ sessions, conductor: null });
+    expect(off?.agents.map((entry) => [entry.link, entry.linkTo])).toEqual([[null, 'agent']]);
   });
 
   it('links an agent of Conductor’s tree to its session, by Conductor’s word or by the marks', () => {
@@ -643,6 +670,8 @@ describe('loadAgents with Conductor', () => {
       killed: false,
       budgets,
       usage,
+      // What is Conductor's own, its budgets and its hold, is on its front page.
+      link: `${CONDUCTOR_URL}/`,
     });
     expect(agents.swarms.map((swarm) => [swarm.id, swarm.source, swarm.claimed])).toEqual([
       ['m-1', 'conductor', true],
