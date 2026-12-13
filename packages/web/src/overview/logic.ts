@@ -151,6 +151,9 @@ export interface RiverLayout {
 
 const sumOf = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
+/** How many merge dots are stacked on one day before the rest share the top place. */
+export const MOST_STACKED = 4;
+
 /** Evens out single days, so the bands read as a flow and not as spikes. */
 function smooth(values: readonly number[]): number[] {
   return values.map(
@@ -250,8 +253,9 @@ export function riverLayout(river: Stats['river'], filter: string | null = null)
       if (index === undefined) return [];
       const level = stacked.get(index) ?? 0;
       stacked.set(index, level + 1);
-      // More than a handful on one day would leave the picture; they share the top place.
-      return [{ x: x(index), y: height - 20 - Math.min(level, 9) * 7 }];
+      // The dots stay under the river, which is the picture. On a day with more merges than
+      // fit there, the further ones share the top place.
+      return [{ x: x(index), y: height - 20 - Math.min(level, MOST_STACKED - 1) * 7 }];
     });
 
   const weekCount = Math.ceil(days / 7);

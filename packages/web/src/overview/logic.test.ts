@@ -4,6 +4,7 @@ import {
   brickDays,
   localDay,
   MAX_BRICKS,
+  MOST_STACKED,
   needsBreakdown,
   riverLayout,
   sentence,
@@ -216,6 +217,20 @@ describe('riverLayout', () => {
     expect(first?.x).toBe(second?.x);
     expect((first?.y ?? 0) - (second?.y ?? 0)).toBe(7);
     expect(third?.x).toBeGreaterThan(first?.x ?? 0);
+  });
+
+  it('keeps the dots of a busy day under the river: the further ones share the top place', () => {
+    const day = '2026-03-09';
+    const layout = riverLayout({
+      days: [day],
+      bands: [],
+      merges: Array.from({ length: 30 }, () => ({ repo: 'a/one', day })),
+    });
+    expect(layout.mergeCount).toBe(30);
+    const heights = [...new Set(layout.merges.map((merge) => merge.y))];
+    expect(heights).toHaveLength(MOST_STACKED);
+    // The stack stays in the lower half of the picture.
+    expect(Math.min(...heights)).toBeGreaterThan(layout.height / 2);
   });
 
   it('marks each Monday and says how long ago every third one was', () => {
