@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { Config, EffectiveConfig, LiveEvent } from '@repo-pulse/shared';
+import { conductorSyncStatus, readConductorStatus } from './conductor/status.js';
 import { listSettings } from './config/settings.js';
 import { configView, offView, writeConfigView } from './config/view.js';
 import { trackNeeds } from './data/track-needs.js';
@@ -17,7 +18,7 @@ import { createApp } from './http/app.js';
 import { listen, type RunningServer } from './http/listen.js';
 import { Bus } from './sync/bus.js';
 import { Scheduler, type SyncTask } from './sync/scheduler.js';
-import { createSyncTasks } from './sync/tasks.js';
+import { createSyncTasks, type SyncTaskOptions } from './sync/tasks.js';
 import { readTelegramStatus } from './telegram/task.js';
 import { CloneWatcher } from './sync/watch.js';
 
@@ -32,6 +33,8 @@ export interface ServerOptions {
   port?: number;
   /** Where the GitHub token comes from. By default the GitHub CLI, then `GITHUB_TOKEN`. */
   session?: GitHubSession;
+  /** How Conductor's token is found and Conductor is asked, for tests. By default the environment, the credential store and `fetch`. */
+  conductor?: SyncTaskOptions['conductor'];
   /** Told about errors a route did not handle. */
   onError?: (error: unknown) => void;
   /** The folder that holds the built page. By default the web package's build output. */
@@ -85,24 +88,29 @@ export async function startServer({
   ),
   onError,
   webDir = builtPage(),
+  conductor,
 }: ServerOptions): Promise<Server> {
   const inMemory = demo || dataDir === ':memory:';
   if (!inMemory) mkdirSync(dataDir, { recursive: true });
   const db = openDatabase(inMemory ? ':memory:' : databaseFile(dataDir));
   if (demo) seedDemo(db, new Date());
   // For the readers of the cache that do not load the configuration. The demo never uses the user's own.
-  writeConfigView(db, demo ? offView() : configView(config), new Date());
+  const view = demo ? offView() : configView(config);
+  writeConfigView(db, view, new Date());
 
   const bus = new Bus<LiveEvent>();
   const lastSyncAt = readSyncState(db, LAST_SYNC_KEY);
   const scheduler = new Scheduler({
-    tasks: demo ? [demoTask(db)] : createSyncTasks({ db, config, session }),
+    tasks: demo
+      ? [demoTask(db)]
+      : createSyncTasks({ db, config, session, ...(conductor && { conductor }) }),
     bus,
     budgets: () => session.budgets(),
     onSynced: (at) => {
       writeSyncState(db, LAST_SYNC_KEY, at.toISOString(), at);
     },
     lastSyncAt: typeof lastSyncAt === 'string' ? new Date(lastSyncAt) : null,
+    conductor: () => conductorSyncStatus(db, view.conductor.url),
   });
   const live = {
     bus,
@@ -129,6 +137,8 @@ export async function startServer({
           token: demo ? 'demo' : (session.source() ?? 'none'),
           // How it stands, never the bot's token or the chat. The demo sends nothing.
           telegram: readTelegramStatus(db, !demo && config.telegram.enabled),
+          // As the sync task left it, so a request never asks Conductor or the credential store.
+          conductor: readConductorStatus(db, view.conductor.url),
           dataDir: inMemory ? null : dataDir,
           version,
         }),

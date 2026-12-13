@@ -143,6 +143,7 @@ const STATUS: SyncStatus = {
   problem: null,
   budgets: [],
   tasks: [],
+  conductor: null,
 };
 
 /** A local server holding the overview, which changes when something is put away. */

@@ -233,4 +233,47 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 12,
+    name: 'what Conductor said',
+    sql: `
+      -- Conductor's missions as its status API last gave them. data holds
+      -- the mission as JSON: ids, names, states, numbers, times and links,
+      -- every text cleaned on the way in, never anything an agent wrote.
+      -- gone is 1 for a mission that was still open when Conductor stopped
+      -- listing it, so it is no longer taken as under way.
+      CREATE TABLE conductor_missions (
+        id         TEXT PRIMARY KEY,
+        repo       TEXT NOT NULL,
+        state      TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        ended_at   TEXT,
+        gone       INTEGER NOT NULL DEFAULT 0,
+        data       TEXT NOT NULL,
+        read_at    TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX conductor_missions_by_end ON conductor_missions (ended_at);
+
+      -- The last known team of each mission, from the status API or, while
+      -- Conductor is not running, from its swarm manifest. read_at is when
+      -- it was read, or the manifest's time.
+      CREATE TABLE conductor_trees (
+        mission TEXT PRIMARY KEY,
+        source  TEXT NOT NULL CHECK (source IN ('conductor', 'manifest')),
+        data    TEXT NOT NULL,
+        read_at TEXT NOT NULL
+      ) STRICT;
+
+      -- What waits for the operator, as the last read of it said. It is
+      -- answered in Conductor, never here.
+      CREATE TABLE conductor_attention (
+        id      TEXT PRIMARY KEY,
+        mission TEXT NOT NULL,
+        repo    TEXT NOT NULL,
+        data    TEXT NOT NULL,
+        read_at TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
 ];

@@ -1,4 +1,4 @@
-import type { LiveEvent, Topic } from '@repo-pulse/shared';
+import type { LiveEvent, SyncStatus, Topic } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import { GitHubError } from '../github/client.js';
 import { Bus } from './bus.js';
@@ -122,6 +122,7 @@ describe('Scheduler', () => {
         { resource: 'graphql', limit: 5000, remaining: 4900, resetAt: '2026-03-09T11:00:00.000Z' },
       ],
       tasks: [{ name: 'needs', lastOkAt: START.toISOString(), ok: true }],
+      conductor: null,
     });
   });
 
@@ -271,6 +272,44 @@ describe('Scheduler', () => {
     release();
     await first;
     expect(runs).toBe(1);
+  });
+
+  it('carries how Conductor was read, as its provider says at the moment it is asked', async () => {
+    let conductor: SyncStatus['conductor'] = {
+      state: 'connecting',
+      readAt: null,
+      theirContract: null,
+    };
+    const events: LiveEvent[] = [];
+    const bus = new Bus<LiveEvent>();
+    bus.subscribe((event) => events.push(event));
+    const scheduler = new Scheduler({
+      tasks: [],
+      bus,
+      now: () => START,
+      conductor: () => conductor,
+    });
+    expect(scheduler.status().conductor).toEqual(conductor);
+    await scheduler.tick();
+    conductor = { state: 'connected', readAt: START.toISOString(), theirContract: null };
+    await scheduler.tick();
+    const published = events.flatMap((event) =>
+      event.type === 'status' ? [event.status.conductor?.state] : [],
+    );
+    expect(published).toEqual(['connecting', 'connected']);
+  });
+
+  it('says nothing of Conductor without a provider, or when its provider fails', () => {
+    const { scheduler } = setup([]);
+    expect(scheduler.status().conductor).toBeNull();
+    const failing = new Scheduler({
+      tasks: [],
+      bus: new Bus<LiveEvent>(),
+      conductor: () => {
+        throw new Error('the cache is closed');
+      },
+    });
+    expect(failing.status().conductor).toBeNull();
   });
 
   it('starts ticking by itself, and stops', async () => {

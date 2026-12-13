@@ -33,6 +33,7 @@ export function shell(at = '/') {
       problem: null,
       budgets: [],
       tasks: [],
+      conductor: null,
     },
     '/api/v1/repos': { repos: [repoRow('tidewater/harbor-web'), repoRow('rowan-vale/atlas-cli')] },
     '/api/v1/pulls': { pulls: [PULL] },

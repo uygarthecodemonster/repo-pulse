@@ -521,3 +521,28 @@ export function parseMeta(body: unknown): Parsed<ConductorMeta> {
     skipped,
   };
 }
+
+/**
+ * A swarm manifest (`<home>/missions/<id>/swarm.json`, contract §4.3): the
+ * tree of one mission as Conductor last wrote it to disk. It must speak our
+ * contract and be the manifest of the mission it was looked for under;
+ * its agents are read like those of a tree. Anything else is not one.
+ */
+export function parseManifest(body: unknown, base: string, missionId: string): Parsed<TreeAgent[]> {
+  if (!ID.test(missionId) || !isObject(body)) return UNEXPECTED;
+  const contract = checkContract(body);
+  if (contract === null) return UNEXPECTED;
+  if (contract !== 'ours') return contract;
+  const mission = body['mission'];
+  const agents = body['agents'];
+  if (!isObject(mission) || mission['id'] !== missionId || !Array.isArray(agents)) {
+    return UNEXPECTED;
+  }
+  const { value, skipped } = eachOf(
+    agents,
+    LIMITS.agents,
+    (item) => toTreeAgent(item, base, missionId),
+    byId,
+  );
+  return { kind: 'ok', value, generatedAt: null, skipped };
+}

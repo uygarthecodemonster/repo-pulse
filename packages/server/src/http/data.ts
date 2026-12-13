@@ -14,6 +14,7 @@ import { loadNeeds, loadNeedsList, loadOverview } from '../data/overview.js';
 import { clearItemState, setItemState } from '../db/item-state.js';
 import { addActivityRoutes } from './activity-routes.js';
 import { addAgentRoutes } from './agent-routes.js';
+import { addConductorRoutes } from './conductor-routes.js';
 import { addRepoRoutes } from './repo-routes.js';
 import { addStatsRoutes } from './stats-routes.js';
 
@@ -51,6 +52,7 @@ export function addDataRoutes(
   addRepoRoutes(app, source);
   addActivityRoutes(app, source);
   addStatsRoutes(app, source);
+  addConductorRoutes(app, source);
   addAgentRoutes(app, source, {
     enabled: agents,
     onEvent: () => {

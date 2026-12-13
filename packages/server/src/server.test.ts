@@ -161,8 +161,25 @@ describe('startServer', () => {
       version: '1',
       port,
       session: signedOut(),
+      // Never the real credential store, and never whatever answers on that port.
+      conductor: {
+        tokens: { read: () => Promise.resolve(null), forget: () => undefined },
+        fetch: () => Promise.resolve(new Response('', { status: 404 })),
+      },
     });
-    await second.close();
+    try {
+      // The header and the settings say how Conductor was read, from the cache.
+      const status = await statusWhen(second, (value) => value.conductor?.state === 'no-api');
+      expect(status.conductor).toEqual({ state: 'no-api', readAt: null, theirContract: null });
+      const settings = JSON.parse((await get(second, '/api/v1/settings')).body) as Settings;
+      expect(settings.conductor).toMatchObject({
+        state: 'no-api',
+        url: 'http://127.0.0.1:3000',
+        tokenFrom: 'none',
+      });
+    } finally {
+      await second.close();
+    }
 
     // What `rp` and the MCP server read, since they do not load the configuration.
     const cache = openDatabase(path.join(dataDir, 'repo-pulse.db'));
@@ -198,6 +215,7 @@ describe('startServer', () => {
 
       const settings = JSON.parse((await get(server, '/api/v1/settings')).body) as Settings;
       expect(settings).toMatchObject({ token: 'demo', dataDir: null, file: null, version: '1' });
+      expect([status.conductor, settings.conductor.state]).toEqual([null, 'off']);
     } finally {
       await server.close();
     }

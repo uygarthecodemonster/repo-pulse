@@ -1,3 +1,4 @@
+import type { ConductorStatus } from './conductor.js';
 import type { IsoDateTime } from './time.js';
 
 /** The kinds of data the page shows. A live update names the ones that changed. */
@@ -10,6 +11,8 @@ export const TOPICS = [
   'stats',
   'agents',
   'findings',
+  /** What Conductor said: its missions, their teams and what waits for the operator. */
+  'conductor',
   /** What the user snoozed or dismissed. */
   'needs',
 ] as const;
@@ -56,6 +59,12 @@ export interface SyncStatus {
   problem: string | null;
   budgets: RateBudget[];
   tasks: SyncTaskStatus[];
+  /**
+   * How Conductor was read, or null when it is off. Here rather than in a
+   * query of its own, so the header has it from the first look and over
+   * the event stream.
+   */
+  conductor: Pick<ConductorStatus, 'state' | 'readAt' | 'theirContract'> | null;
 }
 
 /** What the server sends to an open page over its event stream. */

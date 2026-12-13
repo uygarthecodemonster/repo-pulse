@@ -1,3 +1,4 @@
+import type { ConductorStatus } from './conductor.js';
 import type { ConfigSource } from './config.js';
 
 export type SettingValue = string | number | boolean | string[];
@@ -38,6 +39,8 @@ export interface Settings {
   file: { path: string; found: boolean } | null;
   token: TokenFrom;
   telegram: TelegramStatus;
+  /** How Conductor is read, and where its token came from. Never the token. */
+  conductor: ConductorStatus;
   /** The folder that holds the cache, or null when the cache is kept in memory. */
   dataDir: string | null;
   version: string;

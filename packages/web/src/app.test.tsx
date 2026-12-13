@@ -28,6 +28,7 @@ const status = (changes: Partial<SyncStatus> = {}): SyncStatus => ({
     { resource: 'graphql', limit: 5000, remaining: 4312, resetAt: '2026-03-12T15:40:00.000Z' },
   ],
   tasks: [{ name: 'repos', lastOkAt: '2026-03-12T14:59:46.000Z', ok: true }],
+  conductor: null,
   ...changes,
 });
 

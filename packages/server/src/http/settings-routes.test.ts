@@ -13,6 +13,16 @@ describe('GET /api/v1/settings', () => {
     file: { path: '/home/rowan/.config/repo-pulse/config.toml', found: false },
     token: 'gh',
     telegram: { state: 'off', lastSentAt: null },
+    conductor: {
+      state: 'off',
+      url: null,
+      readAt: null,
+      theirContract: null,
+      tokenFrom: 'none',
+      onHold: false,
+      killed: false,
+      foreignMarks: 0,
+    },
     dataDir: '/home/rowan/.local/share/repo-pulse',
     version: '1.2.3',
   };

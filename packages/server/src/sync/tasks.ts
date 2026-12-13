@@ -2,6 +2,10 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Config, Topic } from '@repo-pulse/shared';
 import { scanSessions } from '../claude/scan-sessions.js';
 import { removeSessionsBefore } from '../claude/session-store.js';
+import type { Fetch } from '../conductor/client.js';
+import type { ReadManifest } from '../conductor/manifest.js';
+import { conductorTokenReader, type TokenReader } from '../conductor/secret.js';
+import { CONDUCTOR_SECONDS, createConductorTask } from '../conductor/task.js';
 import { refreshClones } from '../git/refresh.js';
 import { createClonesChecker } from '../preflight/check-clones.js';
 import { removeRunsExcept } from '../github/ci-runs.js';
@@ -24,6 +28,8 @@ export interface SyncTaskOptions {
   session: GitHubSession;
   now?: () => Date;
   timeZone?: string;
+  /** How Conductor is reached, for tests. By default its token comes from the environment or the credential store. */
+  conductor?: { tokens?: TokenReader; fetch?: Fetch; readManifest?: ReadManifest };
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -82,6 +88,7 @@ export function createSyncTasks({
   session,
   now = () => new Date(),
   timeZone = systemTimeZone(),
+  conductor: reach = {},
 }: SyncTaskOptions): SyncTask[] {
   const ago = (days: number) => new Date(now().getTime() - days * DAY);
   const seconds = (value: number) => value * 1000;
@@ -101,6 +108,27 @@ export function createSyncTasks({
         },
       ]
     : [];
+
+  // Only once an address is set: that is the user's choice of where the read token may go.
+  const conductor: SyncTask[] =
+    config.conductor.url === ''
+      ? []
+      : [
+          {
+            name: 'conductor',
+            intervalMs: seconds(CONDUCTOR_SECONDS),
+            github: false,
+            run: createConductorTask({
+              db,
+              url: config.conductor.url,
+              home: config.conductor.home,
+              tokens: reach.tokens ?? conductorTokenReader({ env: process.env }, now),
+              now,
+              ...(reach.fetch && { fetch: reach.fetch }),
+              ...(reach.readManifest && { readManifest: reach.readManifest }),
+            }),
+          },
+        ];
 
   const sendDue = createTelegramTask({ db, config: config.telegram, now, timeZone });
   // Last, so that a message says what this round found. Without the setting there is no such task at all.
@@ -140,6 +168,7 @@ export function createSyncTasks({
       github: false,
       run: async () => ((await checkPreflight()).changed ? ['findings'] : []),
     },
+    ...conductor,
     {
       name: 'repositories',
       intervalMs: seconds(config.sync.activity),
@@ -194,7 +223,8 @@ export function createSyncTasks({
             .map((repo) => repo.id);
           const commits = await syncCommits(db, github, pushed, since, now);
 
-          // The only place old data is dropped, so the frequent tasks never lose anything.
+          // The only place old data is dropped, so the frequent tasks never lose anything. (Conductor's
+          // task drops its own, since what it keeps has nothing to do with GitHub.)
           removeWorkClosedBefore(db, ago(WINDOWS.endedDays));
           removeEventsBefore(db, ago(WINDOWS.feedDays));
           removeSessionsBefore(db, ago(WINDOWS.sessionDays));

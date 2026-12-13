@@ -14,7 +14,15 @@ export interface TrackOptions {
 }
 
 /** The kinds of data a need can come from. */
-const SOURCES: readonly Topic[] = ['clones', 'repos', 'work', 'ci', 'agents', 'findings'];
+const SOURCES: readonly Topic[] = [
+  'clones',
+  'repos',
+  'work',
+  'ci',
+  'agents',
+  'findings',
+  'conductor',
+];
 /** How long a cleared problem is remembered. */
 export const KEEP_CLEARED_DAYS = 90;
 

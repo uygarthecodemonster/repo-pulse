@@ -208,3 +208,62 @@ export interface UsageSource {
   usedShare: number;
   resetsAt: IsoDateTime | null;
 }
+
+/** The states in which a mission is still under way, so its team and its tree can change. */
+export const OPEN_MISSION_STATES: readonly MissionState[] = ['running', 'held', 'capped', 'review'];
+
+/**
+ * How repo-pulse stands with Conductor:
+ *
+ * - `off`: no address is set, so it is never read
+ * - `connecting`: not read yet since it was set
+ * - `connected`: the last read went well
+ * - `not-running`: nothing answered at the address
+ * - `no-api`: Conductor answered, but has no status API
+ * - `no-token`: it asks for a read token and there is none
+ * - `rejected`: it did not accept the read token
+ * - `mismatch`: it speaks another version of the contract
+ * - `unexpected`: its answer was not understood
+ */
+export const CONDUCTOR_STATES = [
+  'off',
+  'connecting',
+  'connected',
+  'not-running',
+  'no-api',
+  'no-token',
+  'rejected',
+  'mismatch',
+  'unexpected',
+] as const;
+export type ConductorState = (typeof CONDUCTOR_STATES)[number];
+
+/** Where Conductor's read token was found, never the token itself. The demo uses its own. */
+export type ConductorTokenFrom = 'environment' | 'store' | 'none' | 'demo';
+
+/** How repo-pulse stands with Conductor, as the settings page and the header say it. */
+export interface ConductorStatus {
+  state: ConductorState;
+  /** The configured address, or null when it is off. */
+  url: string | null;
+  /** When Conductor was last read without a problem. */
+  readAt: IsoDateTime | null;
+  /** On a mismatch: the contract Conductor speaks. */
+  theirContract: number | null;
+  tokenFrom: ConductorTokenFrom;
+  /** Whether everything is on hold in Conductor. */
+  onHold: boolean;
+  /** Whether Conductor's kill switch was used. */
+  killed: boolean;
+  /** Sessions whose markers name another contract, ignored (contract §6). */
+  foreignMarks: number;
+}
+
+/** `GET /api/v1/conductor`: how it stands, and what it last said of itself. */
+export interface ConductorOverview {
+  status: ConductorStatus;
+  budgets: ConductorBudget[];
+  usage: UsageSource[];
+  /** How many items wait for the operator in what was last read. */
+  waiting: number;
+}

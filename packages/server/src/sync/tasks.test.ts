@@ -3,6 +3,7 @@ import type { Config } from '@repo-pulse/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { at, ClaudeDir, prompt } from '../claude/claude.test-support.js';
 import { listSessions } from '../claude/session-store.js';
+import { readConductorStatus } from '../conductor/status.js';
 import { defaultConfig } from '../config/schema.js';
 import { openDatabase } from '../db/open.js';
 import { listClones } from '../git/clone-store.js';
@@ -176,6 +177,37 @@ describe('createSyncTasks', () => {
     config.telegram.enabled = true;
     // Last: a message says what this round found.
     expect(names().at(-1)).toBe('telegram');
+  });
+
+  it('has a task for Conductor only once its address is set, after the local ones', async () => {
+    const db = openDatabase(':memory:');
+    const config = defaultConfig();
+    const session = new GitHubSession(() => Promise.resolve(null));
+    const asked: string[] = [];
+    const tasks = () =>
+      createSyncTasks({
+        db,
+        config,
+        session,
+        now,
+        conductor: {
+          tokens: { read: () => Promise.resolve(null), forget: () => undefined },
+          fetch: (url) => {
+            asked.push(url);
+            return Promise.resolve(new Response('', { status: 404 }));
+          },
+        },
+      });
+    expect(tasks().map((task) => task.name)).not.toContain('conductor');
+    config.conductor.url = 'http://127.0.0.1:3999';
+    const names = tasks().map((task) => task.name);
+    expect(names.indexOf('conductor')).toBe(names.indexOf('preflight') + 1);
+    const conductor = tasks().find((task) => task.name === 'conductor');
+    expect([conductor?.intervalMs, conductor?.github]).toEqual([15_000, false]);
+    // Never a failed sync: how it stands is said in the cache.
+    expect(await conductor?.run()).toEqual(['conductor']);
+    expect(asked).toEqual(['http://127.0.0.1:3999/api/status/v1/meta']);
+    expect(readConductorStatus(db, config.conductor.url).state).toBe('no-api');
   });
 
   it('leaves Claude Code alone when that is turned off', () => {
