@@ -6,6 +6,7 @@ import type {
   MissionState,
   UsageSource,
 } from './conductor.js';
+import type { NeedItem } from './overview.js';
 import type { AgentState } from './state.js';
 import type { IsoDateTime } from './time.js';
 
@@ -212,6 +213,14 @@ export interface Swarm {
     since: IsoDateTime;
     expiresAt: IsoDateTime | null;
   } | null;
+  /**
+   * Its result to review, or the budget it is held at, while Conductor is
+   * live: the need the overview shows for it, in the same words and with
+   * the same next step, so that the team waits for the user on both pages.
+   * Null when it asks something (that is `waiting`, which comes first),
+   * or waits for nothing of the user's.
+   */
+  turn: NeedItem | null;
   /** The mission's page in Conductor. */
   link: string | null;
   source: SwarmSource;

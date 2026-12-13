@@ -109,14 +109,24 @@ describe('seedDemo', () => {
   });
 
   it('has a Conductor at work, read as the stand-in would answer, and no Conductor without one', () => {
-    const agents = loadAgents(demo(THURSDAY), THURSDAY, 'UTC');
+    const db = demo(THURSDAY);
+    const agents = loadAgents(db, THURSDAY, 'UTC');
+    // The teams that wait for the user come first: one asks, one is ready to review, one is held at its budget.
     expect(agents.swarms.map((swarm) => [swarm.name, swarm.live, swarm.sessions.length])).toEqual([
       ['Payments retry', true, 6],
-      ['Search index', true, 5],
-      ['Timezone fixes', true, 0],
       ['Docs pass', true, 0],
       ['Fixture cleanup', true, 0],
+      ['Search index', true, 5],
+      ['Timezone fixes', true, 0],
     ]);
+    // A team that waits on a review or a budget says what its need on the overview says.
+    const needs = loadOverview(db, { now: THURSDAY, timeZone: 'UTC' }).needs;
+    const turns = agents.swarms.flatMap((swarm) => swarm.turn ?? []);
+    expect(turns.map((turn) => [turn.kind, turn.primary.label])).toEqual([
+      ['mission-review', 'Review result'],
+      ['mission-capped', 'Open mission'],
+    ]);
+    for (const turn of turns) expect(turn).toEqual(needs.find((need) => need.id === turn.id));
     // The teams' sessions are theirs, and none of them is the one the demo keeps at work.
     const teams = new Set(agents.swarms.flatMap((swarm) => swarm.sessions.map((one) => one.id)));
     expect(agents.sessions.some((session) => teams.has(session.id))).toBe(false);

@@ -20,7 +20,9 @@ follow [Semantic Versioning](https://semver.org).
   beside your last four weeks and for each project.
 - **Agents**: each team as a tree of its agents, with their states, time
   and spend, and the mission's budgets. From Conductor, from its swarm file
-  while it is not running, or from the sessions' marks.
+  while it is not running, or from the sessions' marks. The teams that wait
+  for you, to answer, to review or to raise a budget, are at the top, as
+  Needs you words them.
 - **One calm place** for how it stands: a muted line beside the sync time
   when Conductor cannot be read, and the details on the Settings page.
 - **Send a team** opens Conductor's form for a new mission, filled in. It

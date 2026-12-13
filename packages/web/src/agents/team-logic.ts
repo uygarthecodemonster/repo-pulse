@@ -1,4 +1,6 @@
 import {
+  compareUrgency,
+  NEED_KINDS,
   OPEN_MISSION_STATES,
   type Agents,
   type AgentSession,
@@ -287,9 +289,25 @@ export function teamsSummary(swarms: readonly Swarm[]): string {
 /** Where a team is on the page, for a link from elsewhere: Moving's "Show team" comes here. */
 export const teamAnchor = (id: string) => `mission-${id}`;
 
-/** The teams that wait for the user, while Conductor is live. */
+/**
+ * The teams that wait for the user, while Conductor is live: the ones that
+ * ask something first, as their needs are the more urgent, then the ones
+ * whose result is ready to review or that are held at their budget, in the
+ * order Needs you has their needs: by urgency, by kind, the longest waiting
+ * first. Each is a need on the overview too, so both pages list the same teams.
+ */
 export function waitingTeams(swarms: readonly Swarm[]): Swarm[] {
-  return swarms.filter((swarm) => swarm.waiting !== null);
+  const turns = swarms.flatMap((swarm) =>
+    swarm.waiting === null && swarm.turn !== null ? [{ swarm, need: swarm.turn }] : [],
+  );
+  turns.sort(
+    ({ need: a }, { need: b }) =>
+      compareUrgency(a.urgency, b.urgency) ||
+      NEED_KINDS.indexOf(a.kind) - NEED_KINDS.indexOf(b.kind) ||
+      a.since.localeCompare(b.since) ||
+      a.id.localeCompare(b.id),
+  );
+  return [...swarms.filter((swarm) => swarm.waiting !== null), ...turns.map(({ swarm }) => swarm)];
 }
 
 /**

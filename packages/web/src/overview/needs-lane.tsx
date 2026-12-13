@@ -18,20 +18,21 @@ import { ActionButton } from '../ui/action-button';
 import { Age } from '../ui/age';
 import { Lane, LaneCount } from './parts';
 
-const EDGE = {
+/** The colours of a need by its urgency, here and on the Agents view's card of a team's need. */
+export const EDGE = {
   now: '[--edge:var(--st-fail)]',
   soon: '[--edge:var(--st-warn)]',
   later: '[--edge:var(--border-strong)]',
 } as const;
 
-const TAG = {
+export const TAG = {
   now: 'bg-fail text-surface',
   // Amber is too light to carry white text: the tag is dark amber on pale amber, with an amber edge.
   soon: 'bg-warn-bg text-warn-fg shadow-[inset_0_0_0_1px_var(--st-warn)]',
   later: 'text-muted shadow-[inset_0_0_0_1px_var(--border-strong)]',
 } as const;
 
-const RISK = { now: 'text-fail-fg', soon: 'text-warn-fg', later: 'text-fg' } as const;
+export const RISK = { now: 'text-fail-fg', soon: 'text-warn-fg', later: 'text-fg' } as const;
 
 /** The button that opens a need's menu, wherever the need is on the page now, or null once it left. */
 function moreButton(need: NeedItem): HTMLElement | null {

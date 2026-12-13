@@ -6,6 +6,8 @@ import {
   type AgentState,
   type AttentionItem,
   type IsoDateTime,
+  type NeedItem,
+  type NeedKind,
   type Swarm,
   type SwarmAgent,
   type SwarmAgentLink,
@@ -20,7 +22,7 @@ import { LIMITS } from '../conductor/schemas.js';
 import type { StoredMission, StoredTree } from '../conductor/store.js';
 import { MAX_SESSIONS, RECENT_DAYS } from './agent-sessions.js';
 import { stillWaiting } from './conductor.js';
-import { ASKS, waitingTitle } from './mission-needs.js';
+import { ASKS, attentionNeed, waitingTitle } from './mission-needs.js';
 
 /*
  * Conductor's teams as the Agents view draws them: one per mission, with
@@ -54,6 +56,8 @@ export interface SwarmsConductor {
   trees: ReadonlyMap<string, StoredTree>;
   /** What waits for the operator, as last read. */
   attention: readonly AttentionItem[];
+  /** When it was last read well, for when a team's need says it was read. */
+  readAt: IsoDateTime | null;
 }
 
 export interface SwarmsInput {
@@ -68,6 +72,8 @@ export interface SwarmsInput {
   /** What Conductor said, or null when the integration is off. */
   conductor: SwarmsConductor | null;
   now: Date;
+  /** The user's time zone, for the times of day in a team's need. */
+  timeZone: string;
 }
 
 /** What a node of a tree needs, to be put in its place. */
@@ -187,8 +193,12 @@ interface Named {
  * What an agent of Conductor's tree is doing, as the attention list and its
  * own state say together. One that failed, named by the list, is failed;
  * any other the list names waits for the user, whatever for: an approval,
- * a review or a budget. Only what is live moves: an agent at work when
- * Conductor was last read may have stopped since, so it is not drawn at work.
+ * a review or a budget, so long as its team is listed as waiting. A review
+ * or a budget of a mission that failed and asks nothing is not: its need
+ * is the failure, as the overview has it, which waits for no answer, and
+ * the team is not among the ones that wait. Only what is
+ * live moves: an agent at work when Conductor was last read may have
+ * stopped since, so it is not drawn at work.
  */
 function treeWords(
   agent: TreeAgent,
@@ -236,7 +246,7 @@ interface Parts {
   sessions: readonly AgentSession[];
   /** Its approvals and questions that still wait, the oldest first; none while Conductor is not live. */
   asks: readonly AttentionItem[];
-  /** Everything of it that still waits; none while Conductor is not live. */
+  /** Everything of it that still waits, the oldest first; none while Conductor is not live. */
   items: readonly AttentionItem[];
   /** When a hook last spoke of one of its agents. */
   heardAt: string | null;
@@ -248,11 +258,13 @@ function agentsOfTree(
   live: boolean,
 ): SwarmAgent[] {
   const ids = new Set(agents.map((agent) => agent.id));
+  // The team is listed as waiting unless a failure is its need, which comes before a review or a budget.
+  const listed =
+    items.some((item) => ASKS.includes(item.kind)) || !items.some((item) => item.kind === 'failed');
+  const waits = (item: AttentionItem) => item.kind !== 'failed' && listed;
   const named: Named = {
     any: new Set(items.flatMap((item) => namedBy(item, ids) ?? [])),
-    waits: new Set(
-      items.flatMap((item) => (item.kind === 'failed' ? [] : (namedBy(item, ids) ?? []))),
-    ),
+    waits: new Set(items.flatMap((item) => (waits(item) ? (namedBy(item, ids) ?? []) : []))),
   };
   // A manifest older than what a hook said since is no longer how the team is (contract §4.5).
   const uncertain =
@@ -355,6 +367,30 @@ function firstExpiry(asks: readonly AttentionItem[]): IsoDateTime | null {
   return expiries.sort()[0] ?? null;
 }
 
+/** The kinds of need a team waits for the user with, apart from its asks. */
+const TURNS: readonly NeedKind[] = ['mission-review', 'mission-capped'];
+
+/**
+ * A team's result to review, or the budget it is held at: the need the
+ * overview has for its mission, built from the same items in the same way,
+ * so its lead's "Waiting for you" is listed where the user is waited for.
+ * Its asks have their own card, and a failure or a stall waits for no
+ * answer and is not among the teams that wait.
+ */
+function turnOf({ id, mission, items }: Parts, input: SwarmsInput): NeedItem | null {
+  const { conductor, now, timeZone } = input;
+  if (conductor === null) return null;
+  const need = attentionNeed(items, {
+    id,
+    mission,
+    conductorUrl: conductor.url,
+    readAt: conductor.readAt,
+    now,
+    timeZone,
+  });
+  return need !== null && TURNS.includes(need.kind) ? need : null;
+}
+
 /** Whether a mission is under way and still listed by Conductor. */
 const isOpen = (mission: StoredMission) =>
   !mission.gone && OPEN_MISSION_STATES.includes(mission.state);
@@ -397,6 +433,7 @@ function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
             since: newest.since,
             expiresAt: firstExpiry(asks),
           },
+    turn: turnOf(parts, input),
     link,
     source,
     readAt: tree?.readAt ?? mission?.readAt ?? latest(sessions.map((session) => session.lastAt)),
@@ -414,7 +451,7 @@ function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
  */
 function rank(swarm: Swarm): number {
   const asking = !swarm.claimed && swarm.sessions.some((session) => session.state === 'waiting');
-  if (swarm.waiting !== null || asking) return 0;
+  if (swarm.waiting !== null || swarm.turn !== null || asking) return 0;
   const open = swarm.state !== null && OPEN_MISSION_STATES.includes(swarm.state);
   const busy = swarm.sessions.some(
     (session) => session.state === 'waiting' || session.state === 'working',

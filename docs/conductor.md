@@ -223,6 +223,17 @@ how long it ran, its spend and "Open agent". An agent whose marks give no
 id (only its folder named its team, or the hook had no valid agent id) has
 "Open mission" instead.
 
+Above the teams, the page's "Waiting for you" lists the teams that wait
+for you: first one that asks something, with "Answer in Conductor", then,
+in the order Needs you has them, one ready to review, with "Review result",
+and one held at its budget, with "Open mission". Each card says what its
+need in Needs you says, and "Show team" goes to its outline. A team whose
+lead is "Waiting for you" is found there, not only in its outline. A
+mission that failed and asks nothing is in Needs you only: a failure waits
+for no answer, so a review or a budget it also has does not make its lead
+wait. The lane shows what Conductor still waits for, so a team stays in it
+when you snoozed or dismissed its need, or set its project aside.
+
 The tree comes from the first of these that exists:
 
 1. **Conductor's status API**, while it can be read ("From Conductor, 8 s

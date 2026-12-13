@@ -1,4 +1,11 @@
-import type { Agents, AgentsConductor, AgentSession, Swarm, SwarmAgent } from '@repo-pulse/shared';
+import type {
+  Agents,
+  AgentsConductor,
+  AgentSession,
+  NeedItem,
+  Swarm,
+  SwarmAgent,
+} from '@repo-pulse/shared';
 
 /** Friday 13 March 2026, three in the afternoon, on the clock of whoever runs the tests. */
 export const NOW = new Date(2026, 2, 13, 15, 0);
@@ -178,6 +185,7 @@ export function swarm(changes: Partial<Swarm> = {}): Swarm {
       since: ago(4),
       expiresAt: null,
     },
+    turn: null,
     link: `${CONDUCTOR}/missions/m-1`,
     source: 'conductor',
     readAt: ago(0),
@@ -194,6 +202,26 @@ export function swarm(changes: Partial<Swarm> = {}): Swarm {
       }),
     ],
     sessions: [],
+    ...changes,
+  };
+}
+
+/**
+ * What a team waits for the user with, apart from what it asks, as the
+ * server words its need: "Docs pass", of mission `m-2`, ready to review.
+ */
+export function teamNeed(changes: Partial<NeedItem> = {}): NeedItem {
+  return {
+    id: 'mission-review:m-2',
+    kind: 'mission-review',
+    urgency: 'soon',
+    repo: 'fernhill-labs/docs-site',
+    title: 'Docs pass is ready to review',
+    evidence: '9 files changed, +340 −52, checks passed.',
+    risk: 'Nothing of it is merged until you review it in Conductor.',
+    since: ago(20),
+    primary: { label: 'Review result', method: 'link', target: `${CONDUCTOR}/missions/m-2/result` },
+    more: [{ label: 'Open mission', method: 'link', target: `${CONDUCTOR}/missions/m-2` }],
     ...changes,
   };
 }

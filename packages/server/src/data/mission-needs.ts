@@ -136,19 +136,7 @@ export function buildMissionNeeds(input: MissionNeedsInput): NeedItem[] {
     mission: known.get(id) ?? null,
   });
 
-  for (const [id, group] of groups) {
-    const about = context(id);
-    offer(
-      waitingNeed(
-        group.filter((item) => ASKS.includes(item.kind)),
-        about,
-      ),
-      id,
-    );
-    offer(failedNeed(newest(group, 'failed'), about), id);
-    offer(cappedNeed(newest(group, 'capped'), about), id);
-    offer(reviewNeed(newest(group, 'review'), about), id);
-  }
+  for (const [id, group] of groups) offer(attentionNeed(group, context(id)), id);
   for (const mission of missions) {
     if (input.held || mission.state !== 'running' || !mission.stalled || mission.gone) continue;
     offer(stalledNeed(context(mission.id)), mission.id);
@@ -157,11 +145,34 @@ export function buildMissionNeeds(input: MissionNeedsInput): NeedItem[] {
 }
 
 /** What every mission need is built from. */
-interface Context extends MissionNeedsInput {
+export interface MissionNeedContext extends Pick<
+  MissionNeedsInput,
+  'trees' | 'conductorUrl' | 'readAt' | 'now' | 'timeZone' | 'repos'
+> {
   /** The mission's id. */
   id: string;
   /** The mission, or null when Conductor has not listed it (yet). */
   mission: StoredMission | null;
+}
+type Context = MissionNeedContext;
+
+/**
+ * The need one mission's attention items raise: the first of its asks, its
+ * failure, its budget hold and its result to review that there is, as
+ * {@link PRIORITY} has them. `group` is what of it still waits, the oldest
+ * first. The Agents view builds a team's need with it too, so that both
+ * pages say the same of one mission.
+ */
+export function attentionNeed(group: readonly AttentionItem[], about: Context): NeedItem | null {
+  return (
+    waitingNeed(
+      group.filter((item) => ASKS.includes(item.kind)),
+      about,
+    ) ??
+    failedNeed(newest(group, 'failed'), about) ??
+    cappedNeed(newest(group, 'capped'), about) ??
+    reviewNeed(newest(group, 'review'), about)
+  );
 }
 
 /** The newest item of a kind, or null when there is none. */

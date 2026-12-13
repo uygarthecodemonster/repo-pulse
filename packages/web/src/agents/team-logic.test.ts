@@ -1,6 +1,6 @@
 import { MISSION_STATES } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { ago, conductor, NOW, session, swarm, teamAgent } from './agents.test-support';
+import { ago, conductor, NOW, session, swarm, teamAgent, teamNeed } from './agents.test-support';
 import {
   AGENT_GLYPH,
   agentsSubtitle,
@@ -228,6 +228,36 @@ describe('the words of Conductor’s teams', () => {
     expect(waitingSessions(agents).map((entry) => entry.id)).toEqual(['stray', 'own']);
     expect(waitingTeams(agents.swarms).map((entry) => entry.id)).toEqual(['m-2']);
     expect(teamAnchor('m-2')).toBe('mission-m-2');
+  });
+
+  it('counts a team ready to review or held at its budget among those that wait, after those that ask', () => {
+    const review = swarm({ id: 'm-2', state: 'review', waiting: null, turn: teamNeed() });
+    const held = swarm({
+      id: 'm-3',
+      state: 'capped',
+      waiting: null,
+      turn: teamNeed({ id: 'mission-capped:m-3', kind: 'mission-capped' }),
+    });
+    const asking = swarm({ id: 'm-1' });
+    const idle = swarm({ id: 'm-4', waiting: null });
+    expect(waitingTeams([review, idle, asking, held]).map((entry) => entry.id)).toEqual([
+      'm-1',
+      'm-2',
+      'm-3',
+    ]);
+    // As Needs you has them: a result to review before a budget, however the list has them.
+    expect(waitingTeams([held, idle, review]).map((entry) => entry.id)).toEqual(['m-2', 'm-3']);
+    // Of one kind, the one that has waited longest first.
+    const older = swarm({
+      id: 'm-5',
+      waiting: null,
+      turn: teamNeed({ id: 'mission-review:m-5', since: ago(40) }),
+    });
+    expect(waitingTeams([held, review, older]).map((entry) => entry.id)).toEqual([
+      'm-5',
+      'm-2',
+      'm-3',
+    ]);
   });
 
   it('shows the teams when there are some, or when Conductor is connected', () => {

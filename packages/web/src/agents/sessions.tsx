@@ -1,4 +1,4 @@
-import type { Action, AgentSession, Swarm } from '@repo-pulse/shared';
+import type { Action, AgentSession, NeedItem, Swarm } from '@repo-pulse/shared';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -6,12 +6,13 @@ import { useArrivals } from '../lib/arrivals';
 import { cn } from '../lib/cn';
 import { exact, forWords, plural } from '../lib/time';
 import { shortName } from '../overview/logic';
+import { EDGE, RISK, TAG } from '../overview/needs-lane';
 import { Lane, LaneCount } from '../overview/parts';
 import { repoPath } from '../repos/marks';
 import { ActionButton } from '../ui/action-button';
 import { buttonClass } from '../ui/button';
 import { Age } from '../ui/age';
-import { Disc } from '../ui/disc';
+import { Disc, URGENCY_WORD } from '../ui/disc';
 import { Glyph } from '../ui/glyph';
 import { Icon } from '../ui/icons';
 import { activeWords, restSummary, STATE, tokenWords } from './logic';
@@ -172,13 +173,71 @@ function TeamCard({
   );
 }
 
+/**
+ * A team of Conductor's whose result is ready to review, or which is held
+ * at its budget: its need on the overview, in the same words and with the
+ * same next step, which is taken in Conductor.
+ */
+function TurnCard({
+  swarm,
+  need,
+  fresh,
+  now,
+}: {
+  swarm: Swarm;
+  need: NeedItem;
+  fresh: boolean;
+  now: Date;
+}) {
+  return (
+    <li
+      className={cn(
+        'flex gap-3 rounded-lg bg-surface p-4 shadow-[inset_0_0_0_1.5px_var(--edge)] max-sm:p-3',
+        EDGE[need.urgency],
+        fresh && 'fresh',
+      )}
+    >
+      <Disc urgency={need.urgency} kind={need.kind} size="lg" />
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 flex items-center gap-2 text-xs">
+          <span className={cn('rounded-sm px-1.5 font-bold', TAG[need.urgency])}>
+            {URGENCY_WORD[need.urgency]}
+          </span>
+          <span className="mono truncate">{shortName(need.repo)}</span>
+          <Age at={need.since} now={now} />
+        </p>
+        <h3 className="text-md font-semibold">{need.title}</h3>
+        <p className="mt-0.5 text-sm text-muted">{need.evidence}</p>
+        <p className={cn('text-sm font-medium', RISK[need.urgency])}>{need.risk}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {[need.primary, ...need.more.slice(0, 1)].map((action, index) => (
+            <ActionButton
+              key={action.label}
+              action={action}
+              variant={index === 0 ? 'primary' : 'quiet'}
+              name={`${action.label} for ${swarm.name}`}
+            />
+          ))}
+          <a
+            href={`#${teamAnchor(swarm.id)}`}
+            aria-label={`Show team of ${swarm.name}`}
+            className={buttonClass('quiet')}
+          >
+            Show team
+          </a>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 export interface LiveProps {
   sessions: readonly AgentSession[];
   now: Date;
 }
 
 export interface WaitingProps extends LiveProps {
-  /** Conductor's teams that wait for the user, while it is live. */
+  /** Conductor's teams that wait for the user, while it is live: to answer, to review, or held at a budget. */
   teams?: readonly Swarm[];
   /** All of Conductor's teams, for the mission a session of one of them opens in Conductor. */
   swarms?: readonly Swarm[];
@@ -225,28 +284,50 @@ export function WaitingLane({ sessions, teams = [], swarms = [], now }: WaitingP
       </Lane>
     );
   }
+  // Red only while something asks to be answered now; a review or a budget alone is amber, as in Needs you.
+  const urgent =
+    sessions.length > 0 ||
+    teams.some((swarm) => swarm.waiting !== null || swarm.turn?.urgency === 'now');
   return (
     <Lane
       zone="needs"
       id="lane-waiting"
-      head={<LaneCount value={sessions.length + teams.length} className="text-fail-fg" />}
+      head={
+        <LaneCount
+          value={sessions.length + teams.length}
+          className={urgent ? 'text-fail-fg' : 'text-warn-fg'}
+        />
+      }
       title="Waiting for you"
       summary={waitingSummary(sessions.length, teams.length)}
     >
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-        {teams.flatMap((swarm) =>
-          swarm.waiting === null
-            ? []
-            : [
-                <TeamCard
-                  key={`team:${swarm.id}`}
-                  swarm={swarm}
-                  waiting={swarm.waiting}
-                  fresh={arrived.has(`team:${swarm.id}`)}
-                  now={now}
-                />,
-              ],
-        )}
+        {teams.flatMap((swarm) => {
+          const fresh = arrived.has(`team:${swarm.id}`);
+          if (swarm.waiting !== null) {
+            return [
+              <TeamCard
+                key={`team:${swarm.id}`}
+                swarm={swarm}
+                waiting={swarm.waiting}
+                fresh={fresh}
+                now={now}
+              />,
+            ];
+          }
+          if (swarm.turn !== null) {
+            return [
+              <TurnCard
+                key={`team:${swarm.id}`}
+                swarm={swarm}
+                need={swarm.turn}
+                fresh={fresh}
+                now={now}
+              />,
+            ];
+          }
+          return [];
+        })}
         {sessions.map((session) => (
           <WaitingCard
             key={session.id}

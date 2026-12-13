@@ -17,6 +17,7 @@ import { defaultConfig } from '../config/schema.js';
 import { openDatabase } from '../db/open.js';
 import { agent, NOW } from './data.test-support.js';
 import { loadAgents } from './load-agents.js';
+import { buildMissionNeeds } from './mission-needs.js';
 import {
   buildSwarms,
   MAX_SWARMS,
@@ -41,6 +42,7 @@ function conductor(changes: Partial<SwarmsConductor> = {}): SwarmsConductor {
     missions: [],
     trees: new Map(),
     attention: [],
+    readAt: READ,
     ...changes,
   };
 }
@@ -79,6 +81,7 @@ function build(changes: Partial<SwarmsInput> = {}) {
     claiming: new Set(),
     conductor: conductor(),
     now: NOW,
+    timeZone: 'UTC',
     ...changes,
   });
 }
@@ -289,10 +292,12 @@ describe('buildSwarms', () => {
       since: minutesAgo(4),
       expiresAt: null,
     });
+    // It asks something, so that is what it waits with: its review comes after, as on the overview.
+    expect(live?.turn).toBeNull();
 
     // Read ten minutes ago, the approvals may long be answered: nobody is said to wait.
     const [stale] = build({ conductor: conductor({ ...input, live: false }) });
-    expect(stale).toMatchObject({ waiting: null, live: false });
+    expect(stale).toMatchObject({ waiting: null, turn: null, live: false });
     expect(words(stale?.agents ?? [])).toMatchObject({
       // At work when it was read, it may have stopped since: it is not drawn at work.
       lead: 'idle: Working',
@@ -321,6 +326,91 @@ describe('buildSwarms', () => {
       since: minutesAgo(3),
       expiresAt: minutesAgo(-14),
     });
+  });
+
+  it('has a team ready to review or held at its budget wait for the user, as its need does', () => {
+    const docs = mission('m-1', READ, {
+      name: 'Docs pass',
+      state: 'review',
+      startedAt: minutesAgo(60),
+    });
+    const held = mission('m-2', READ, {
+      name: 'Fixture cleanup',
+      state: 'capped',
+      startedAt: minutesAgo(50),
+      budgets: { ...docs.budgets, spendUsd: { used: 10, limit: 10 } },
+    });
+    const search = mission('m-3', READ, { name: 'Search index', startedAt: minutesAgo(1) });
+    const lead = (id: string, state: TreeAgent['state']) =>
+      tree([member('lead', null, state, 30)], {}, id);
+    const input = {
+      missions: [docs, held, search],
+      trees: trees(lead('m-1', 'review'), lead('m-2', 'capped'), lead('m-3', 'working')),
+      attention: [
+        attentionItem('rv-1', minutesAgo(20), { kind: 'review', askedBy: 'lead' }),
+        attentionItem('cp-1', minutesAgo(11), { kind: 'capped', mission: 'm-2', askedBy: 'lead' }),
+      ],
+    };
+    const swarms = build({ conductor: conductor(input) });
+    // Both wait for the user, so they come before a team that started after them.
+    expect(swarms.map((swarm) => [swarm.name, words(swarm.agents)['lead']])).toEqual([
+      ['Fixture cleanup', 'waiting: Waiting for you'],
+      ['Docs pass', 'waiting: Waiting for you'],
+      ['Search index', 'working: Working'],
+    ]);
+    const needs = buildMissionNeeds({
+      missions: input.missions,
+      attention: input.attention,
+      conductorUrl: CONDUCTOR_URL,
+      live: true,
+      held: false,
+      readAt: READ,
+      now: NOW,
+      timeZone: 'UTC',
+    });
+    expect(swarms.map((swarm) => swarm.turn)).toEqual([
+      needs.find((need) => need.id === 'mission-capped:m-2'),
+      needs.find((need) => need.id === 'mission-review:m-1'),
+      null,
+    ]);
+    expect(swarms.map((swarm) => swarm.turn && [swarm.turn.title, swarm.turn.primary])).toEqual([
+      [
+        'Fixture cleanup is held at its budget',
+        { label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-2` },
+      ],
+      [
+        'Docs pass is ready to review',
+        { label: 'Review result', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1/result` },
+      ],
+      null,
+    ]);
+    expect(swarms.map((swarm) => swarm.waiting)).toEqual([null, null, null]);
+
+    // Read ten minutes ago, the result may long be reviewed: nobody is said to wait.
+    const stale = build({ conductor: conductor({ ...input, live: false }) });
+    expect(stale.map((swarm) => swarm.turn)).toEqual([null, null, null]);
+    // A failure waits for no answer: the team is not among the ones that wait.
+    const [failed] = build({
+      conductor: conductor({
+        missions: [{ ...docs, state: 'failed', endedAt: minutesAgo(5) }],
+        attention: [attentionItem('fl-1', minutesAgo(5), { kind: 'failed' })],
+      }),
+    });
+    expect(failed?.turn).toBeNull();
+
+    // A failure comes before its review, as on the overview: its lead, named by the review, does not wait.
+    const [failedFirst] = build({
+      conductor: conductor({
+        missions: [docs],
+        trees: trees(lead('m-1', 'review')),
+        attention: [
+          attentionItem('fl-1', minutesAgo(5), { kind: 'failed', agent: 'helper' }),
+          ...input.attention.slice(0, 1),
+        ],
+      }),
+    });
+    expect(failedFirst).toMatchObject({ waiting: null, turn: null });
+    expect(words(failedFirst?.agents ?? [])).toEqual({ lead: 'idle: Waiting on its team' });
   });
 
   it('takes a manifest older than what a hook said since as uncertain', () => {

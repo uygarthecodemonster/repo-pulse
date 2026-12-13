@@ -143,6 +143,7 @@ export function buildAgents({
     claiming,
     conductor,
     now,
+    timeZone,
   });
 
   // Weeks, on the user's calendar.

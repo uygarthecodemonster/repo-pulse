@@ -328,6 +328,19 @@ test.describe('Conductor in the demo', () => {
     const answer = waiting.getByRole('link', { name: 'Answer in Conductor for Payments retry' });
     await expect(answer).toHaveAttribute('href', `${origin}/attention/qu-042`);
     await checkStandInPage(await follow(answer), 'Waiting for you', [['Item', 'qu-042']]);
+
+    // A team whose lead waits on a review or a budget waits there too, with its need's next step.
+    await expect(waiting.getByRole('heading', { level: 3 })).toContainText([
+      'waiting in Payments retry',
+      'Docs pass is ready to review',
+      'Fixture cleanup is held at its budget',
+    ]);
+    const result = waiting.getByRole('link', { name: 'Review result for Docs pass' });
+    await expect(result).toHaveAttribute('href', `${origin}/missions/m-6a90/result`);
+    await checkStandInPage(await follow(result), 'Result', [['Mission', 'm-6a90']]);
+    const held = waiting.getByRole('link', { name: 'Open mission for Fixture cleanup' });
+    await expect(held).toHaveAttribute('href', `${origin}/missions/m-7e02`);
+    await checkStandInPage(await follow(held), 'Mission', [['Mission', 'm-7e02']]);
   });
 
   test('Send a team opens a new mission in Conductor, with a ref repo-pulse resolves', async ({

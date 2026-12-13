@@ -13,6 +13,7 @@ import {
   session,
   swarm,
   teamAgent,
+  teamNeed,
 } from './agents.test-support';
 import { INSTALL_HOOKS, SHOWN_SESSIONS } from './sessions';
 
@@ -373,6 +374,91 @@ describe('Conductor’s teams on the Agents view', () => {
     expect(within(waiting).queryByText('The team waits until you answer.')).toBeNull();
   });
 
+  it('lists a team whose lead waits on a review or a budget with what its need says', async () => {
+    const lead = teamAgent('lead', { state: 'waiting', word: 'Waiting for you' });
+    const docs = swarm({
+      id: 'm-2',
+      repo: 'fernhill-labs/docs-site',
+      name: 'Docs pass',
+      state: 'review',
+      waiting: null,
+      turn: teamNeed(),
+      agents: [lead],
+    });
+    const held = swarm({
+      id: 'm-3',
+      repo: 'fernhill-labs/quillmark',
+      name: 'Fixture cleanup',
+      state: 'capped',
+      waiting: null,
+      turn: teamNeed({
+        id: 'mission-capped:m-3',
+        kind: 'mission-capped',
+        repo: 'fernhill-labs/quillmark',
+        title: 'Fixture cleanup is held at its budget',
+        evidence: 'Spend $10.00 of $10.00.',
+        risk: 'The team does nothing more until you raise its budget or stop it in Conductor.',
+        since: ago(11),
+        primary: { label: 'Open mission', method: 'link', target: `${CONDUCTOR}/missions/m-3` },
+        more: [],
+      }),
+      agents: [lead],
+    });
+    server(teams({ sessions: [], swarms: [docs, swarm(), held] }));
+    renderPage(<AgentsPage />);
+    const waiting = await region('Waiting for you');
+    expect(within(waiting).getByText('Teams wait for you')).toBeDefined();
+    // Something asks to be answered now, so the count is red.
+    expect(within(waiting).getByText('3').className).toContain('text-fail-fg');
+    // What asks comes first, as it is the more urgent; then the rest, as Needs you has them.
+    expect(
+      within(waiting)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      '3 approvals waiting in Payments retry',
+      'Docs pass is ready to review',
+      'Fixture cleanup is held at its budget',
+    ]);
+
+    const card = (title: string) => {
+      const found = within(waiting).getByRole('heading', { name: title }).parentElement;
+      if (found === null) throw new Error(`the card of ${title} is missing`);
+      return found;
+    };
+    const review = card('Docs pass is ready to review');
+    expect(within(review).getByText('Soon')).toBeDefined();
+    expect(within(review).getByText('docs-site')).toBeDefined();
+    expect(within(review).getByText('9 files changed, +340 −52, checks passed.')).toBeDefined();
+    expect(
+      within(review).getByText('Nothing of it is merged until you review it in Conductor.'),
+    ).toBeDefined();
+    expect(
+      within(review)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Review result', `${CONDUCTOR}/missions/m-2/result`],
+      ['Open mission', `${CONDUCTOR}/missions/m-2`],
+      ['Show team', '#mission-m-2'],
+    ]);
+    expect(within(review).getByRole('link', { name: 'Review result for Docs pass' })).toBeDefined();
+
+    const capped = card('Fixture cleanup is held at its budget');
+    expect(within(capped).getByText('Spend $10.00 of $10.00.')).toBeDefined();
+    expect(
+      within(capped)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Open mission', `${CONDUCTOR}/missions/m-3`],
+      ['Show team', '#mission-m-3'],
+    ]);
+    expect(
+      within(capped).getByRole('link', { name: 'Open mission for Fixture cleanup' }),
+    ).toBeDefined();
+  });
+
   it('shows each team with how it stands, its budgets, and its agents as an outline', async () => {
     server(teams());
     renderPage(<AgentsPage />);
@@ -583,6 +669,28 @@ describe('Conductor’s teams on the Agents view', () => {
     expect(
       screen.getAllByRole('region').map((entry) => entry.getAttribute('aria-labelledby')),
     ).toEqual(['lane-waiting', 'swarms']);
+  });
+
+  it('lists a team ready to review with reading sessions off, its count amber as nothing asks', async () => {
+    const docs = swarm({
+      id: 'm-2',
+      repo: 'fernhill-labs/docs-site',
+      name: 'Docs pass',
+      state: 'review',
+      waiting: null,
+      turn: teamNeed(),
+    });
+    server(teams({ enabled: false, swarms: [docs] }));
+    renderPage(<AgentsPage />);
+    const waiting = await region('Waiting for you');
+    expect(within(waiting).getByText('A team waits for you')).toBeDefined();
+    expect(within(waiting).getByText('1').className).toContain('text-warn-fg');
+    expect(
+      within(waiting).getByRole('heading', { level: 3, name: 'Docs pass is ready to review' }),
+    ).toBeDefined();
+    expect(
+      within(waiting).getByRole('link', { name: 'Review result for Docs pass' }),
+    ).toBeDefined();
   });
 
   it('says under its title whether it shows the sessions, Conductor’s teams, or both', async () => {

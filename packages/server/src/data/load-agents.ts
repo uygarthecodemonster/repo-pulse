@@ -36,6 +36,7 @@ function loadConductorTeams(db: DatabaseSync, now: Date): AgentsConductorInput |
       missions: [],
       trees: new Map(),
       attention: [],
+      readAt: status.readAt,
       budgets: [],
       usage: [],
     };
@@ -54,6 +55,7 @@ function loadConductorTeams(db: DatabaseSync, now: Date): AgentsConductorInput |
     missions,
     trees: findTrees(db, [...new Set([...marked, ...missions.map((mission) => mission.id)])]),
     attention: listAttention(db),
+    readAt: status.readAt,
     budgets,
     usage,
   };
