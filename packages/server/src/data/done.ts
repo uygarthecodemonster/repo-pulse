@@ -4,6 +4,8 @@ import type {
   DoneKind,
   FeedEvent,
   Issue,
+  Mission,
+  MissionResult,
   NeedKind,
   PullRequest,
   WeekDay,
@@ -17,6 +19,11 @@ export interface DoneInput {
   issues: readonly Issue[];
   events: readonly FeedEvent[];
   cleared: readonly ClearedNeed[];
+  /**
+   * Conductor's missions that completed in or around the week. They are
+   * history, so they count whether Conductor is live or not.
+   */
+  missions?: readonly Mission[];
   now: Date;
   timeZone: string;
   /** The Monday of the week to list. The week that is running when left out. */
@@ -48,6 +55,13 @@ const NAMED: readonly NeedKind[] = [
 ];
 
 /**
+ * The outcomes of a completed mission that count as done: its work was
+ * merged, or is ready for the user to review. A result closed unmerged is
+ * not an achievement.
+ */
+const KEPT: readonly MissionResult['outcome'][] = ['merged', 'ready_to_review'];
+
+/**
  * What the user finished in one week, newest first. The week runs from Monday
  * to Sunday on the user's own calendar, and is the running one unless another is named.
  */
@@ -57,6 +71,7 @@ export function buildDone({
   issues,
   events,
   cleared,
+  missions = [],
   now,
   timeZone,
   week,
@@ -106,6 +121,14 @@ export function buildDone({
     }
   }
 
+  for (const mission of missions) {
+    const { result } = mission;
+    if (mission.state !== 'completed' || result === null || !KEPT.includes(result.outcome))
+      continue;
+    const at = result.endedAt ?? mission.endedAt;
+    if (thisWeek(at)) add('mission', mission.id, mission.repo, mission.name, at, result.link);
+  }
+
   // A problem that went away because its pull request or issue ended was not cleared by the user.
   const ended = new Set(
     [...pullRequests, ...issues].filter((item) => item.state !== 'open').map((item) => item.id),
@@ -140,7 +163,16 @@ export function buildWeek(
   const days = new Map<string, WeekDay>(
     daysFrom(monday, addDays(monday, 6)).map((day) => [
       day,
-      { day, commits: 0, merged: 0, reviewed: 0, resolved: 0, released: 0, closed: 0 },
+      {
+        day,
+        commits: 0,
+        merged: 0,
+        reviewed: 0,
+        resolved: 0,
+        released: 0,
+        closed: 0,
+        mission: 0,
+      },
     ]),
   );
   for (const commit of commits) {

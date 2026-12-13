@@ -47,6 +47,9 @@ describe('headline', () => {
         projects: [],
       }),
     ).toBe('2 pull requests merged and 2 releases.');
+    expect(headline({ totals: { ...totals, missions: 3 }, projects: review().projects })).toBe(
+      '3 missions finished and 11 commits in 2 projects.',
+    );
   });
 
   it('calls a week with nothing a quiet week, and nothing worse', () => {

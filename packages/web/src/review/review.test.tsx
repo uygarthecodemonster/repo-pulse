@@ -6,7 +6,7 @@ import { stats } from '../stats/stats.test-support';
 import { fakeServer, renderPage, screen, within } from '../test/render';
 import { rangeWords } from './logic';
 import { ReviewPage } from './review';
-import { review } from './review.test-support';
+import { doneItem, review } from './review.test-support';
 
 const NOW = new Date(2026, 2, 12, 15, 0);
 // Some languages put thin spaces around the dash of a span. Testing Library turns those into plain
@@ -130,6 +130,44 @@ describe('the weekly review', () => {
     expect(within(cleared).getByText('Work pushed')).toBeDefined();
   });
 
+  it('lists the missions Conductor finished on their own, and counts them as finished', async () => {
+    const lint = doneItem('mission:m-1', {
+      kind: 'mission',
+      title: 'Lint rules',
+      url: 'http://127.0.0.1:3000/missions/m-1/result',
+    });
+    const base = review();
+    server({
+      '/api/v1/review': review({
+        totals: { ...base.totals, missions: 1 },
+        missions: [lint],
+        days: base.days.map((day, index) => (index === 1 ? { ...day, mission: 1 } : day)),
+      }),
+    });
+    page();
+    const missions = await region(/^Missions finished 1$/);
+    expect(within(missions).getByRole('link', { name: 'Lint rules' }).getAttribute('href')).toBe(
+      'http://127.0.0.1:3000/missions/m-1/result',
+    );
+    const finished = await region('Finished this week');
+    expect(within(finished).getByText('4')).toBeDefined();
+    expect(
+      within(finished).getByText('1 merged, 1 mission, 1 review, 1 cleared or released'),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        '1 pull request merged, 1 mission finished, 1 review given, 1 problem cleared, 11 commits in 2 projects and 4.5 agent hours.',
+      ),
+    ).toBeDefined();
+  });
+
+  it('has no list of missions in a week Conductor finished none', async () => {
+    server({ '/api/v1/review': review() });
+    page();
+    await region('Finished this week');
+    expect(screen.queryByRole('region', { name: /^Missions finished/ })).toBeNull();
+  });
+
   it('lists what to take into next week, each with its next step', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal('navigator', { clipboard: { writeText } });
@@ -168,6 +206,7 @@ describe('the weekly review', () => {
         reviewed: 0,
         cleared: 0,
         released: 0,
+        missions: 0,
       },
       days: review().days.map((day) => ({
         ...day,

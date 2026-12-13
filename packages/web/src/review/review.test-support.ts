@@ -8,6 +8,7 @@ const day = (date: string, changes: Partial<WeekDay> = {}): WeekDay => ({
   resolved: 0,
   released: 0,
   closed: 0,
+  mission: 0,
   ...changes,
 });
 
@@ -58,6 +59,7 @@ export function review(changes: Partial<WeeklyReview> = {}): WeeklyReview {
       reviewed: 1,
       cleared: 1,
       released: 0,
+      missions: 0,
     },
     previous: [
       { week: '2026-02-09', commits: 8, merged: 2, agentHours: 3 },
@@ -75,6 +77,7 @@ export function review(changes: Partial<WeeklyReview> = {}): WeeklyReview {
       doneItem('r1', { kind: 'reviewed', title: 'Cache the tide tables' }),
       doneItem('c1', { kind: 'resolved', title: 'Work pushed', url: null }),
     ],
+    missions: [],
     stale: [
       needItem('stale', {
         kind: 'stale-pr',

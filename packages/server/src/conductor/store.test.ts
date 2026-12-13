@@ -10,6 +10,7 @@ import {
   KEEP_ENDED_DAYS,
   KEEP_GONE_DAYS,
   listAttention,
+  listCompletedMissions,
   listMissions,
   listTrees,
   markGone,
@@ -140,6 +141,61 @@ describe('findMissions', () => {
     expect(found({ states: ['held', 'completed'] })).toEqual(['m-4', 'm-2']);
     expect(found({ ids: ['m-2'] })).toEqual(['m-2']);
     expect(found({})).toEqual([]);
+  });
+});
+
+describe('listCompletedMissions', () => {
+  it('reads the missions that completed since a moment, and those that did not say when', () => {
+    const db = openDatabase(':memory:');
+    saveMissions(db, [
+      mission('old', { state: 'completed', endedAt: at(-9 * DAY) }),
+      mission('new', { state: 'completed', endedAt: at(-DAY) }),
+      mission('newer', { state: 'completed', endedAt: at(-1000) }),
+      mission('untimed', { state: 'completed', endedAt: null }),
+      mission('failed', { state: 'failed', endedAt: at(-DAY) }),
+      mission('running'),
+    ]);
+    expect(listCompletedMissions(db, at(-2 * DAY)).map(({ id }) => id)).toEqual([
+      'newer',
+      'new',
+      'untimed',
+    ]);
+  });
+
+  it('dates a mission by when its result ended, as Done does, and keeps one ended at the moment', () => {
+    const db = openDatabase(':memory:');
+    const result = (endedAt: string): Mission['result'] => ({
+      outcome: 'merged',
+      reason: null,
+      gaps: 0,
+      branch: null,
+      base: null,
+      filesChanged: null,
+      additions: null,
+      deletions: null,
+      checks: null,
+      spendUsd: null,
+      endedAt,
+      link: `${BASE}/missions/result`,
+    });
+    saveMissions(db, [
+      // The team stopped last week, and its result was merged this week.
+      mission('merged-late', {
+        state: 'completed',
+        endedAt: at(-9 * DAY),
+        result: result(at(-DAY)),
+      }),
+      mission('at-the-moment', { state: 'completed', endedAt: at(-2 * DAY) }),
+      mission('result-old', {
+        state: 'completed',
+        endedAt: at(-DAY),
+        result: result(at(-9 * DAY)),
+      }),
+    ]);
+    expect(listCompletedMissions(db, at(-2 * DAY)).map(({ id }) => id)).toEqual([
+      'merged-late',
+      'at-the-moment',
+    ]);
   });
 });
 

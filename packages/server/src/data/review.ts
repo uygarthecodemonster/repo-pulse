@@ -73,6 +73,7 @@ export function buildReview(input: ReviewInput): WeeklyReview {
 
   const done = buildDone({ ...input, week });
   const merged = done.filter((item) => item.kind === 'merged');
+  const missions = done.filter((item) => item.kind === 'mission');
 
   // Every week that is shown or compared, in three numbers.
   const weeks = new Map<string, ReviewWeek>(
@@ -143,6 +144,7 @@ export function buildReview(input: ReviewInput): WeeklyReview {
       reviewed: count(['reviewed']),
       cleared: count(['resolved', 'closed']),
       released: count(['released']),
+      missions: missions.length,
     },
     previous: all.slice(0, -1),
     projects: [...projects.values()]
@@ -155,7 +157,9 @@ export function buildReview(input: ReviewInput): WeeklyReview {
           a.repo.localeCompare(b.repo),
       ),
     merged,
-    cleared: done.filter((item) => item.kind !== 'merged'),
+    // A finished mission is listed on its own, not among the problems cleared.
+    cleared: done.filter((item) => item.kind !== 'merged' && item.kind !== 'mission'),
+    missions,
     stale: needs.filter(
       (need) =>
         !AT_RISK.includes(need.kind) &&

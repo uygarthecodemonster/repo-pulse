@@ -5,6 +5,7 @@ import {
   Check,
   CircleCheck,
   CircleDot,
+  CirclePause,
   CircleX,
   ClipboardCheck,
   CodeXml,
@@ -25,6 +26,7 @@ import {
   MessageSquare,
   MessageSquareText,
   MessageSquareWarning,
+  Network,
   Rocket,
   SquareTerminal,
   TimerOff,
@@ -58,12 +60,15 @@ export const NEED_ICON: Record<NeedKind, LucideIcon> = {
 };
 
 export const MOVING_ICON: Record<MovingKind, LucideIcon> = {
+  // A team of Conductor's at work, and one it holds.
+  'mission-running': Network,
   'agent-working': SquareTerminal,
   'ci-running': Workflow,
   'ready-to-merge': GitMerge,
   'in-review': Users,
   draft: GitPullRequestDraft,
   branch: GitBranch,
+  'mission-held': CirclePause,
 };
 
 export const DONE_ICON: Record<DoneKind, LucideIcon> = {
@@ -72,6 +77,7 @@ export const DONE_ICON: Record<DoneKind, LucideIcon> = {
   resolved: Check,
   released: Rocket,
   closed: CircleDot,
+  mission: Network,
 };
 
 export const FEED_ICON: Record<FeedKind, LucideIcon> = {

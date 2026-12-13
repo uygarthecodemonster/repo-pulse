@@ -53,6 +53,7 @@ const moving = (id: string, changes: Partial<MovingItem> = {}): MovingItem => ({
   since: ago(5),
   progress: null,
   url: `https://github.com/tidewater/harbor-api/pull/${id}`,
+  team: null,
   ...changes,
 });
 const done = (id: string, changes: Partial<DoneItem> = {}): DoneItem => ({
@@ -70,6 +71,7 @@ const tile = (repo: string, state: FleetTile['state'], needs = 0): FleetTile => 
   state,
   needs,
   moving: 0,
+  agents: 0,
   isPrivate: true,
 });
 const WEEK = ['09', '10', '11', '12', '13', '14', '15'].map((date, index) => ({
@@ -80,6 +82,7 @@ const WEEK = ['09', '10', '11', '12', '13', '14', '15'].map((date, index) => ({
   resolved: 0,
   released: 0,
   closed: 0,
+  mission: 0,
 }));
 
 const FULL: Overview = {
@@ -317,6 +320,63 @@ describe('the overview', () => {
     expect(within(flight).queryByRole('link', { name: 'CI on main' })).toBeNull();
   });
 
+  it("shows Conductor's teams in flight, a running one turning, with a way to its team", async () => {
+    server({
+      ...FULL,
+      moving: [
+        moving('mission-running:m-1', {
+          kind: 'mission-running',
+          title: 'Search index',
+          detail: '3 of 7 agents done',
+          progress: 3 / 7,
+          url: 'http://127.0.0.1:3000/missions/m-1',
+          team: '/agents#mission-m-1',
+        }),
+        moving('mission-held:m-2', {
+          kind: 'mission-held',
+          title: 'Docs pass',
+          detail: 'Paused in Conductor',
+          url: 'http://127.0.0.1:3000/missions/m-2',
+          team: '/agents#mission-m-2',
+        }),
+      ],
+    });
+    renderPage(<OverviewPage />);
+    await loaded();
+    const flight = lane('Moving');
+    expect(within(flight).getByText('2 missions')).toBeDefined();
+    expect(within(flight).getByRole('link', { name: 'Search index' }).getAttribute('href')).toBe(
+      'http://127.0.0.1:3000/missions/m-1',
+    );
+    expect(
+      within(flight).getByRole('link', { name: 'Show team of Search index' }).getAttribute('href'),
+    ).toBe('/agents#mission-m-1');
+    expect(within(flight).getByRole('img', { name: 'About 43 percent done' })).toBeDefined();
+    // Only the running team turns: a held one goes nowhere.
+    const [running, held] = within(flight).getAllByRole('listitem');
+    expect(running?.querySelector('.bg-run-bg')).not.toBeNull();
+    expect(held?.querySelector('.bg-run-bg')).toBeNull();
+    expect(within(flight).getByRole('link', { name: 'Show team of Docs pass' })).toBeDefined();
+  });
+
+  it('draws the missions Conductor finished as bricks of their own, with a key', async () => {
+    server({
+      ...FULL,
+      week: WEEK.map((day, index) => ({ ...day, mission: index === 1 ? 2 : 0 })),
+    });
+    renderPage(<OverviewPage />);
+    await loaded();
+    const finished = lane('Done this week');
+    expect(
+      within(finished).getByLabelText(
+        'Since Monday: 12 commits, 2 pull requests merged or released, 2 missions finished, 1 review, 0 problems cleared.',
+      ),
+    ).toBeDefined();
+    // A diamond: a square turned on its corner, in the stack and in the key.
+    expect(finished.querySelectorAll('rect[transform^="rotate(45"]')).toHaveLength(2 + 1);
+    expect(within(finished).getByText('2 missions')).toBeDefined();
+  });
+
   it('draws the week as bricks, lists the latest things done and links to the rest', async () => {
     server();
     renderPage(<OverviewPage />);
@@ -362,6 +422,16 @@ describe('the fleet', () => {
     expect(tileLabel({ name: 'homelab', state: 'later', needs: 2 })).toBe(
       'homelab 2 things can wait',
     );
+    // The agents of Conductor's teams at work there, when there are any.
+    expect(tileLabel({ name: 'harbor-api', state: 'moving', needs: 0, agents: 3 })).toBe(
+      'harbor-api, moving, 3 agents at work',
+    );
+    expect(tileLabel({ name: 'harbor-api', state: 'now', needs: 2, agents: 1 })).toBe(
+      'harbor-api 2 things need you now, 1 agent at work',
+    );
+    expect(tileLabel({ name: 'infra', state: 'quiet', needs: 0, agents: 0 })).toBe(
+      'infra, nothing to do',
+    );
   });
 
   it('gives a tile that shows a count the name that says it', async () => {
@@ -369,6 +439,19 @@ describe('the fleet', () => {
     renderPage(<OverviewPage />);
     await loaded();
     expect(screen.getByRole('button', { name: 'harbor-web 2 things need you now' })).toBeDefined();
+  });
+
+  it("says on a tile and in its hover text how many of Conductor's agents are at work there", async () => {
+    server({
+      ...FULL,
+      fleet: FULL.fleet.map((entry) =>
+        entry.repo === 'tidewater/harbor-api' ? { ...entry, agents: 3 } : entry,
+      ),
+    });
+    renderPage(<OverviewPage />);
+    await loaded();
+    const button = screen.getByRole('button', { name: 'harbor-api, moving, 3 agents at work' });
+    expect(button.getAttribute('title')).toBe('tidewater/harbor-api: moving, 3 agents at work');
   });
 
   it('has one tile per repository, saying its state in words', async () => {
@@ -666,6 +749,13 @@ describe('movingSummary', () => {
         moving('f', { kind: 'branch' }),
       ]),
     ).toBe('1 agent, 2 CI runs, 1 with other people, 2 of your own');
+    expect(
+      movingSummary([
+        moving('a', { kind: 'mission-running' }),
+        moving('b', { kind: 'mission-held' }),
+        moving('c', { kind: 'agent-working' }),
+      ]),
+    ).toBe('2 missions, 1 agent');
     expect(movingSummary([])).toBe('Nothing in flight');
   });
 });

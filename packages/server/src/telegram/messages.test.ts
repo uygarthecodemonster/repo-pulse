@@ -241,6 +241,7 @@ describe('weeklyText', () => {
       reviewed: 1,
       cleared: 2,
       released: 1,
+      missions: 0,
     },
     previous: [],
     projects: [
@@ -250,6 +251,7 @@ describe('weeklyText', () => {
     ],
     merged: [merged('a', 'tidewater/harbor-api'), merged('b', 'rowan-vale/tinycron')],
     cleared: [],
+    missions: [],
     stale: [need('stale-pr')],
     atRisk: [need('unpushed'), need('secret')],
     activeWeeks: { active: 43, of: 53, longest: null },
@@ -273,6 +275,25 @@ describe('weeklyText', () => {
       'To take into next week: 2 at risk, 1 stale.',
       'Active in 43 of the last 53 weeks.',
     ]);
+  });
+
+  it('counts the missions Conductor finished, and never names one', () => {
+    const finished = { ...merged('m', 'tidewater/harbor-api'), kind: 'mission' as const };
+    const text = weeklyText(
+      review({
+        totals: { ...review().totals, missions: 2 },
+        missions: [
+          { ...finished, id: 'mission:m-1', title: 'Lint rules' },
+          { ...finished, id: 'mission:m-2', title: 'Docs pass' },
+        ],
+      }),
+      everything,
+    );
+    expect(text.split('\n')[2]).toBe(
+      '2 pull requests merged, 2 missions finished, 1 review given, 2 problems cleared, 1 release, 14 commits in 3 projects and 6.3 agent hours.',
+    );
+    expect(text).not.toContain('Lint rules');
+    expect(text).not.toContain('Docs pass');
   });
 
   it('names everything when the user turned that on', () => {
@@ -309,6 +330,7 @@ describe('weeklyText', () => {
         reviewed: 0,
         cleared: 0,
         released: 0,
+        missions: 0,
       },
       projects: [],
       merged: [],

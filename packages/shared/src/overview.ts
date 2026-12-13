@@ -65,14 +65,20 @@ export interface NeedItem {
   more: readonly Action[];
 }
 
-/** The kinds of work in flight: first what is running, then what waits on other people. */
+/**
+ * The kinds of work in flight: first what is running, then what waits on
+ * other people, and last a team that Conductor holds. The `mission-` kinds
+ * are Conductor's teams, shown only while what it said is live.
+ */
 export const MOVING_KINDS = [
+  'mission-running',
   'agent-working',
   'ci-running',
   'ready-to-merge',
   'in-review',
   'draft',
   'branch',
+  'mission-held',
 ] as const;
 export type MovingKind = (typeof MOVING_KINDS)[number];
 
@@ -88,10 +94,22 @@ export interface MovingItem {
   /** How far along a running job is, from 0 to 1, when that is known. */
   progress: number | null;
   url: string | null;
+  /** Where the team at work on it is shown on the Agents page, for a mission; null for anything else. */
+  team: string | null;
 }
 
-/** The kinds of finished work that count as done. */
-export const DONE_KINDS = ['merged', 'reviewed', 'resolved', 'released', 'closed'] as const;
+/**
+ * The kinds of finished work that count as done. A `mission` is a team of
+ * Conductor's whose result was merged or is ready to review.
+ */
+export const DONE_KINDS = [
+  'merged',
+  'reviewed',
+  'resolved',
+  'released',
+  'closed',
+  'mission',
+] as const;
 export type DoneKind = (typeof DONE_KINDS)[number];
 
 /** Something finished this week. It stays visible until the week ends. */
@@ -119,6 +137,8 @@ export interface FleetTile {
   needs: number;
   /** How many things are moving here. */
   moving: number;
+  /** How many agents of Conductor's teams are live here, while what it said is live. */
+  agents: number;
   isPrivate: boolean;
 }
 

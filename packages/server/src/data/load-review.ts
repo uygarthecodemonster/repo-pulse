@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { WeeklyReview } from '@repo-pulse/shared';
 import { listSessions } from '../claude/session-store.js';
+import { listCompletedMissions } from '../conductor/store.js';
 import { listClones } from '../git/clone-store.js';
 import { listCommits, listCommitTimes } from '../github/commit-store.js';
 import { listEvents } from '../github/events.js';
@@ -27,6 +28,7 @@ export function loadReview(
     issues: listIssues(db),
     events: listEvents(db, 1000),
     cleared: listCleared(db, since),
+    missions: listCompletedMissions(db, since.toISOString()),
     commits: listCommits(db, since),
     sessions: listSessions(db, since),
     clones: listClones(db),

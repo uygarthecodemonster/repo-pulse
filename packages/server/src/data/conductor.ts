@@ -1,5 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { AttentionItem, ConductorOverview, ConductorStatus } from '@repo-pulse/shared';
+import type {
+  AttentionItem,
+  ConductorOverview,
+  ConductorStatus,
+  IsoDateTime,
+} from '@repo-pulse/shared';
 import { readStoredMeta, readConductorStatus } from '../conductor/status.js';
 import { listAttention } from '../conductor/store.js';
 import { readConfigView } from '../config/view.js';
@@ -17,6 +22,29 @@ export const LIVE_FOR_MS = 2 * 60_000;
 export function isLive(status: Pick<ConductorStatus, 'state' | 'readAt'>, now: Date): boolean {
   if (status.state !== 'connected' || status.readAt === null) return false;
   return now.getTime() - Date.parse(status.readAt) <= LIVE_FOR_MS;
+}
+
+/** What Conductor is doing now, as far as the cache knows it while it is live. */
+export interface LiveConductor {
+  /** The configured address of Conductor. */
+  url: string;
+  /** Whether everything is on hold in Conductor. */
+  onHold: boolean;
+  /** Whether Conductor's kill switch was used. */
+  killed: boolean;
+  /** When Conductor was last read well. */
+  readAt: IsoDateTime | null;
+}
+
+/**
+ * How Conductor stands, from the cache, or null while it is not live: then
+ * it raises no need and moves nothing, whatever the cache still holds.
+ */
+export function loadLiveConductor(db: DatabaseSync, now: Date): LiveConductor | null {
+  const { url } = readConfigView(db).conductor;
+  const status = readConductorStatus(db, url);
+  if (!isLive(status, now)) return null;
+  return { url, onHold: status.onHold, killed: status.killed, readAt: status.readAt };
 }
 
 /** The items that still wait at `now`: an approval past its time has been denied by Conductor already. */

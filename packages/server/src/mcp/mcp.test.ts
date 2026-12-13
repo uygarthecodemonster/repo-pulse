@@ -434,6 +434,49 @@ describe('the MCP server', () => {
     expect(list(data['finished']).length).toBeGreaterThan(0);
   });
 
+  it('weekly_summary counts the missions Conductor finished, as finished work of their day', async () => {
+    const conductor = openDatabase(':memory:');
+    seedConductor(conductor, {
+      readAt: NOW.toISOString(),
+      missions: [
+        mission('m-1', NOW.toISOString(), {
+          name: 'Lint rules',
+          state: 'completed',
+          endedAt: ago(60),
+          result: {
+            outcome: 'merged',
+            reason: null,
+            gaps: 0,
+            branch: null,
+            base: null,
+            filesChanged: null,
+            additions: null,
+            deletions: null,
+            checks: null,
+            spendUsd: null,
+            endedAt: ago(60),
+            link: 'http://127.0.0.1:3000/missions/m-1/result',
+          },
+        }),
+      ],
+    });
+    const client = await connect({ open: () => ({ db: conductor, close: () => undefined }) });
+    const { data } = await call(client, 'weekly_summary');
+    expect(data).toMatchObject({ missions_finished: 1, pull_requests_merged: 0 });
+    // Wednesday 4 March, the third day of the week.
+    expect(list(data['by_day']).map((day) => day['finished'])).toEqual([0, 0, 1, 0, 0, 0, 0]);
+    expect(list(data['finished'])).toEqual([
+      {
+        kind: 'mission',
+        repo: 'tidewater/harbor-api',
+        title: 'Lint rules',
+        at: ago(60),
+        url: 'http://127.0.0.1:3000/missions/m-1/result',
+      },
+    ]);
+    conductor.close();
+  });
+
   it('refuses arguments that are not what a tool takes', async () => {
     const client = await connect();
     for (const [name, args] of [

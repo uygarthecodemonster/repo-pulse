@@ -173,6 +173,27 @@ export function findMissions(
 }
 
 /**
+ * The missions that completed at `since` or later, newest first: what a
+ * week of finished work is made of. A mission is dated as Done dates it, by
+ * when its result ended, else by when the mission did: a team that stopped
+ * last week may have had its result merged this week. One that completed
+ * without saying when is among them, so it is not lost.
+ */
+export function listCompletedMissions(db: DatabaseSync, since: IsoDateTime): StoredMission[] {
+  return db
+    .prepare(
+      `SELECT * FROM (
+         SELECT *, COALESCE(json_extract(data, '$.result.endedAt'), ended_at) AS finished_at
+         FROM conductor_missions WHERE state = 'completed'
+       )
+       WHERE finished_at IS NULL OR finished_at >= ?
+       ORDER BY finished_at DESC, id`,
+    )
+    .all(since)
+    .flatMap(missionOf);
+}
+
+/**
  * The missions whose team can still change (open and not gone), the ones
  * whose tree was read longest ago first, and those never read before them.
  */

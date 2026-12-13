@@ -86,6 +86,7 @@ const day = (date: string, counts: Partial<WeekDay> = {}): WeekDay => ({
   resolved: 0,
   released: 0,
   closed: 0,
+  mission: 0,
   ...counts,
 });
 const WEEK = [
@@ -106,6 +107,13 @@ describe('brickDays', () => {
     expect(days[1]?.bricks).toEqual(['review', 'cleared', 'cleared', 'commit', 'commit']);
     // A release is drawn like a merge: both are work that shipped.
     expect(days[3]?.bricks.slice(0, 2)).toEqual(['merged', 'merged']);
+  });
+
+  it('stacks the missions Conductor finished after the merges, before the reviews', () => {
+    const busy = day('2026-03-10', { merged: 1, mission: 2, reviewed: 1, commits: 1 });
+    const [stack] = brickDays([busy], '2026-03-12');
+    expect(stack?.bricks).toEqual(['merged', 'mission', 'mission', 'review', 'commit']);
+    expect(weekTotals([busy]).missions).toBe(2);
   });
 
   it('marks today, and draws nothing for a quiet day or for the days to come', () => {
@@ -149,7 +157,13 @@ describe('brickDays', () => {
 
 describe('weekTotals', () => {
   it('adds the week up by the shapes it is drawn in', () => {
-    expect(weekTotals(WEEK)).toEqual({ merged: 3, reviews: 1, cleared: 2, commits: 10 });
+    expect(weekTotals(WEEK)).toEqual({
+      merged: 3,
+      missions: 0,
+      reviews: 1,
+      cleared: 2,
+      commits: 10,
+    });
   });
 });
 

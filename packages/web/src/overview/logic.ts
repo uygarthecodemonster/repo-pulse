@@ -65,8 +65,11 @@ export function localDay(date: Date): string {
 
 /* ---- The bricks: one brick per thing done, stacked by day ---- */
 
-/** A merge or a release is solid, a review an outline, a cleared problem round, a commit pale. */
-export type BrickKind = 'merged' | 'review' | 'cleared' | 'commit';
+/**
+ * A merge or a release is solid, a mission of Conductor's a diamond, a
+ * review an outline, a cleared problem round, a commit pale.
+ */
+export type BrickKind = 'merged' | 'mission' | 'review' | 'cleared' | 'commit';
 
 export interface BrickDay {
   day: string;
@@ -89,6 +92,7 @@ export function brickDays(week: readonly WeekDay[], today: string): BrickDay[] {
   return week.map((day, index) => {
     const finished: BrickKind[] = [
       ...Array<BrickKind>(day.merged + day.released).fill('merged'),
+      ...Array<BrickKind>(day.mission).fill('mission'),
       ...Array<BrickKind>(day.reviewed).fill('review'),
       ...Array<BrickKind>(day.resolved + day.closed).fill('cleared'),
     ];
@@ -107,6 +111,7 @@ export function brickDays(week: readonly WeekDay[], today: string): BrickDay[] {
 
 export interface WeekTotals {
   merged: number;
+  missions: number;
   reviews: number;
   cleared: number;
   commits: number;
@@ -116,6 +121,7 @@ export function weekTotals(week: readonly WeekDay[]): WeekTotals {
   const sum = (pick: (day: WeekDay) => number) => week.reduce((total, day) => total + pick(day), 0);
   return {
     merged: sum((day) => day.merged + day.released),
+    missions: sum((day) => day.mission),
     reviews: sum((day) => day.reviewed),
     cleared: sum((day) => day.resolved + day.closed),
     commits: sum((day) => day.commits),

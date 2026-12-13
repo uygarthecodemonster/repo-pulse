@@ -2,6 +2,7 @@ import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import type { StoredSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
+import { CONDUCTOR_URL, mission } from '../conductor/conductor.test-support.js';
 import { clone, pr, VIEWER } from './data.test-support.js';
 import { buildReview, type ReviewInput } from './review.js';
 
@@ -79,6 +80,7 @@ describe('buildReview', () => {
       reviewed: 0,
       cleared: 0,
       released: 0,
+      missions: 0,
     });
     expect(empty.previous.map((week) => week.week)).toEqual([
       '2026-02-09',
@@ -86,7 +88,14 @@ describe('buildReview', () => {
       '2026-02-23',
       '2026-03-02',
     ]);
-    expect(empty).toMatchObject({ projects: [], merged: [], cleared: [], stale: [], atRisk: [] });
+    expect(empty).toMatchObject({
+      projects: [],
+      merged: [],
+      cleared: [],
+      missions: [],
+      stale: [],
+      atRisk: [],
+    });
   });
 
   it('says what was worked on: commits, agent hours and merges per project', () => {
@@ -174,6 +183,45 @@ describe('buildReview', () => {
     expect(result.merged).toHaveLength(1);
     expect(result.cleared.map((item) => item.kind)).toEqual(['reviewed', 'resolved']);
     expect(result.totals).toMatchObject({ merged: 1, reviewed: 1, cleared: 1, released: 0 });
+  });
+
+  it('lists the missions Conductor finished on their own, apart from what was cleared', () => {
+    const result = review({
+      missions: [
+        mission('m-1', at('2026-03-10'), {
+          name: 'Lint rules',
+          state: 'completed',
+          endedAt: at('2026-03-10'),
+          result: {
+            outcome: 'merged',
+            reason: null,
+            gaps: 0,
+            branch: null,
+            base: null,
+            filesChanged: null,
+            additions: null,
+            deletions: null,
+            checks: null,
+            spendUsd: null,
+            endedAt: at('2026-03-10', 14),
+            link: `${CONDUCTOR_URL}/missions/m-1/result`,
+          },
+        }),
+      ],
+    });
+    expect(result.missions).toEqual([
+      {
+        id: 'mission:m-1',
+        kind: 'mission',
+        repo: 'tidewater/harbor-api',
+        title: 'Lint rules',
+        at: at('2026-03-10', 14),
+        url: `${CONDUCTOR_URL}/missions/m-1/result`,
+      },
+    ]);
+    expect(result.cleared).toEqual([]);
+    expect(result.totals).toMatchObject({ missions: 1, cleared: 0 });
+    expect(result.days.map((day) => day.mission)).toEqual([0, 1, 0, 0, 0, 0, 0]);
   });
 
   it('sorts what needs the user into what is at risk and what has sat too long', () => {

@@ -15,9 +15,10 @@ import {
 import { Age } from '../ui/age';
 import { Lane, LaneCount } from './parts';
 
-/** A merge is solid, a review an outline, a cleared problem round, a commit pale. */
+/** A merge is solid, a mission a diamond, a review an outline, a cleared problem round, a commit pale. */
 const BRICK: Record<BrickKind, string> = {
   merged: 'fill-ok',
+  mission: 'fill-ok',
   review: 'fill-surface stroke-ok stroke-[1.5]',
   cleared: 'fill-ok',
   commit: 'fill-ok/40',
@@ -27,6 +28,41 @@ const SIZE = 10;
 const GAP = 2;
 const STEP = SIZE + GAP;
 const COLUMN = BRICKS_PER_ROW * STEP - GAP;
+
+/**
+ * One brick in a square of {@link SIZE} at `x`, `y`. Each kind has its own
+ * shape as well as its own fill, so the kinds can be told apart without
+ * colour: the outline of a review is kept inside the square, and a
+ * mission's diamond is a square turned on its corner.
+ */
+function Brick({ kind, x, y }: { kind: BrickKind; x: number; y: number }) {
+  if (kind === 'mission') {
+    const side = SIZE / Math.SQRT2;
+    const offset = (SIZE - side) / 2;
+    return (
+      <rect
+        className={BRICK[kind]}
+        x={x + offset}
+        y={y + offset}
+        width={side}
+        height={side}
+        rx={1}
+        transform={`rotate(45 ${x + SIZE / 2} ${y + SIZE / 2})`}
+      />
+    );
+  }
+  const inset = kind === 'review' ? 0.75 : 0;
+  return (
+    <rect
+      className={BRICK[kind]}
+      x={x + inset}
+      y={y + inset}
+      width={SIZE - 2 * inset}
+      height={SIZE - 2 * inset}
+      rx={kind === 'cleared' ? SIZE / 2 : 2}
+    />
+  );
+}
 
 /**
  * The week as stacks of bricks: one brick per thing done, a stack per day.
@@ -50,14 +86,19 @@ export function Bricks({ week, now, past = false, className }: BricksProps) {
   const said = [
     plural(totals.commits, 'commit'),
     plural(totals.merged, 'pull request merged or released', 'pull requests merged or released'),
+    // Said only when there is one: without Conductor there never is.
+    totals.missions > 0 && plural(totals.missions, 'mission finished', 'missions finished'),
     plural(totals.reviews, 'review'),
     plural(totals.cleared, 'problem cleared', 'problems cleared'),
-  ].join(', ');
+  ]
+    .filter((part) => part !== false)
+    .join(', ');
 
   // A kind with nothing this week has no bricks, so it has no place in the key to them.
   const legend = (
     [
       ['merged', totals.merged, `${totals.merged} merged`],
+      ['mission', totals.missions, plural(totals.missions, 'mission')],
       ['review', totals.reviews, plural(totals.reviews, 'review')],
       ['cleared', totals.cleared, `${totals.cleared} cleared`],
       ['commit', totals.commits, plural(totals.commits, 'commit')],
@@ -78,19 +119,11 @@ export function Bricks({ week, now, past = false, className }: BricksProps) {
             {day.more > 0 && <span className="text-xs text-muted">+{day.more}</span>}
             <svg viewBox={`0 0 ${COLUMN} ${height}`} className="h-auto w-full">
               {day.bricks.map((kind, index) => (
-                <rect
+                <Brick
                   key={index}
-                  className={BRICK[kind]}
-                  x={(index % BRICKS_PER_ROW) * STEP + (kind === 'review' ? 0.75 : 0)}
-                  y={
-                    height -
-                    SIZE -
-                    Math.floor(index / BRICKS_PER_ROW) * STEP +
-                    (kind === 'review' ? 0.75 : 0)
-                  }
-                  width={kind === 'review' ? SIZE - 1.5 : SIZE}
-                  height={kind === 'review' ? SIZE - 1.5 : SIZE}
-                  rx={kind === 'cleared' ? SIZE / 2 : 2}
+                  kind={kind}
+                  x={(index % BRICKS_PER_ROW) * STEP}
+                  y={height - SIZE - Math.floor(index / BRICKS_PER_ROW) * STEP}
                 />
               ))}
             </svg>
@@ -103,15 +136,8 @@ export function Bricks({ week, now, past = false, className }: BricksProps) {
       <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
         {legend.map(([kind, , text]) => (
           <li key={kind} className="flex items-center gap-1.5 whitespace-nowrap">
-            <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden>
-              <rect
-                className={BRICK[kind]}
-                x={kind === 'review' ? 0.75 : 0}
-                y={kind === 'review' ? 0.75 : 0}
-                width={kind === 'review' ? 8.5 : 10}
-                height={kind === 'review' ? 8.5 : 10}
-                rx={kind === 'cleared' ? 5 : 2}
-              />
+            <svg width="9" height="9" viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden>
+              <Brick kind={kind} x={0} y={0} />
             </svg>
             {text}
           </li>

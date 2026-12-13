@@ -38,6 +38,8 @@ export interface WeeklyReview {
     /** Problems cleared and issues closed. */
     cleared: number;
     released: number;
+    /** Conductor's missions whose result was merged or is ready to review. */
+    missions: number;
   };
   /** The four weeks before this one, oldest first. Only the user's own past is compared. */
   previous: ReviewWeek[];
@@ -47,6 +49,8 @@ export interface WeeklyReview {
   merged: DoneItem[];
   /** Reviews given, problems cleared, releases and closed issues, newest first. */
   cleared: DoneItem[];
+  /** Conductor's missions that finished with a result to keep, newest first. */
+  missions: DoneItem[];
   /** What has sat without moving, as it stands now. */
   stale: NeedItem[];
   /** Work that could be lost, or is broken, as it stands now. */

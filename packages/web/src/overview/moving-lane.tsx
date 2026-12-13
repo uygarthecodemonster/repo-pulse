@@ -1,4 +1,5 @@
 import type { MovingItem } from '@repo-pulse/shared';
+import { Link } from 'react-router';
 import { useArrivals } from '../lib/arrivals';
 import { cn } from '../lib/cn';
 import { plural } from '../lib/time';
@@ -8,19 +9,22 @@ import { shortName } from './logic';
 import { Age } from '../ui/age';
 import { Lane, LaneCount } from './parts';
 
-/** Work that is running right now. Only this turns. */
-const isLive = (item: MovingItem) => item.kind === 'ci-running' || item.kind === 'agent-working';
+/** Work that is running right now. Only this turns: a team Conductor holds does not. */
+export const isLive = (item: MovingItem) =>
+  item.kind === 'mission-running' || item.kind === 'ci-running' || item.kind === 'agent-working';
 
 /** What the count is made of: what runs by itself, what is with other people, what is the user's own. */
 export function movingSummary(moving: readonly MovingItem[]): string {
   if (moving.length === 0) return 'Nothing in flight';
   const count = (...kinds: MovingItem['kind'][]) =>
     moving.filter((item) => kinds.includes(item.kind)).length;
+  const missions = count('mission-running', 'mission-held');
   const agents = count('agent-working');
   const runs = count('ci-running');
   const others = count('in-review', 'ready-to-merge');
   const own = count('draft', 'branch');
   return [
+    missions > 0 && plural(missions, 'mission'),
     agents > 0 && plural(agents, 'agent'),
     runs > 0 && plural(runs, 'CI run'),
     others > 0 && `${others} with other people`,
@@ -85,6 +89,16 @@ function Row({ item, fresh, now }: { item: MovingItem; fresh: boolean; now: Date
               style={{ width: `${percent}%` }}
             />
           </span>
+        )}
+        {item.team !== null && (
+          // Inside repo-pulse: the team's place on the Agents page.
+          <Link
+            to={item.team}
+            aria-label={`Show team of ${item.title}`}
+            className="text-sm text-muted hover:text-fg hover:underline max-sm:hidden"
+          >
+            Show team
+          </Link>
         )}
         <Age at={item.since} now={now} className="min-w-[30px] text-right" />
       </span>

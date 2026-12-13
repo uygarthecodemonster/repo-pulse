@@ -7,7 +7,19 @@ import {
   type PullRequest,
   type TrackedClone,
 } from '@repo-pulse/shared';
+import type { StoredMission } from '../conductor/store.js';
+import { buildMissionMoving } from './mission-moving.js';
 import { cloneRepoId } from './needs.js';
+
+/** What Conductor's teams are doing, while what it said is live. */
+export interface MovingConductor {
+  /** The missions that may still be under way, gone ones included: those are left out. */
+  missions: readonly StoredMission[];
+  /** Whether everything is on hold in Conductor. */
+  onHold: boolean;
+  /** Whether Conductor's kill switch was used. */
+  killed: boolean;
+}
 
 export interface MovingInput {
   pullRequests: readonly PullRequest[];
@@ -18,6 +30,8 @@ export interface MovingInput {
   needs: readonly NeedItem[];
   /** The sessions of coding agents, when there are any. Only the ones at work matter here. */
   agents?: readonly AgentSession[];
+  /** Conductor's teams, or null while it is off or not live: then none of them moves. */
+  conductor?: MovingConductor | null;
   now: Date;
 }
 
@@ -29,8 +43,9 @@ const plural = (count: number, word: string) => `${String(count)} ${word}${count
 
 /**
  * Work in flight, and work that waits on someone other than the user:
- * agents at work and running CI first, then the user's pull requests that are with reviewers,
- * then local work that is still fresh.
+ * Conductor's teams, agents at work and running CI first, then the user's
+ * pull requests that are with reviewers, then local work that is still
+ * fresh, and last the teams Conductor holds.
  */
 export function buildMoving({
   pullRequests,
@@ -38,10 +53,26 @@ export function buildMoving({
   runs,
   needs,
   agents = [],
+  conductor = null,
   now,
 }: MovingInput): MovingItem[] {
-  const needed = new Set(needs.map((need) => need.id.slice(need.id.indexOf(':') + 1)));
+  const subject = (need: NeedItem) => need.id.slice(need.id.indexOf(':') + 1);
+  const needed = new Set(needs.map(subject));
   const items: MovingItem[] = [];
+
+  if (conductor !== null) {
+    items.push(
+      ...buildMissionMoving({
+        // A mission Conductor no longer lists is not taken as under way.
+        missions: conductor.missions.filter((mission) => !mission.gone),
+        // Mission ids are only compared with the missions' own needs, not with pull requests or clones.
+        needed: new Set(needs.filter((need) => need.kind.startsWith('mission-')).map(subject)),
+        onHold: conductor.onHold,
+        killed: conductor.killed,
+        now,
+      }),
+    );
+  }
 
   for (const agent of agents) {
     if (agent.state !== 'working') continue;
@@ -57,6 +88,7 @@ export function buildMoving({
       // An agent does not say how far along it is.
       progress: null,
       url: null,
+      team: null,
     });
   }
 
@@ -74,6 +106,7 @@ export function buildMoving({
       // Never shown as finished before it is: an estimate stops short of the end.
       progress: usual === null ? null : Math.min(0.95, Math.max(0.02, elapsed / 1000 / usual)),
       url: run.url,
+      team: null,
     });
   }
 
@@ -99,6 +132,7 @@ export function buildMoving({
       since: pr.updatedAt,
       progress: null,
       url: pr.url,
+      team: null,
     });
   }
 
@@ -122,6 +156,7 @@ export function buildMoving({
       since,
       progress: null,
       url: null,
+      team: null,
     });
   }
 

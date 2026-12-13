@@ -8,9 +8,7 @@ import type {
 } from '@repo-pulse/shared';
 import { listAgentEvents } from '../claude/live-store.js';
 import { listSessions, listSessionsById } from '../claude/session-store.js';
-import { readConductorStatus } from '../conductor/status.js';
 import { findMissions, getTree, listAttention } from '../conductor/store.js';
-import { readConfigView } from '../config/view.js';
 import { listItemStates } from '../db/item-state.js';
 import { readSyncState, VIEWER_KEY } from '../db/sync-state.js';
 import { listClones } from '../git/clone-store.js';
@@ -19,7 +17,7 @@ import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { listChecks } from '../preflight/store.js';
 import { describeSessions, RECENT_DAYS } from './agent-sessions.js';
-import { isLive, stillWaiting } from './conductor.js';
+import { loadLiveConductor, stillWaiting } from './conductor.js';
 import { describeChecks } from './findings.js';
 import { splitHandled } from './handled.js';
 import { ASKS, type MissionNeedsInput } from './mission-needs.js';
@@ -83,9 +81,8 @@ function loadConductorNeeds(
   now: Date,
   timeZone: string,
 ): Omit<MissionNeedsInput, 'now'> | null {
-  const { url } = readConfigView(db).conductor;
-  const status = readConductorStatus(db, url);
-  if (!isLive(status, now)) return null;
+  const conductor = loadLiveConductor(db, now);
+  if (conductor === null) return null;
   const attention = stillWaiting(listAttention(db), now);
   const named = [...new Set(attention.map((item) => item.mission))];
   const asking = new Set(
@@ -100,10 +97,10 @@ function loadConductorNeeds(
     missions: findMissions(db, { ids: named, states: ['running'] }),
     attention,
     trees,
-    conductorUrl: url,
+    conductorUrl: conductor.url,
     live: true,
-    held: status.onHold || status.killed,
-    readAt: status.readAt,
+    held: conductor.onHold || conductor.killed,
+    readAt: conductor.readAt,
     timeZone,
   };
 }

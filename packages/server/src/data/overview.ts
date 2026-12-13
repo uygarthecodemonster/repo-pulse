@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Overview } from '@repo-pulse/shared';
+import { OPEN_MISSION_STATES, type Overview } from '@repo-pulse/shared';
+import { findMissions, listCompletedMissions } from '../conductor/store.js';
 import { listItemStates } from '../db/item-state.js';
 import { listClones } from '../git/clone-store.js';
 import { listRuns } from '../github/ci-runs.js';
@@ -8,6 +9,7 @@ import { listEvents } from '../github/events.js';
 import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { addDays, localDay, mondayOf, systemTimeZone } from './calendar.js';
+import { loadLiveConductor } from './conductor.js';
 import { buildDone, buildWeek } from './done.js';
 import { buildFleet } from './fleet.js';
 import { splitHandled } from './handled.js';
@@ -45,13 +47,26 @@ export function loadOverview(
   const { shown, hidden } = splitHandled(all, listItemStates(db), now);
   // Built from every need, so that a snoozed item does not reappear as moving.
   const agents = loadAgentSessions(db, now, clones);
-  const moving = buildMoving({ pullRequests, clones, runs, needs: all, agents, now });
+  // Conductor's teams move only while what it said is live; what they finished is history.
+  const live = loadLiveConductor(db, now);
+  const open =
+    live === null
+      ? []
+      : findMissions(db, { states: OPEN_MISSION_STATES }).filter((mission) => !mission.gone);
+  const conductor = live === null ? null : { ...live, missions: open };
+  const moving = buildMoving({ pullRequests, clones, runs, needs: all, agents, conductor, now });
+  // Only a team shown at work counts its agents: a held one, or one waiting for the user, is not at work.
+  const atWork = new Set(
+    moving.filter((item) => item.kind === 'mission-running').map((item) => item.id),
+  );
+  const working = open.filter((mission) => atWork.has(`mission-running:${mission.id}`));
   const done = buildDone({
     viewer,
     pullRequests,
     issues: listIssues(db),
     events: listEvents(db, 500),
     cleared: listCleared(db, weekStart),
+    missions: listCompletedMissions(db, weekStart.toISOString()),
     now,
     timeZone,
   });
@@ -63,7 +78,7 @@ export function loadOverview(
     needs: here(shown),
     moving: here(moving),
     done: doneHere,
-    fleet: buildFleet({ repos, clones, needs: shown, moving, now }),
+    fleet: buildFleet({ repos, clones, needs: shown, moving, missions: working, now }),
     week: buildWeek(doneHere, here(listCommits(db, weekStart)), now, timeZone),
     hidden: here(hidden.map((entry) => entry.need)).length,
   };

@@ -54,7 +54,8 @@ function Weeks({ weeksBack }: { weeksBack: number }) {
 function Body({ review, now }: { review: WeeklyReview; now: Date }) {
   const stats = useStats().data;
   const past = review.weeksBack > 0;
-  const finished = review.merged.length + review.cleared.length;
+  const finished = review.merged.length + review.cleared.length + review.missions.length;
+  const missions = review.totals.missions;
   const open = review.atRisk.length + review.stale.length;
   return (
     <div className="grid gap-4 max-sm:gap-3">
@@ -82,7 +83,7 @@ function Body({ review, now }: { review: WeeklyReview; now: Date }) {
           id="lane-built"
           head={<LaneCount value={finished} className="text-ok-fg" />}
           title={past ? 'Finished that week' : 'Finished this week'}
-          summary={`${String(review.totals.merged)} merged, ${plural(review.totals.reviewed, 'review')}, ${String(review.totals.cleared + review.totals.released)} cleared or released`}
+          summary={`${String(review.totals.merged)} merged, ${missions > 0 ? `${plural(missions, 'mission')}, ` : ''}${plural(review.totals.reviewed, 'review')}, ${String(review.totals.cleared + review.totals.released)} cleared or released`}
         >
           <Bricks week={review.days} now={now} past={past} />
         </Lane>
@@ -126,6 +127,16 @@ function Body({ review, now }: { review: WeeklyReview; now: Date }) {
             />
           </section>
         </div>
+        {/* Only where Conductor finished something: without it, the list would always be empty. */}
+        {review.missions.length > 0 && (
+          <section aria-labelledby="list-missions" className="mt-4 min-w-0">
+            <h3 id="list-missions" className="mb-2 px-1 text-sm font-semibold">
+              Missions finished{' '}
+              <span className="font-normal text-muted">{review.missions.length}</span>
+            </h3>
+            <DoneList items={review.missions} empty="" />
+          </section>
+        )}
       </Lane>
 
       <Lane

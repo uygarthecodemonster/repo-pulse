@@ -1,18 +1,25 @@
 import type { FleetState, FleetTile, MovingItem, NeedItem } from '@repo-pulse/shared';
 import { cn } from '../lib/cn';
+import { plural } from '../lib/time';
 import { Disc } from '../ui/disc';
 import { Glyph } from '../ui/glyph';
 import { Icon, MOVING_ICON } from '../ui/icons';
+import { isLive } from './moving-lane';
 
-type TileWords = Pick<FleetTile, 'name' | 'state' | 'needs'>;
+type TileWords = Pick<FleetTile, 'name' | 'state' | 'needs'> & Partial<Pick<FleetTile, 'agents'>>;
+
+/** How many of Conductor's agents are live there, in words, or nothing when none is. */
+const agentWords = ({ agents = 0 }: TileWords) =>
+  agents > 0 ? `, ${plural(agents, 'agent')} at work` : '';
 
 /**
  * What a tile says after what is written on it: its state in words. A tile
  * with several things shows their count, and the words carry on from it.
  */
 export function tileWords(tile: TileWords): string {
-  if (tile.needs < 2) return `, ${STATE_WORD[tile.state]}`;
-  return tile.state === 'later' ? 'things can wait' : `things need you ${tile.state}`;
+  if (tile.needs < 2) return `, ${STATE_WORD[tile.state]}${agentWords(tile)}`;
+  const state = tile.state === 'later' ? 'things can wait' : `things need you ${tile.state}`;
+  return `${state}${agentWords(tile)}`;
 }
 
 /** A tile's whole name, as a screen reader says it: what is written on it, then its state in words. */
@@ -39,9 +46,6 @@ const TILE: Record<FleetState, string> = {
   quiet: 'text-muted shadow-[inset_0_0_0_1px_var(--border-subtle)]',
   asleep: 'text-muted shadow-[inset_0_0_0_1px_var(--border-subtle)]',
 };
-
-/** Work that is running right now, as opposed to work that waits on someone. */
-const isLive = (item: MovingItem) => item.kind === 'ci-running' || item.kind === 'agent-working';
 
 export interface FleetProps {
   tiles: readonly FleetTile[];
@@ -77,7 +81,7 @@ export function Fleet({ tiles, needs, moving, selected, onSelect }: FleetProps) 
             <button
               type="button"
               aria-pressed={pressed}
-              title={`${tile.repo}: ${STATE_WORD[tile.state]}`}
+              title={`${tile.repo}: ${STATE_WORD[tile.state]}${agentWords(tile)}`}
               className={cn(
                 'flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-sm transition-shadow duration-100',
                 'hover:shadow-[inset_0_0_0_1px_var(--border-strong)] aria-pressed:shadow-[inset_0_0_0_2px_var(--fg)]',

@@ -53,6 +53,7 @@ const FULL: RepoDetail = repoDetail(
         since: '2026-03-11T08:00:00.000Z',
         progress: null,
         url: `https://github.com/${ID}/pull/921`,
+        team: null,
       },
     ],
     done: [

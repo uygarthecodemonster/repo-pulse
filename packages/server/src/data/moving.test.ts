@@ -1,5 +1,6 @@
 import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
+import { mission } from '../conductor/conductor.test-support.js';
 import { agent, clone, daysAgo, NOW, pr, run } from './data.test-support.js';
 import { buildMoving, type MovingInput } from './moving.js';
 import { buildNeeds } from './needs.js';
@@ -55,6 +56,7 @@ describe('agents at work', () => {
       since: minutesAgo(20),
       progress: null,
       url: null,
+      team: null,
     });
     expect(items.find((item) => item.id === 'agent-working:session-2')).toMatchObject({
       repo: 'local:/tmp/scratch',
@@ -78,6 +80,7 @@ describe('a running workflow', () => {
         since: minutesAgo(5),
         progress: 0.75,
         url: 'https://github.com/rowan-vale/atlas-cli/actions/runs/9001',
+        team: null,
       },
     ]);
   });
@@ -137,6 +140,7 @@ describe('the user’s own pull request', () => {
         since: daysAgo(1),
         progress: null,
         url: 'https://github.com/tidewater/harbor-web/pull/482',
+        team: null,
       },
     ]);
     const nobody = pr({
@@ -202,6 +206,7 @@ describe('fresh local work', () => {
         since: daysAgo(1),
         progress: null,
         url: null,
+        team: null,
       },
     ]);
 
@@ -252,5 +257,58 @@ describe('order', () => {
       'pr:old',
       'branch:C:\\code\\atlas-cli',
     ]);
+  });
+});
+
+describe("Conductor's teams", () => {
+  const read = minutesAgo(0);
+  const need = (id: string, kind: NeedItem['kind']): NeedItem => ({
+    id,
+    kind,
+    urgency: 'soon',
+    repo: 'tidewater/harbor-api',
+    title: '',
+    evidence: '',
+    risk: '',
+    since: read,
+    primary: { label: '', method: 'link', target: '' },
+    more: [],
+  });
+
+  it('moves a running team first and a held one last, while Conductor is live', () => {
+    const items = moving({
+      runs: [running(9, 5)],
+      clones: [clone({ changed: 1, dirtySince: daysAgo(0.1) })],
+      conductor: {
+        missions: [
+          mission('held', read, { state: 'held' }),
+          mission('running', read),
+          mission('gone', read, { gone: true }),
+        ],
+        onHold: false,
+        killed: false,
+      },
+    });
+    expect(items.map((item) => item.id)).toEqual([
+      'mission-running:running',
+      'ci-running:9',
+      'branch:C:\\code\\atlas-cli',
+      'mission-held:held',
+    ]);
+    expect(moving({ conductor: null })).toEqual([]);
+  });
+
+  it('leaves out a team that needs the user, and only for a need of its own', () => {
+    const conductor = {
+      missions: [mission('m-1', read), mission('m-2', read)],
+      onHold: false,
+      killed: false,
+    };
+    const items = moving({
+      conductor,
+      // A pull request whose id happens to be a mission's keeps that mission moving.
+      needs: [need('mission-waiting:m-1', 'mission-waiting'), need('conflict:m-2', 'conflict')],
+    });
+    expect(items.map((item) => item.id)).toEqual(['mission-running:m-2']);
   });
 });

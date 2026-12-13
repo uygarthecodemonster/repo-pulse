@@ -1,5 +1,6 @@
-import type { FeedEvent } from '@repo-pulse/shared';
+import type { FeedEvent, MissionResult } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
+import { CONDUCTOR_URL, mission } from '../conductor/conductor.test-support.js';
 import { daysAgo, issue, NOW, pr, VIEWER } from './data.test-support.js';
 import { buildDone, buildWeek, type DoneInput } from './done.js';
 import type { ClearedNeed } from './need-log.js';
@@ -174,6 +175,56 @@ describe('buildDone', () => {
     expect(items).toEqual([]);
   });
 
+  it('lists the missions Conductor finished this week whose work was merged or is ready to review', () => {
+    const result = (outcome: MissionResult['outcome'], endedAt: string | null): MissionResult => ({
+      outcome,
+      reason: null,
+      gaps: 0,
+      branch: null,
+      base: null,
+      filesChanged: null,
+      additions: null,
+      deletions: null,
+      checks: null,
+      spendUsd: null,
+      endedAt,
+      link: `${CONDUCTOR_URL}/missions/r/result`,
+    });
+    const finished = (id: string, outcome: MissionResult['outcome'], endedAt: string | null) =>
+      mission(id, HOURS_AGO(0), {
+        name: `Team ${id}`,
+        state: 'completed',
+        endedAt: HOURS_AGO(3),
+        result: result(outcome, endedAt),
+      });
+    const items = done({
+      missions: [
+        finished('merged', 'merged', HOURS_AGO(2)),
+        // Without a time of its own, the result ended when the mission did.
+        finished('ready', 'ready_to_review', null),
+        finished('unmerged', 'closed_unmerged', HOURS_AGO(2)),
+        finished('none', null, HOURS_AGO(2)),
+        finished('last-week', 'merged', HOURS_AGO(11)),
+        mission('failed', HOURS_AGO(0), {
+          state: 'failed',
+          result: result('merged', HOURS_AGO(2)),
+        }),
+        mission('no-result', HOURS_AGO(0), { state: 'completed', endedAt: HOURS_AGO(2) }),
+      ],
+    });
+    expect(items).toEqual([
+      {
+        id: 'mission:merged',
+        kind: 'mission',
+        repo: 'tidewater/harbor-api',
+        title: 'Team merged',
+        at: HOURS_AGO(2),
+        url: `${CONDUCTOR_URL}/missions/r/result`,
+      },
+      expect.objectContaining({ id: 'mission:ready', at: HOURS_AGO(3) }),
+    ]);
+  });
+
   it('puts the newest first', () => {
     const items = done({
       pullRequests: [
@@ -254,9 +305,29 @@ describe('buildWeek', () => {
       resolved: 0,
       released: 0,
       closed: 0,
+      mission: 0,
     });
     expect(week[1]).toMatchObject({ commits: 0, merged: 0 });
     expect(week[2]).toMatchObject({ commits: 0, merged: 2, resolved: 1 });
     expect(week[3]).toMatchObject({ commits: 1 });
+  });
+
+  it('counts the missions finished on each day', () => {
+    const now = new Date('2026-03-12T12:00:00Z');
+    const item = (id: string, at: string) => ({
+      id,
+      kind: 'mission' as const,
+      repo: 'a/b',
+      title: id,
+      at,
+      url: null,
+    });
+    const week = buildWeek(
+      [item('a', '2026-03-10T09:00:00Z'), item('b', '2026-03-10T15:00:00Z')],
+      [],
+      now,
+      'UTC',
+    );
+    expect(week.map((day) => day.mission)).toEqual([0, 2, 0, 0, 0, 0, 0]);
   });
 });

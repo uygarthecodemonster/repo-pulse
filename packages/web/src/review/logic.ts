@@ -25,6 +25,7 @@ export const hours = (value: number) => String(Math.round(value * 10) / 10);
 export function headline({ totals, projects }: Pick<WeeklyReview, 'totals' | 'projects'>): string {
   const parts = [
     totals.merged > 0 && plural(totals.merged, 'pull request merged', 'pull requests merged'),
+    totals.missions > 0 && plural(totals.missions, 'mission finished', 'missions finished'),
     totals.reviewed > 0 && `${plural(totals.reviewed, 'review')} given`,
     totals.cleared > 0 && plural(totals.cleared, 'problem cleared', 'problems cleared'),
     totals.released > 0 && plural(totals.released, 'release'),

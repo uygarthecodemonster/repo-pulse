@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
+import { CONDUCTOR_URL, mission, seedConductor } from '../conductor/conductor.test-support.js';
 import { setItemState } from '../db/item-state.js';
 import { openDatabase } from '../db/open.js';
 import { writeSyncState } from '../db/sync-state.js';
@@ -173,6 +174,95 @@ describe('loadOverview', () => {
     expect(overview.done.map((item) => item.id)).toEqual(['merged:merged']);
     expect(overview.week[0]).toMatchObject({ commits: 1, merged: 1, closed: 0 });
     expect(overview.fleet).toHaveLength(4);
+  });
+
+  it("moves Conductor's teams while it is live, and keeps what they finished as history", () => {
+    const minutesAgo = (minutes: number) =>
+      new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const harbor = { repo: 'tidewater/harbor-web', project: 'tidewater/harbor-web' };
+    const seeded = (readAt: string) => {
+      const db = cache();
+      const budgets = mission('x', readAt).budgets;
+      seedConductor(db, {
+        readAt,
+        missions: [
+          mission('m-run', readAt, {
+            ...harbor,
+            name: 'Search index',
+            budgets: { ...budgets, liveAgents: { used: 3, limit: 12 } },
+          }),
+          mission('m-stalled', readAt, {
+            ...harbor,
+            stalled: true,
+            lastProgressAt: minutesAgo(30),
+          }),
+          mission('m-done', readAt, {
+            ...harbor,
+            name: 'Lint rules',
+            state: 'completed',
+            endedAt: minutesAgo(60),
+            result: {
+              outcome: 'merged',
+              reason: null,
+              gaps: 0,
+              branch: null,
+              base: null,
+              filesChanged: null,
+              additions: null,
+              deletions: null,
+              checks: null,
+              spendUsd: null,
+              endedAt: minutesAgo(50),
+              link: `${CONDUCTOR_URL}/missions/m-done/result`,
+            },
+          }),
+        ],
+      });
+      return db;
+    };
+
+    const live = loadOverview(seeded(minutesAgo(0)), options);
+    // The stalled team needs the user, so it is not also moving.
+    expect(live.needs.map((need) => need.id)).toContain('mission-stalled:m-stalled');
+    expect(live.moving.map((item) => item.id)).toEqual([
+      'mission-running:m-run',
+      'ci-running:1',
+      'pr:review',
+    ]);
+    expect(live.moving[0]).toMatchObject({ title: 'Search index', team: '/agents#mission-m-run' });
+    expect(live.done.map((item) => item.id)).toContain('mission:m-done');
+    expect(live.week[0]?.mission).toBe(1);
+    expect(live.fleet.find((tile) => tile.name === 'harbor-web')?.agents).toBe(3);
+
+    // Read ten minutes ago: no team moves and no agent is counted, but what was finished stays done.
+    const old = loadOverview(seeded(minutesAgo(10)), options);
+    expect(old.moving.map((item) => item.kind)).not.toContain('mission-running');
+    expect(old.done.map((item) => item.id)).toContain('mission:m-done');
+    expect(old.fleet.find((tile) => tile.name === 'harbor-web')?.agents).toBe(0);
+  });
+
+  it('shows every team as held while everything is on hold, with no agents at work', () => {
+    const db = cache();
+    const readAt = NOW.toISOString();
+    const budgets = mission('x', readAt).budgets;
+    seedConductor(db, {
+      readAt,
+      onHold: true,
+      missions: [
+        mission('m-run', readAt, {
+          repo: 'tidewater/harbor-web',
+          project: 'tidewater/harbor-web',
+          budgets: { ...budgets, liveAgents: { used: 3, limit: 12 } },
+        }),
+      ],
+    });
+    const overview = loadOverview(db, options);
+    expect(overview.moving.find((item) => item.id === 'mission-held:m-run')).toMatchObject({
+      detail: 'Everything is on hold in Conductor',
+      progress: null,
+    });
+    expect(overview.moving.map((item) => item.kind)).not.toContain('mission-running');
+    expect(overview.fleet.find((tile) => tile.name === 'harbor-web')?.agents).toBe(0);
   });
 
   it('uses the current time and the machine’s time zone by default', () => {

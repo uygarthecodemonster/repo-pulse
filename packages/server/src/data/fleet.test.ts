@@ -1,5 +1,6 @@
 import type { MovingItem, NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
+import { mission } from '../conductor/conductor.test-support.js';
 import { clone, daysAgo, NOW, repo } from './data.test-support.js';
 import { buildFleet } from './fleet.js';
 
@@ -24,6 +25,7 @@ const moving = (repoId: string): MovingItem => ({
   since: daysAgo(1),
   progress: null,
   url: null,
+  team: null,
 });
 const pushed = (name: string, days: number | null, extra = {}) =>
   repo(name, { pushedAt: days === null ? null : daysAgo(days), ...extra });
@@ -66,6 +68,7 @@ describe('buildFleet', () => {
       state: 'now',
       needs: 2,
       moving: 0,
+      agents: 0,
       isPrivate: true,
     });
     expect(fleet[1]?.isPrivate).toBe(false);
@@ -109,6 +112,7 @@ describe('buildFleet', () => {
         state: 'quiet',
         needs: 0,
         moving: 0,
+        agents: 0,
         isPrivate: false,
       },
       {
@@ -117,6 +121,7 @@ describe('buildFleet', () => {
         state: 'quiet',
         needs: 0,
         moving: 0,
+        agents: 0,
         isPrivate: true,
       },
       {
@@ -125,6 +130,7 @@ describe('buildFleet', () => {
         state: 'asleep',
         needs: 0,
         moving: 0,
+        agents: 0,
         isPrivate: true,
       },
     ]);
@@ -138,5 +144,25 @@ describe('buildFleet', () => {
     expect(buildFleet({ repos: [], clones: twice, needs: [], moving: [], now: NOW })).toHaveLength(
       1,
     );
+  });
+
+  it("says how many of Conductor's agents are live in each repository", () => {
+    const budgets = mission('x', NOW.toISOString()).budgets;
+    const live = (repoId: string, used: number | null) => ({
+      repo: repoId,
+      budgets: { ...budgets, liveAgents: used === null ? null : { used, limit: 12 } },
+    });
+    const fleet = buildFleet({
+      repos: [pushed('a/busy', 1), pushed('a/idle', 1)],
+      clones: [],
+      needs: [],
+      moving: [],
+      missions: [live('a/busy', 3), live('a/busy', 2), live('a/idle', 0), live('a/idle', null)],
+      now: NOW,
+    });
+    expect(Object.fromEntries(fleet.map((tile) => [tile.repo, tile.agents]))).toEqual({
+      'a/busy': 5,
+      'a/idle': 0,
+    });
   });
 });

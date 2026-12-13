@@ -3,6 +3,7 @@ import {
   FLEET_STATES,
   type FleetState,
   type FleetTile,
+  type Mission,
   type MovingItem,
   type NeedItem,
   type Repository,
@@ -15,6 +16,8 @@ export interface FleetInput {
   clones: readonly TrackedClone[];
   needs: readonly NeedItem[];
   moving: readonly MovingItem[];
+  /** Conductor's missions at work (not held, not waiting for the user), while what it said is live; none otherwise. */
+  missions?: readonly Pick<Mission, 'repo' | 'budgets'>[];
   now: Date;
 }
 
@@ -26,7 +29,14 @@ const DAY = 24 * 60 * 60 * 1000;
  * One tile per repository and per local-only clone, coloured by the most
  * urgent thing in it, and ordered so that the tiles that are lit come first.
  */
-export function buildFleet({ repos, clones, needs, moving, now }: FleetInput): FleetTile[] {
+export function buildFleet({
+  repos,
+  clones,
+  needs,
+  moving,
+  missions = [],
+  now,
+}: FleetInput): FleetTile[] {
   const urgency = new Map<string, NeedItem['urgency']>();
   const needCount = new Map<string, number>();
   for (const need of needs) {
@@ -37,6 +47,12 @@ export function buildFleet({ repos, clones, needs, moving, now }: FleetInput): F
   }
   const movingCount = new Map<string, number>();
   for (const item of moving) movingCount.set(item.repo, (movingCount.get(item.repo) ?? 0) + 1);
+  // The agents Conductor says are live in each of its teams there.
+  const agentCount = new Map<string, number>();
+  for (const { repo, budgets } of missions) {
+    const live = Math.round(budgets.liveAgents?.used ?? 0);
+    if (live > 0) agentCount.set(repo, (agentCount.get(repo) ?? 0) + live);
+  }
 
   const lastActive = new Map<string, string>();
   const seen = (id: string, at: string | null) => {
@@ -60,6 +76,7 @@ export function buildFleet({ repos, clones, needs, moving, now }: FleetInput): F
       state,
       needs: needCount.get(id) ?? 0,
       moving: movingCount.get(id) ?? 0,
+      agents: agentCount.get(id) ?? 0,
       isPrivate,
     };
   };
