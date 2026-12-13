@@ -249,6 +249,11 @@ describe('riverLayout', () => {
       '3 weeks ago',
       'This week',
     ]);
+    // The one that stands close before "This week" gives way on a narrow screen.
+    expect(long.weeks.filter((week) => week.crowded).map((week) => week.label)).toEqual([
+      '3 weeks ago',
+    ]);
+    expect(layout.weeks.some((week) => week.crowded)).toBe(false);
   });
 
   it('draws one repository against everything else when the page is filtered', () => {

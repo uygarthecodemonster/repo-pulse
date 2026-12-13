@@ -1,7 +1,7 @@
 import type { Stats } from '@repo-pulse/shared';
 import { cn } from '../lib/cn';
 import { plural } from '../lib/time';
-import { riverLayout, type RiverBand } from './logic';
+import { RIGHT_EDGE, riverLayout, type RiverBand } from './logic';
 
 /** The busiest repository is the darkest; each one further out is paler. */
 const SHADES = [
@@ -103,11 +103,15 @@ export function River({ river, filter, className }: RiverProps) {
         {layout.weeks.map((week) => {
           if (week.label === null) return null;
           // A label near the right edge is set against the edge, so it never leaves the picture.
-          const atEdge = week.x / layout.width > 0.85;
+          const atEdge = week.x / layout.width > RIGHT_EDGE;
           return (
             <span
               key={week.x}
-              className="absolute -bottom-0.5 px-1 text-xs leading-3 whitespace-nowrap text-muted"
+              className={cn(
+                'absolute -bottom-0.5 px-1 text-xs leading-3 whitespace-nowrap text-muted',
+                // On a phone it would run into the label at the edge.
+                week.crowded && 'max-sm:hidden',
+              )}
               style={atEdge ? { right: 0 } : { left: `${(week.x / layout.width) * 100}%` }}
             >
               {week.label}

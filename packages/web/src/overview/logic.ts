@@ -139,8 +139,12 @@ export interface RiverLayout {
   bands: RiverBand[];
   /** One dot per merged pull request, stacked up from the bottom on its day. */
   merges: { x: number; y: number }[];
-  /** A line at each Monday; every third one says how long ago it was. */
-  weeks: { x: number; label: string | null }[];
+  /**
+   * A line at each Monday; every third one says how long ago it was. A label
+   * is `crowded` when it stands close before the one at the right edge: on a
+   * narrow screen there is room for one of the two.
+   */
+  weeks: { x: number; label: string | null; crowded: boolean }[];
   commits: number;
   mergeCount: number;
   /** The bands that are named beside the picture: the busiest three, or the one filtered. */
@@ -153,6 +157,8 @@ const sumOf = (values: readonly number[]) => values.reduce((total, value) => tot
 
 /** How many merge dots are stacked on one day before the rest share the top place. */
 export const MOST_STACKED = 4;
+/** From this share of the width on, a label is set against the right edge. */
+export const RIGHT_EDGE = 0.85;
 
 /** Evens out single days, so the bands read as a flow and not as spikes. */
 function smooth(values: readonly number[]): number[] {
@@ -262,9 +268,11 @@ export function riverLayout(river: Stats['river'], filter: string | null = null)
   const weeks = Array.from({ length: weekCount }, (_, week) => {
     const ago = weekCount - 1 - week;
     const labelled = ago % 3 === 0;
+    const at = x(week * 7) / width;
     return {
       x: x(week * 7),
       label: !labelled ? null : ago === 0 ? 'This week' : `${ago} weeks ago`,
+      crowded: labelled && at > 0.6 && at <= RIGHT_EDGE,
     };
   });
 
