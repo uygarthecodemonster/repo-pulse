@@ -1,5 +1,8 @@
 import type {
+  ConductorStatus,
+  ConductorTokenFrom,
   ConfigSource,
+  CredentialStore,
   Setting,
   SettingValue,
   TelegramState,
@@ -183,3 +186,61 @@ export const TELEGRAM_WORDS: Record<
     tryIt: false,
   },
 };
+
+/**
+ * The command that puts Conductor's read token into the credential store
+ * the server reads, as `storeOf` names it (service `repo-pulse`, account
+ * `conductor-token`). Each asks for the token itself, so it never ends up
+ * in the history of a shell, and never on this page; each replaces a token
+ * that is there already.
+ */
+export const CONDUCTOR_STORE_COMMAND: Record<CredentialStore, string> = {
+  windows: 'cmdkey /generic:repo-pulse:conductor-token /user:repo-pulse /pass',
+  mac: 'security add-generic-password -U -s repo-pulse -a conductor-token -w',
+  linux:
+    'secret-tool store --label="repo-pulse Conductor token" service repo-pulse account conductor-token',
+};
+
+/** Where Conductor's read token was found, in words. The token itself is never on the page. */
+export const CONDUCTOR_TOKEN_WORDS: Record<Exclude<ConductorTokenFrom, 'none'>, string> = {
+  environment: 'The read token comes from REPO_PULSE_CONDUCTOR_TOKEN.',
+  store: 'The read token comes from the credential store of this system.',
+  demo: 'The demo uses a read token of its own, for its stand-in Conductor.',
+};
+
+type TokenFacts = Pick<ConductorStatus, 'state' | 'tokenFrom'>;
+
+/**
+ * What the settings page says of Conductor's read token, or null when there
+ * is nothing true to say. Before the first read, and after a round that
+ * failed before it looked, `none` only means "not looked for": only a
+ * connection or Conductor asking for one says whether one is needed.
+ */
+export function conductorTokenWords(
+  { state, tokenFrom }: TokenFacts,
+  store: CredentialStore | null,
+): string | null {
+  if (state === 'off' || state === 'connecting') return null;
+  if (tokenFrom !== 'none') return CONDUCTOR_TOKEN_WORDS[tokenFrom];
+  if (state === 'connected') return 'Conductor is read without a token.';
+  if (state !== 'no-token') return null;
+  const where =
+    store === null ? '' : ', or put one into the credential store with the command below';
+  return `No read token was found: set REPO_PULSE_CONDUCTOR_TOKEN${where}. It is looked for again every 10 minutes.`;
+}
+
+/**
+ * The store command to offer, or null: when a token is wanted and none was
+ * found, or when the store's own token was refused and needs replacing.
+ * Never on a system whose store the server cannot read.
+ */
+export function conductorStoreCommand(
+  { state, tokenFrom }: TokenFacts,
+  store: CredentialStore | null,
+): string | null {
+  if (store === null) return null;
+  const wanted =
+    (state === 'no-token' && tokenFrom === 'none') ||
+    (state === 'rejected' && tokenFrom === 'store');
+  return wanted ? CONDUCTOR_STORE_COMMAND[store] : null;
+}

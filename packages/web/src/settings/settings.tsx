@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useSettings } from '../lib/queries';
 import { ActionButton } from '../ui/action-button';
 import { Glyph } from '../ui/glyph';
+import { ConductorState } from './conductor-state';
 import { sectionsOf, SOURCE_WORDS, TOKEN_WORDS, valueWords } from './logic';
 import { NotificationState } from './notifications';
 import { TelegramState } from './telegram-state';
@@ -66,6 +67,9 @@ function Installation({ settings }: { settings: Settings }) {
         </Fact>
         <Fact name="Telegram">
           <TelegramState telegram={settings.telegram} />
+        </Fact>
+        <Fact name="Conductor">
+          <ConductorState conductor={settings.conductor} store={settings.store} />
         </Fact>
         <Fact name="Cache">
           {settings.dataDir === null ? (

@@ -23,6 +23,7 @@ describe('GET /api/v1/settings', () => {
       killed: false,
       foreignMarks: 0,
     },
+    store: 'linux',
     dataDir: '/home/rowan/.local/share/repo-pulse',
     version: '1.2.3',
   };

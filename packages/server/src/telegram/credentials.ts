@@ -1,3 +1,4 @@
+import type { CredentialStore } from '@repo-pulse/shared';
 import { execFile } from 'node:child_process';
 
 /** The bot's token and the chat it writes to. Held in memory only, for as long as the program runs. */
@@ -70,13 +71,27 @@ export function windowsScript(target: string): string {
   ].join('\n');
 }
 
+/** The credential store of an operating system, or null on one whose store repo-pulse cannot read. */
+export function storeOf(platform: NodeJS.Platform): CredentialStore | null {
+  switch (platform) {
+    case 'win32':
+      return 'windows';
+    case 'darwin':
+      return 'mac';
+    case 'linux':
+      return 'linux';
+    default:
+      return null;
+  }
+}
+
 /** How one value is read from the credential store of each operating system. */
 function storeCommand(
   platform: NodeJS.Platform,
   account: string,
 ): { program: string; args: string[] } | null {
-  switch (platform) {
-    case 'win32':
+  switch (storeOf(platform)) {
+    case 'windows':
       return {
         program: 'powershell.exe',
         args: [
@@ -86,7 +101,7 @@ function storeCommand(
           windowsScript(`${STORE_SERVICE}:${account}`),
         ],
       };
-    case 'darwin':
+    case 'mac':
       return {
         program: 'security',
         args: ['find-generic-password', '-s', STORE_SERVICE, '-a', account, '-w'],
@@ -96,7 +111,7 @@ function storeCommand(
         program: 'secret-tool',
         args: ['lookup', 'service', STORE_SERVICE, 'account', account],
       };
-    default:
+    case null:
       return null;
   }
 }

@@ -32,6 +32,12 @@ export interface TelegramStatus {
   lastSentAt: string | null;
 }
 
+/**
+ * The credential store repo-pulse reads secrets from: the one of the system
+ * the server runs on, which need not be the browser's (WSL, a container).
+ */
+export type CredentialStore = 'windows' | 'mac' | 'linux';
+
 /** `GET /api/v1/settings`: the configuration in effect. It can be read here and changed only in the file. */
 export interface Settings {
   settings: Setting[];
@@ -41,6 +47,8 @@ export interface Settings {
   telegram: TelegramStatus;
   /** How Conductor is read, and where its token came from. Never the token. */
   conductor: ConductorStatus;
+  /** The credential store a secret is looked for in, or null when this system has none repo-pulse can read. */
+  store: CredentialStore | null;
   /** The folder that holds the cache, or null when the cache is kept in memory. */
   dataDir: string | null;
   version: string;

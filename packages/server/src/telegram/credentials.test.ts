@@ -3,6 +3,7 @@ import {
   CHAT_VARIABLE,
   readCredentials,
   readSecret,
+  storeOf,
   TOKEN_VARIABLE,
   windowsScript,
   type ReadCommand,
@@ -191,5 +192,14 @@ describe('readCredentials', () => {
     // The real command runner, with a store that this machine may or may not have: either way no error.
     const found = await readCredentials({ env: { [TOKEN_VARIABLE]: 't' }, platform: 'aix' });
     expect(found).toBeNull();
+  });
+});
+
+describe('storeOf', () => {
+  it('names the store of the systems it can read, and none for the rest', () => {
+    expect(storeOf('win32')).toBe('windows');
+    expect(storeOf('darwin')).toBe('mac');
+    expect(storeOf('linux')).toBe('linux');
+    expect(storeOf('freebsd')).toBeNull();
   });
 });

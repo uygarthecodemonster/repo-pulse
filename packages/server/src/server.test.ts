@@ -9,6 +9,7 @@ import { openDatabase } from './db/open.js';
 import { TempRepos } from './git/temp-repo.test-support.js';
 import { GitHubSession } from './github/session.js';
 import { startServer, type Server } from './server.js';
+import { storeOf } from './telegram/credentials.js';
 
 const repos = new TempRepos();
 afterAll(() => repos.remove());
@@ -71,7 +72,12 @@ describe('startServer', () => {
       expect(status.lastSyncAt).toBeNull();
 
       const settings = JSON.parse((await get(server, '/api/v1/settings')).body) as Settings;
-      expect(settings).toMatchObject({ token: 'none', dataDir: null, file: null });
+      expect(settings).toMatchObject({
+        token: 'none',
+        dataDir: null,
+        file: null,
+        store: storeOf(process.platform),
+      });
       // Off unless the user turned it on: nothing looked for a bot's token.
       expect(settings.telegram).toEqual({ state: 'off', lastSentAt: null });
       expect(settings.settings.find((setting) => setting.key === 'scan.roots')).toEqual({

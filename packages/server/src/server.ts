@@ -19,6 +19,7 @@ import { listen, type RunningServer } from './http/listen.js';
 import { Bus } from './sync/bus.js';
 import { Scheduler, type SyncTask } from './sync/scheduler.js';
 import { createSyncTasks, type SyncTaskOptions } from './sync/tasks.js';
+import { storeOf } from './telegram/credentials.js';
 import { readTelegramStatus } from './telegram/task.js';
 import { CloneWatcher } from './sync/watch.js';
 
@@ -139,6 +140,8 @@ export async function startServer({
           telegram: readTelegramStatus(db, !demo && config.telegram.enabled),
           // As the sync task left it, so a request never asks Conductor or the credential store.
           conductor: readConductorStatus(db, view.conductor.url),
+          // Where the server looks for a secret, which is not always the browser's system.
+          store: storeOf(process.platform),
           dataDir: inMemory ? null : dataDir,
           version,
         }),
