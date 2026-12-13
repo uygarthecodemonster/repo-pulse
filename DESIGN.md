@@ -180,8 +180,8 @@ budget, whatever happens in the repositories. REST could cost 2,880 of
 5,000 requests if all 40 active repositories had a new CI run every minute
 of the hour; in practice almost every REST answer is a free `304`.
 
-Measured on the account this was developed on (27 repositories, 9 of them
-active): a first full sync cost 22 points and 26 requests, and the first
+Measured on the account this was developed on (27 repositories, 13 of them with
+activity in the last 30 days): a first full sync cost 22 points and 26 requests, and the first
 pass over a year of commits 80 points more. After that each `needs` pass
 cost 9 points, the whole came to about 15 points a minute, and in twelve
 minutes not one REST request was counted.
