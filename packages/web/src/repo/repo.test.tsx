@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import type { Agents, NeedItem, RepoDetail } from '@repo-pulse/shared';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { feedEntry } from '../activity/activity.test-support';
 import { agents, ago, session, swarm } from '../agents/agents.test-support';
-import { fakeServer, fireEvent, renderPage, screen, within } from '../test/render';
+import { SetAsideDialog } from '../shell/set-aside-dialog';
+import { Toaster } from '../shell/toaster';
+import { dismissToast } from '../lib/toast';
+import { fakeServer, fireEvent, renderPage, screen, waitFor, within } from '../test/render';
 import { RepoPage } from './repo';
 import {
   ciRun,
@@ -84,7 +88,8 @@ const server = (detail: RepoDetail | null, id = ID, sessions: Agents | null = nu
     ...(detail !== null && { [`/api/v1/repos/${id}`]: detail }),
     ...(sessions !== null && { '/api/v1/agents': sessions }),
     '/api/v1/status': STATUS,
-    '/api/v1/needs': { needs: [], hidden: [] },
+    '/api/v1/needs': { needs: [], hidden: [], aside: [] },
+    '/api/v1/projects/set-aside': null,
   });
 const page = (id = ID) =>
   renderPage(
@@ -100,6 +105,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
+  dismissToast();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -116,6 +122,62 @@ describe('a repository’s page', () => {
       'https://github.com/tidewater/harbor-api',
     );
     expect(screen.getByRole('link', { name: 'Repositories' }).getAttribute('href')).toBe('/repos');
+  });
+
+  it('sets the repository aside from its header', async () => {
+    const calls = server(FULL);
+    renderPage(
+      <>
+        <Routes>
+          <Route path="/repos/*" element={<RepoPage />} />
+        </Routes>
+        <SetAsideDialog />
+      </>,
+      { at: `/repos/${ID}` },
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Set aside…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set aside harbor-api' });
+    await userEvent.type(within(dialog).getByLabelText('Why'), 'Waiting for the API freeze');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set aside' }));
+    await waitFor(() => {
+      expect(calls.find((call) => call.url === '/api/v1/projects/set-aside')?.body).toEqual({
+        repo: ID,
+        reason: 'Waiting for the API freeze',
+        until: '2026-03-26',
+        endsOnActivity: true,
+      });
+    });
+  });
+
+  it('says why and until when it is set aside, and takes it up again', async () => {
+    const aside = { reason: 'Waiting for the API freeze', until: '2026-03-26' };
+    const calls = fakeServer({
+      [`/api/v1/repos/${ID}`]: { ...FULL, aside },
+      '/api/v1/status': STATUS,
+      '/api/v1/projects/resume': null,
+    });
+    renderPage(
+      <>
+        <Routes>
+          <Route path="/repos/*" element={<RepoPage />} />
+        </Routes>
+        <Toaster />
+      </>,
+      { at: `/repos/${ID}` },
+    );
+    expect(await screen.findByText('Set aside until 26 Mar:')).toBeDefined();
+    expect(screen.getByText('Waiting for the API freeze')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Set aside…' })).toBeNull();
+    // What it still shows cannot set it aside again: that would replace the break.
+    await userEvent.click(screen.getByRole('button', { name: 'More for Title of 1' }));
+    expect(screen.getByRole('menuitem', { name: 'Dismiss until it changes' })).toBeDefined();
+    expect(screen.queryByRole('menuitem', { name: 'Set aside this project…' })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: 'Resume project' }));
+    expect(await screen.findByText('Resumed harbor-api')).toBeDefined();
+    expect(calls.find((call) => call.url === '/api/v1/projects/resume')?.body).toEqual({
+      repo: ID,
+    });
   });
 
   it('shows the score with every reason behind it', async () => {

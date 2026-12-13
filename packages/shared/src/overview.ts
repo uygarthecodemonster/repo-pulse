@@ -1,3 +1,4 @@
+import type { ProjectAside } from './aside.js';
 import type { Urgency } from './state.js';
 import type { IsoDateTime } from './time.js';
 
@@ -122,8 +123,11 @@ export interface DoneItem {
   url: string | null;
 }
 
-/** The state of one repository's tile: its most urgent need, else whether anything moves. */
-export const FLEET_STATES = ['now', 'soon', 'later', 'moving', 'quiet', 'asleep'] as const;
+/**
+ * The state of one repository's tile: its most urgent need, else whether it
+ * is set aside, else whether anything moves. A project set aside comes last.
+ */
+export const FLEET_STATES = ['now', 'soon', 'later', 'moving', 'quiet', 'asleep', 'aside'] as const;
 export type FleetState = (typeof FLEET_STATES)[number];
 
 /** One repository in the fleet strip. */
@@ -140,6 +144,8 @@ export interface FleetTile {
   /** How many agents of Conductor's teams are live here, while what it said is live. */
   agents: number;
   isPrivate: boolean;
+  /** Why and until when the user set it aside, or null when they did not. */
+  aside: Pick<ProjectAside, 'reason' | 'until'> | null;
 }
 
 /** One day of the week's picture: commits, and how many things were done of each kind. */
@@ -162,6 +168,8 @@ export interface Overview {
   week: readonly WeekDay[];
   /** How many things are snoozed or dismissed, and so not listed. */
   hidden: number;
+  /** The projects set aside, whose needs are not listed. */
+  aside: readonly ProjectAside[];
 }
 
 /** How many things need the user at each level of urgency. */
@@ -186,4 +194,6 @@ export interface NeedsList {
   /** Ranked, most urgent first. */
   needs: readonly NeedItem[];
   hidden: readonly HandledNeed[];
+  /** The projects set aside, whose needs are not listed, nor counted among the hidden ones. */
+  aside: readonly ProjectAside[];
 }

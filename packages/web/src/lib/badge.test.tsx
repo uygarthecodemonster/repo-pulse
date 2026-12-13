@@ -41,7 +41,7 @@ describe('the badge on the app icon', () => {
   it('shows how many things need the user, and follows the list as it changes', async () => {
     withBadge();
     let needs = [need('a'), need('b'), need('c')];
-    fakeServer({ '/api/v1/needs': () => ({ needs, hidden: [] }) });
+    fakeServer({ '/api/v1/needs': () => ({ needs, hidden: [], aside: [] }) });
     const { client } = renderPage(<Badge />);
     await waitFor(() => {
       expect(set).toHaveBeenLastCalledWith(3);
@@ -57,7 +57,7 @@ describe('the badge on the app icon', () => {
 
   it('is taken off when nothing needs the user', async () => {
     withBadge();
-    fakeServer({ '/api/v1/needs': { needs: [], hidden: [] } });
+    fakeServer({ '/api/v1/needs': { needs: [], hidden: [], aside: [] } });
     renderPage(<Badge />);
     await waitFor(() => {
       expect(clear).toHaveBeenCalledOnce();

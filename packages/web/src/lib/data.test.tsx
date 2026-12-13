@@ -45,6 +45,7 @@ const overview = (ids: string[]): Overview => ({
   fleet: [],
   week: [],
   hidden: 0,
+  aside: [],
 });
 
 /** A server that answers from a table of routes and remembers what it was sent. */

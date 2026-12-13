@@ -6,12 +6,15 @@ import type {
   NeedItem,
   HandledNeed,
   Overview,
+  ProjectAside,
+  SetAsideRequest,
   Stats,
   SyncStatus,
 } from '@repo-pulse/shared';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dismissToast } from '../lib/toast';
+import { SetAsideDialog } from '../shell/set-aside-dialog';
 import { Toaster } from '../shell/toaster';
 import { fakeServer, fireEvent, renderPage, screen, waitFor, within } from '../test/render';
 import { tileLabel } from './fleet';
@@ -73,6 +76,7 @@ const tile = (repo: string, state: FleetTile['state'], needs = 0): FleetTile => 
   moving: 0,
   agents: 0,
   isPrivate: true,
+  aside: null,
 });
 const WEEK = ['09', '10', '11', '12', '13', '14', '15'].map((date, index) => ({
   day: `2026-03-${date}`,
@@ -125,6 +129,7 @@ const FULL: Overview = {
   ],
   week: WEEK,
   hidden: 0,
+  aside: [],
 };
 const only = (repo: string): Overview => ({
   ...FULL,
@@ -153,6 +158,7 @@ const STATUS: SyncStatus = {
 function server(overview: Overview = FULL, status: SyncStatus = STATUS) {
   let current = overview;
   const hidden: HandledNeed[] = [];
+  const asideNeeds: NeedItem[] = [];
   const putAway =
     (state: 'snoozed' | 'dismissed') => (url: string, body: { id: string; until?: string }) => {
       const item = current.needs.find((entry) => entry.id === body.id);
@@ -171,11 +177,40 @@ function server(overview: Overview = FULL, status: SyncStatus = STATUS) {
         ? current
         : { ...only(repo), needs: current.needs.filter((item) => item.repo === repo) };
     },
-    '/api/v1/needs': () => ({ needs: current.needs, hidden }),
+    '/api/v1/needs': () => ({ needs: current.needs, hidden, aside: current.aside }),
     '/api/v1/stats': STATS,
     '/api/v1/status': status,
     '/api/v1/needs/snooze': putAway('snoozed'),
     '/api/v1/needs/dismiss': putAway('dismissed'),
+    '/api/v1/projects/set-aside': (_url: string, body: SetAsideRequest) => {
+      const { repo, ...rest } = body;
+      const entry: ProjectAside = { repo, name: repo.split('/').pop() ?? repo, ...rest };
+      asideNeeds.push(...current.needs.filter((item) => item.repo === repo));
+      current = {
+        ...current,
+        needs: current.needs.filter((item) => item.repo !== repo),
+        aside: [...current.aside, entry],
+        fleet: current.fleet.map((one) =>
+          one.repo === repo
+            ? {
+                ...one,
+                state: 'aside',
+                needs: 0,
+                aside: { reason: rest.reason, until: rest.until },
+              }
+            : one,
+        ),
+      };
+      return null;
+    },
+    '/api/v1/projects/resume': () => {
+      current = {
+        ...overview,
+        needs: [...current.needs, ...asideNeeds.splice(0)],
+        hidden: current.hidden,
+      };
+      return null;
+    },
     '/api/v1/needs/restore': (_url: string, body: { id: string }) => {
       const index = hidden.findIndex((entry) => entry.need.id === body.id);
       const [entry] = index < 0 ? [] : hidden.splice(index, 1);
@@ -432,6 +467,17 @@ describe('the fleet', () => {
     expect(tileLabel({ name: 'infra', state: 'quiet', needs: 0, agents: 0 })).toBe(
       'infra, nothing to do',
     );
+    // A project set aside says until when, and its agents still count.
+    expect(
+      tileLabel({
+        name: 'homelab',
+        state: 'aside',
+        needs: 0,
+        agents: 2,
+        aside: { reason: 'Later', until: '2027-01-12' },
+      }),
+    ).toBe('homelab, set aside until 12 Jan, 2 agents at work');
+    expect(tileLabel({ name: 'homelab', state: 'aside', needs: 0 })).toBe('homelab, set aside');
   });
 
   it('gives a tile that shows a count the name that says it', async () => {
@@ -616,6 +662,145 @@ describe('putting things away', () => {
     await waitFor(() => {
       expect(screen.getByText('1 branch never pushed')).toBeDefined();
     });
+  });
+});
+
+describe('setting a project aside', () => {
+  const page = () =>
+    renderPage(
+      <>
+        <OverviewPage />
+        <SetAsideDialog />
+        <Toaster />
+      </>,
+    );
+  const setAside = async () => {
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More for Cache compiled templates between renders' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Set aside this project…' }));
+    return screen.findByRole('dialog', { name: 'Set aside quillmark' });
+  };
+
+  it('asks why and until when from any need, then hides what the project needs and undoes it', async () => {
+    const calls = server();
+    page();
+    await loaded();
+    const dialog = await setAside();
+    expect(within(dialog).getByRole('heading', { name: 'Set aside quillmark' })).toBeDefined();
+    const submit = within(dialog).getByRole('button', { name: 'Set aside' });
+    expect(submit).toHaveProperty('disabled', true);
+    const until = within(dialog).getByLabelText('Until');
+    // Two weeks ahead to begin with, from tomorrow to a year ahead.
+    expect(until).toMatchObject({ value: '2026-03-26', min: '2026-03-13', max: '2027-03-12' });
+    const early = within(dialog).getByRole('checkbox', {
+      name: 'End early when I work on it again',
+    });
+    expect(early).toHaveProperty('checked', true);
+
+    await userEvent.type(within(dialog).getByLabelText('Why'), 'Waiting for the API freeze');
+    expect(within(dialog).getByText('26 of 200 characters')).toBeDefined();
+    fireEvent.change(until, { target: { value: '2026-04-02' } });
+    await userEvent.click(early);
+    await userEvent.click(submit);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Cache compiled templates between renders')).toBeNull();
+    });
+    expect(screen.queryByLabelText('Why')).toBeNull();
+    expect(calls.find((call) => call.url === '/api/v1/projects/set-aside')?.body).toEqual({
+      repo: 'fernhill-labs/quillmark',
+      reason: 'Waiting for the API freeze',
+      until: '2026-04-02',
+      endsOnActivity: false,
+    });
+    expect(screen.getByRole('status').textContent).toContain('Set aside quillmark until 2 Apr');
+    expect(
+      await screen.findByRole('button', { name: 'quillmark, set aside until 2 Apr' }),
+    ).toBeDefined();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => {
+      expect(screen.getByText('Cache compiled templates between renders')).toBeDefined();
+    });
+    expect(calls.find((call) => call.url === '/api/v1/projects/resume')?.body).toEqual({
+      repo: 'fernhill-labs/quillmark',
+    });
+  });
+
+  it('lists the projects set aside under the lane, each to take up again', async () => {
+    server();
+    page();
+    await loaded();
+    const dialog = await setAside();
+    await userEvent.type(within(dialog).getByLabelText('Why'), 'Waiting for the API freeze');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set aside' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: '1 project is set aside' }));
+    const needs = lane('Need you');
+    expect(within(needs).getByText('Waiting for the API freeze')).toBeDefined();
+    expect(
+      within(needs).getByText('Set aside until 26 Mar, or until you work on it'),
+    ).toBeDefined();
+    await userEvent.click(within(needs).getByRole('button', { name: 'Resume project quillmark' }));
+    await waitFor(() => {
+      expect(screen.getByText('Cache compiled templates between renders')).toBeDefined();
+    });
+    expect(screen.queryByRole('button', { name: /set aside$/ })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Resumed quillmark');
+    // The list left with the last project; the keyboard is on the lane.
+    expect(document.activeElement?.id).toBe('lane-needs');
+  });
+
+  /** Answers a request to set a project aside with `answer`; every other request as before. */
+  const answerSetAside = (answer: Promise<Response>) => {
+    const served = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url === '/api/v1/projects/set-aside' ? answer : served(url, init),
+      ),
+    );
+  };
+
+  it('shows the project set aside at once, before the server answers', async () => {
+    server();
+    answerSetAside(new Promise<Response>(() => undefined));
+    page();
+    await loaded();
+    const dialog = await setAside();
+    await userEvent.type(within(dialog).getByLabelText('Why'), 'Waiting for the API freeze');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set aside' }));
+    expect(screen.queryByText('Cache compiled templates between renders')).toBeNull();
+    expect(screen.getByRole('button', { name: 'quillmark, set aside until 26 Mar' })).toBeDefined();
+  });
+
+  it('says so when repo-pulse does not know the project, and brings back what it needs', async () => {
+    server();
+    answerSetAside(Promise.resolve(new Response('{"error":"not_found"}', { status: 404 })));
+    page();
+    await loaded();
+    const dialog = await setAside();
+    await userEvent.type(within(dialog).getByLabelText('Why'), 'Waiting for the API freeze');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set aside' }));
+    expect(
+      await screen.findByText('Could not set quillmark aside: repo-pulse does not know it.'),
+    ).toBeDefined();
+    await waitFor(() => {
+      expect(screen.getByText('Cache compiled templates between renders')).toBeDefined();
+    });
+  });
+
+  it('closes on Cancel and changes nothing', async () => {
+    const calls = server();
+    page();
+    await loaded();
+    const dialog = await setAside();
+    await userEvent.type(within(dialog).getByLabelText('Why'), 'Later');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('Why')).toBeNull();
+    expect(screen.getByText('Cache compiled templates between renders')).toBeDefined();
+    expect(calls.some((call) => call.url.startsWith('/api/v1/projects/'))).toBe(false);
   });
 });
 

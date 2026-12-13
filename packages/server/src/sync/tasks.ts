@@ -16,6 +16,7 @@ import type { GitHubSession } from '../github/session.js';
 import { syncCiRuns } from '../github/sync-ci.js';
 import { RECENT_DAYS } from '../data/agent-sessions.js';
 import { systemTimeZone } from '../data/calendar.js';
+import { removeEndedPauses } from '../data/load-aside.js';
 import { syncCommits } from '../github/sync-commits.js';
 import { syncEvents } from '../github/sync-events.js';
 import { syncRepos } from '../github/sync-repos.js';
@@ -244,6 +245,7 @@ export function createSyncTasks({
           removeEventsBefore(db, ago(WINDOWS.feedDays));
           removeSessionsBefore(db, ago(WINDOWS.sessionDays));
           removeMarksBefore(db, ago(WINDOWS.sessionDays));
+          removeEndedPauses(db, now(), timeZone);
           removeRunsExcept(
             db,
             repos.map((repo) => repo.id),

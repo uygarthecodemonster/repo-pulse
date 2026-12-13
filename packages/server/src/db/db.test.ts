@@ -36,6 +36,7 @@ describe('migrate', () => {
       'item_state',
       'need_log',
       'preflight_checks',
+      'project_pauses',
       'repos',
       'sync_state',
       'work_items',

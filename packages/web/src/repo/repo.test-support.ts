@@ -181,6 +181,7 @@ export function repoDetail(
     moving: [],
     done: [],
     hidden: 0,
+    aside: null,
     clones: [],
     preflight: { state: 'ready', version: '0.3.0', clones: [] },
     pullRequests: [],

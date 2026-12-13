@@ -19,6 +19,8 @@ import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { listChecks } from '../preflight/store.js';
 import { describeSessions, isClaimed, knownRepos, RECENT_DAYS } from './agent-sessions.js';
+import { asideFinder, withoutAside } from './aside.js';
+import { loadAside } from './load-aside.js';
 import { loadClaimingMissions, loadLiveConductor, stillWaiting } from './conductor.js';
 import { describeChecks } from './findings.js';
 import { splitHandled } from './handled.js';
@@ -148,17 +150,29 @@ export function loadNeeds(db: DatabaseSync, now: Date, timeZone: string): NeedIt
   });
 }
 
-/** What needs the user, split into what is shown and what they put away. */
+/**
+ * What needs the user, split into what is shown, what they put away, and
+ * the projects they set aside. The needs of a project set aside are left
+ * out before anything is put away, so they are not counted as hidden: the
+ * project is listed instead, once.
+ */
 export function loadNeedsList(
   db: DatabaseSync,
   now: Date,
   repo: string | null,
   timeZone: string,
 ): NeedsList {
-  const { shown, hidden } = splitHandled(loadNeeds(db, now, timeZone), listItemStates(db), now);
-  if (repo === null) return { needs: shown, hidden };
+  const aside = loadAside(db, now, timeZone);
+  const { shown, hidden } = splitHandled(
+    withoutAside(loadNeeds(db, now, timeZone), aside),
+    listItemStates(db),
+    now,
+  );
+  if (repo === null) return { needs: shown, hidden, aside };
+  const here = asideFinder(aside)(repo);
   return {
     needs: shown.filter((need) => need.repo === repo),
     hidden: hidden.filter((entry) => entry.need.repo === repo),
+    aside: here === null ? [] : [here],
   };
 }

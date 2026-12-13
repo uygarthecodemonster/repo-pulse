@@ -63,8 +63,19 @@ describe('buildRepoRows', () => {
         local: null,
         lastActivityAt: '2026-03-08T18:30:00.000Z',
         stars: 412,
+        aside: null,
       },
     ]);
+  });
+
+  it('says until when a project is set aside, and counts nothing against it for being quiet', () => {
+    const [row] = rows({
+      repos: [repo('rowan-vale/atlas-cli', { pushedAt: daysAgo(120) })],
+      aside: [{ repo: 'rowan-vale/atlas-cli', until: '2026-03-19' }],
+    });
+    expect(row?.aside).toEqual({ until: '2026-03-19' });
+    expect(row?.health.score).toBe(100);
+    expect(rows({ repos: [repo()] })[0]?.aside).toBeNull();
   });
 
   it('shows the newest run on the default branch, the local clone and what needs the user', () => {

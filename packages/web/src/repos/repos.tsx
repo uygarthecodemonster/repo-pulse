@@ -2,6 +2,7 @@ import type { RepoRow } from '@repo-pulse/shared';
 import { ArrowDown, ArrowUp, Search } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { asideWords } from '../lib/aside';
 import { cn } from '../lib/cn';
 import { plain, useKeys } from '../lib/keys';
 import { useNow } from '../lib/now';
@@ -102,8 +103,13 @@ function Row({ row, selected, now }: { row: RepoRow; selected: boolean; now: Dat
         {row.lastActivityAt !== null && <Age at={row.lastActivityAt} now={now} />}
       </td>
       <td className={cell(COLUMNS[8], 'text-right')}>
+        {row.aside !== null && (
+          <span className="text-sm whitespace-nowrap text-muted">
+            {asideWords(row.aside.until)}
+          </span>
+        )}
         {row.action !== null && (
-          <span className="inline-flex">
+          <span className="ml-2 inline-flex">
             <ActionButton action={row.action} compact />
           </span>
         )}

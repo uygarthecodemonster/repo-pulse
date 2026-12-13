@@ -21,6 +21,8 @@ export interface HealthInput {
   runs: readonly CiRun[];
   /** How many secrets preflight found in uncommitted work here. */
   secrets?: number;
+  /** True when the user set it aside: then being quiet is what they chose, and is not scored. */
+  aside?: boolean;
   now: Date;
 }
 
@@ -61,6 +63,7 @@ export function scoreHealth({
   pullRequests,
   runs,
   secrets = 0,
+  aside = false,
   now,
 }: HealthInput): Health {
   const reasons: HealthReason[] = [];
@@ -142,7 +145,9 @@ export function scoreHealth({
     .filter((at) => at !== null)
     .sort()
     .at(-1);
-  if (lastActive !== undefined) {
+  // A project set aside is quiet on purpose; saying so here would also
+  // tell every reader of health, agents among them, that it was set aside.
+  if (!aside && lastActive !== undefined) {
     const quietFor = days(lastActive);
     const rule = HEALTH_RULES.quiet.find((entry) => quietFor >= entry.days);
     if (rule !== undefined) add('activity', rule.points, `Quiet for ${String(quietFor)} days`);

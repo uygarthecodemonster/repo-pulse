@@ -35,7 +35,8 @@ export function Lane({ zone, id, head, title, summary, aside, className, childre
       <header className="mb-3 flex items-center gap-3 px-1">
         {head}
         <div className="min-w-0">
-          <h2 id={id} className="text-md font-semibold">
+          {/* Focusable from code only: the keyboard lands here when what it was on leaves. */}
+          <h2 id={id} tabIndex={-1} className="text-md font-semibold focus:outline-none">
             {title}
           </h2>
           <p className="text-sm text-muted">{summary}</p>

@@ -8,6 +8,7 @@ import { defaultConfig } from '../config/schema.js';
 import { clone, finding, repo } from '../data/data.test-support.js';
 import { setItemState } from '../db/item-state.js';
 import { openDatabase } from '../db/open.js';
+import { setPause } from '../db/project-pauses.js';
 import { readSyncState } from '../db/sync-state.js';
 import { seedDemo } from '../demo/seed.js';
 import { saveClone } from '../git/clone-store.js';
@@ -326,6 +327,24 @@ describe('the morning digest', () => {
     await later(21 * HOUR);
     expect(sent).toHaveLength(2);
     expect(sent[1]?.split('\n')[0]).toBe('repo-pulse · Tuesday 10 March');
+  });
+
+  it('leaves out a project the user set aside, and never says why', async () => {
+    const start = Date.parse('2026-03-09T08:00:00.000Z');
+    const { db, sent, tick } = world(settings({ digest: true }), start);
+    seedDemo(db, new Date(start), 'UTC');
+    const reason = 'Waiting for the vendor contract';
+    setPause(
+      db,
+      { repo: 'tidewater/harbor-web', reason, until: '2026-03-20', endsOnActivity: false },
+      new Date(start),
+    );
+    await tick();
+    expect(sent).toHaveLength(1);
+    // Two of the demo's 14, one of them urgent, are harbor-web's.
+    expect(sent[0]?.split('\n')[2]).toBe('12 things need you, 3 of them now.');
+    expect(sent[0]).not.toContain(reason);
+    expect(sent[0]).not.toContain('harbor-web');
   });
 
   it('is not sent again after a restart on the same day', async () => {

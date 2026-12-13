@@ -5,11 +5,13 @@ import {
   type Commit,
   type LocalState,
   type NeedItem,
+  type ProjectAside,
   type PullRequest,
   type RepoRow,
   type Repository,
   type TrackedClone,
 } from '@repo-pulse/shared';
+import { asideFinder } from './aside.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
 import { secretsByRepo } from './findings.js';
 import { scoreHealth } from './health.js';
@@ -28,6 +30,8 @@ export interface RepoRowsInput {
   needs: readonly NeedItem[];
   /** What preflight found in uncommitted work, clone by clone. */
   findings?: readonly CloneFindings[];
+  /** The projects the user set aside: being quiet counts nothing against those. */
+  aside?: readonly Pick<ProjectAside, 'repo' | 'until'>[];
   now: Date;
   timeZone: string;
 }
@@ -74,6 +78,7 @@ export function buildRepoRows({
   commits,
   needs,
   findings = [],
+  aside = [],
   now,
   timeZone,
 }: RepoRowsInput): RepoRow[] {
@@ -82,6 +87,7 @@ export function buildRepoRows({
   const runsBy = group(runs, (run) => run.repo);
   const needsBy = group(needs, (need) => need.repo);
   const secretsBy = secretsByRepo(findings);
+  const asideOf = asideFinder(aside);
 
   const firstWeek = addDays(mondayOf(localDay(now, timeZone)), -(WEEKS - 1) * 7);
   const activityBy = new Map<string, number[]>();
@@ -103,6 +109,7 @@ export function buildRepoRows({
     const top = repoNeeds[0];
     const branch = repo?.defaultBranch ?? null;
     const run = repoRuns.find((entry) => entry.branch === branch && entry.state !== 'none');
+    const away = asideOf(id);
     return {
       id,
       owner: repo?.owner ?? null,
@@ -119,6 +126,7 @@ export function buildRepoRows({
         pullRequests: pullRequestsBy.get(id) ?? [],
         runs: repoRuns,
         secrets: secretsBy.get(id) ?? 0,
+        aside: away !== null,
         now,
       }),
       needs: repoNeeds.length,
@@ -136,6 +144,7 @@ export function buildRepoRows({
       local: localState(here),
       lastActivityAt: latest([repo?.pushedAt ?? null, ...here.map((clone) => clone.lastCommitAt)]),
       stars: repo?.stars ?? 0,
+      aside: away === null ? null : { until: away.until },
     };
   };
 

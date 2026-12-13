@@ -1,16 +1,18 @@
 import type { Health, RepoDetail } from '@repo-pulse/shared';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Pause, Play } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { FeedRow } from '../activity/feed-row';
+import { askSetAside, asideWords } from '../lib/aside';
 import { ApiFailure } from '../lib/api';
 import { useNow } from '../lib/now';
-import { useRepo, useStatus } from '../lib/queries';
+import { useAsideActions, useRepo, useStatus } from '../lib/queries';
 import { DoneLane } from '../overview/done-lane';
 import { MovingLane } from '../overview/moving-lane';
 import { useNeedKeys } from '../overview/need-keys';
 import { NeedsLane } from '../overview/needs-lane';
-import { LinkButton } from '../ui/button';
+import { Button, LinkButton } from '../ui/button';
 import { Glyph } from '../ui/glyph';
+import { Icon } from '../ui/icons';
 import { AgentSessions } from './agent-sessions';
 import { Block, Branches, Clones, Issues, Nothing, Out, People, PullRequests } from './blocks';
 import { CiHistory, CommitWeeks } from './charts';
@@ -50,6 +52,8 @@ function HealthBreakdown({ health }: { health: Health }) {
 
 function Header({ detail }: { detail: RepoDetail }) {
   const { row } = detail;
+  const { resume } = useAsideActions();
+  const project = { repo: row.id, name: row.name };
   const facts = [
     row.relation === 'local' ? 'On this machine only' : row.isPrivate ? 'Private' : 'Public',
     row.isFork && (row.upstream === null ? 'Fork' : `Fork of ${row.upstream}`),
@@ -73,8 +77,17 @@ function Header({ detail }: { detail: RepoDetail }) {
         </h1>
         <p className="mt-1 text-sm text-muted">{facts.join(' · ')}</p>
         {detail.description !== null && <p className="mt-2">{detail.description}</p>}
-        {row.url !== null && (
-          <p className="mt-3">
+        {detail.aside !== null && (
+          <p className="mt-2 flex items-start gap-1.5 text-sm">
+            <Icon icon={Pause} size={14} className="mt-0.5 flex-none text-muted" />
+            <span>
+              <span className="font-medium">{asideWords(detail.aside.until)}:</span>{' '}
+              {detail.aside.reason}
+            </span>
+          </p>
+        )}
+        <p className="mt-3 flex flex-wrap gap-2">
+          {row.url !== null && (
             <LinkButton
               href={row.url}
               target="_blank"
@@ -83,8 +96,22 @@ function Header({ detail }: { detail: RepoDetail }) {
             >
               Open on GitHub
             </LinkButton>
-          </p>
-        )}
+          )}
+          {detail.aside === null ? (
+            <Button
+              icon={Pause}
+              onClick={() => {
+                askSetAside(project);
+              }}
+            >
+              Set aside…
+            </Button>
+          ) : (
+            <Button icon={Play} onClick={() => void resume(project)}>
+              Resume project
+            </Button>
+          )}
+        </p>
       </div>
       <HealthBreakdown health={row.health} />
     </header>
@@ -161,6 +188,7 @@ export function RepoPage() {
           needs={detail.needs}
           selected={selected}
           hidden={detail.hidden}
+          projectAside={detail.aside !== null}
           filtered
           checkedAt={status?.lastSyncAt ?? null}
           now={now}

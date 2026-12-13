@@ -302,4 +302,21 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX agent_marks_by_mission ON agent_marks (mission, at);
     `,
   },
+  {
+    version: 14,
+    name: 'projects the user set aside',
+    sql: `
+      -- A project the user set aside, by its id, with the reason in their
+      -- own words. until is the last day of the break on the user's
+      -- calendar (YYYY-MM-DD). With ends_on_activity 1, the break also ends
+      -- when the user works on the project after since, when they set it.
+      CREATE TABLE project_pauses (
+        repo             TEXT PRIMARY KEY,
+        reason           TEXT NOT NULL,
+        until            TEXT NOT NULL,
+        ends_on_activity INTEGER NOT NULL,
+        since            TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
 ];

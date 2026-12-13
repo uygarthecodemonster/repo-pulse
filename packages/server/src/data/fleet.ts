@@ -6,9 +6,11 @@ import {
   type Mission,
   type MovingItem,
   type NeedItem,
+  type ProjectAside,
   type Repository,
   type TrackedClone,
 } from '@repo-pulse/shared';
+import { asideFinder } from './aside.js';
 import { cloneRepoId } from './needs.js';
 
 export interface FleetInput {
@@ -18,6 +20,8 @@ export interface FleetInput {
   moving: readonly MovingItem[];
   /** Conductor's missions at work (not held, not waiting for the user), while what it said is live; none otherwise. */
   missions?: readonly Pick<Mission, 'repo' | 'budgets'>[];
+  /** The projects the user set aside. */
+  aside?: readonly Pick<ProjectAside, 'repo' | 'reason' | 'until'>[];
   now: Date;
 }
 
@@ -28,6 +32,9 @@ const DAY = 24 * 60 * 60 * 1000;
 /**
  * One tile per repository and per local-only clone, coloured by the most
  * urgent thing in it, and ordered so that the tiles that are lit come first.
+ * A project set aside is drawn as that unless something it still shows
+ * needs the user, even while something moves there: the user chose to
+ * leave it, and the tile says so. It comes last.
  */
 export function buildFleet({
   repos,
@@ -35,6 +42,7 @@ export function buildFleet({
   needs,
   moving,
   missions = [],
+  aside = [],
   now,
 }: FleetInput): FleetTile[] {
   const urgency = new Map<string, NeedItem['urgency']>();
@@ -62,14 +70,18 @@ export function buildFleet({
   for (const clone of clones) seen(cloneRepoId(clone), clone.lastCommitAt);
 
   const cutoff = new Date(now.getTime() - ASLEEP_AFTER_DAYS * DAY).toISOString();
+  const asideOf = asideFinder(aside);
   const tile = (id: string, name: string, isPrivate: boolean): FleetTile => {
+    const away = asideOf(id);
     const state: FleetState =
       urgency.get(id) ??
-      ((movingCount.get(id) ?? 0) > 0
-        ? 'moving'
-        : (lastActive.get(id) ?? '') >= cutoff
-          ? 'quiet'
-          : 'asleep');
+      (away !== null
+        ? 'aside'
+        : (movingCount.get(id) ?? 0) > 0
+          ? 'moving'
+          : (lastActive.get(id) ?? '') >= cutoff
+            ? 'quiet'
+            : 'asleep');
     return {
       repo: id,
       name,
@@ -78,6 +90,7 @@ export function buildFleet({
       moving: movingCount.get(id) ?? 0,
       agents: agentCount.get(id) ?? 0,
       isPrivate,
+      aside: away === null ? null : { reason: away.reason, until: away.until },
     };
   };
 

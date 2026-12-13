@@ -8,11 +8,14 @@ import { listCommits } from '../github/commit-store.js';
 import { listEvents } from '../github/events.js';
 import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
+import { withoutAside } from './aside.js';
 import { addDays, localDay, mondayOf, systemTimeZone } from './calendar.js';
 import { loadLiveConductor } from './conductor.js';
 import { buildDone, buildWeek } from './done.js';
 import { buildFleet } from './fleet.js';
 import { splitHandled } from './handled.js';
+import { projectKey } from './last-activity.js';
+import { loadAside } from './load-aside.js';
 import { buildMoving } from './moving.js';
 import { cachedViewer, loadAgentSessions, loadNeeds } from './load-needs.js';
 import { listCleared } from './need-log.js';
@@ -44,7 +47,9 @@ export function loadOverview(
   const weekStart = new Date(`${addDays(monday, -1)}T00:00:00Z`);
 
   const all = loadNeeds(db, now, timeZone);
-  const { shown, hidden } = splitHandled(all, listItemStates(db), now);
+  // A project set aside shows only what must not wait, and none of what it hides counts as put away.
+  const aside = loadAside(db, now, timeZone, { repos, clones });
+  const { shown, hidden } = splitHandled(withoutAside(all, aside), listItemStates(db), now);
   // Built from every need, so that a snoozed item does not reappear as moving.
   const agents = loadAgentSessions(db, now, clones, repos);
   // Conductor's teams move only while what it said is live; what they finished is history.
@@ -78,8 +83,10 @@ export function loadOverview(
     needs: here(shown),
     moving: here(moving),
     done: doneHere,
-    fleet: buildFleet({ repos, clones, needs: shown, moving, missions: working, now }),
+    fleet: buildFleet({ repos, clones, needs: shown, moving, missions: working, aside, now }),
     week: buildWeek(doneHere, here(listCommits(db, weekStart)), now, timeZone),
     hidden: here(hidden.map((entry) => entry.need)).length,
+    aside:
+      repo === null ? aside : aside.filter((entry) => projectKey(entry.repo) === projectKey(repo)),
   };
 }

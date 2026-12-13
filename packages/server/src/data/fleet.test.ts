@@ -70,6 +70,7 @@ describe('buildFleet', () => {
       moving: 0,
       agents: 0,
       isPrivate: true,
+      aside: null,
     });
     expect(fleet[1]?.isPrivate).toBe(false);
   });
@@ -114,6 +115,7 @@ describe('buildFleet', () => {
         moving: 0,
         agents: 0,
         isPrivate: false,
+        aside: null,
       },
       {
         repo: 'local:/code/scratch',
@@ -123,6 +125,7 @@ describe('buildFleet', () => {
         moving: 0,
         agents: 0,
         isPrivate: true,
+        aside: null,
       },
       {
         repo: 'local:/code/attic',
@@ -132,6 +135,7 @@ describe('buildFleet', () => {
         moving: 0,
         agents: 0,
         isPrivate: true,
+        aside: null,
       },
     ]);
   });
@@ -164,5 +168,28 @@ describe('buildFleet', () => {
       'a/busy': 5,
       'a/idle': 0,
     });
+  });
+
+  it('draws a project set aside as that, after anything it still needs, even while something moves there, and last', () => {
+    const away = (repoId: string) => ({ repo: repoId, reason: 'Later', until: '2026-03-19' });
+    const fleet = buildFleet({
+      repos: [
+        pushed('a/aside', 1),
+        pushed('a/moving', 1),
+        pushed('a/secret', 1),
+        pushed('a/quiet', 1),
+      ],
+      clones: [],
+      needs: [need('a/secret', 'now')],
+      moving: [moving('a/aside'), moving('a/moving')],
+      aside: [away('A/Aside'), away('a/secret')],
+      now: NOW,
+    });
+    expect(fleet.map((tile) => [tile.name, tile.state, tile.aside])).toEqual([
+      ['secret', 'now', { reason: 'Later', until: '2026-03-19' }],
+      ['moving', 'moving', null],
+      ['quiet', 'quiet', null],
+      ['aside', 'aside', { reason: 'Later', until: '2026-03-19' }],
+    ]);
   });
 });

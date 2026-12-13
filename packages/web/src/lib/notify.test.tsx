@@ -144,7 +144,7 @@ describe('useNeedNotifications', () => {
     let needs = [need('a')];
     const calls = fakeServer({
       '/api/v1/settings': { settings: given },
-      '/api/v1/needs': () => ({ needs, hidden: [] }),
+      '/api/v1/needs': () => ({ needs, hidden: [], aside: [] }),
     });
     const { client } = renderPage(<Probe />);
     return {

@@ -81,5 +81,6 @@ export function repoRow(id: string, options: RowOptions = {}): RepoRow {
     lastActivityAt:
       options.lastActivityAt === undefined ? '2026-03-10T10:00:00.000Z' : options.lastActivityAt,
     stars: options.stars ?? 0,
+    aside: null,
   };
 }

@@ -1,3 +1,4 @@
+import type { ProjectAside } from './aside.js';
 import type { CiRun } from './ci.js';
 import type { TrackedClone } from './clone.js';
 import type { FeedEntry } from './feed.js';
@@ -52,6 +53,8 @@ export interface RepoRow {
   local: LocalState | null;
   lastActivityAt: IsoDateTime | null;
   stars: number;
+  /** Until when the user set it aside, or null when they did not. */
+  aside: Pick<ProjectAside, 'until'> | null;
 }
 
 /** `GET /api/v1/repos`: every repository and local-only clone. */
@@ -71,6 +74,8 @@ export interface RepoDetail {
   done: readonly DoneItem[];
   /** How many things here are snoozed or dismissed. */
   hidden: number;
+  /** Why and until when the user set it aside, or null when they did not. */
+  aside: Pick<ProjectAside, 'reason' | 'until'> | null;
   /** The clones of this repository on this machine. */
   clones: readonly TrackedClone[];
   /** Whether preflight is there, and what it found in the uncommitted work of those clones. */

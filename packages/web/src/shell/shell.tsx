@@ -18,6 +18,7 @@ import { Footer } from './footer';
 import { FreshnessMark } from './freshness';
 import { Palette } from './palette';
 import { ShortcutList, useShellKeys, type KeyedView } from './shortcuts';
+import { SetAsideDialog } from './set-aside-dialog';
 import { Toaster } from './toaster';
 
 export type View = KeyedView;
@@ -158,6 +159,7 @@ export function Shell({ views, tools }: ShellProps) {
           setHelp(false);
         }}
       />
+      <SetAsideDialog />
       <Toaster />
     </>
   );

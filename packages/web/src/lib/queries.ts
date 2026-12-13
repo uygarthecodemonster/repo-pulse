@@ -1,20 +1,23 @@
-import type {
-  Agents,
-  FeedKind,
-  FeedList,
-  Meta,
-  NeedItem,
-  NeedsList,
-  Overview,
-  PullList,
-  RepoDetail,
-  RepoList,
-  Settings,
-  Stats,
-  SyncStatus,
-  WeeklyReview,
+import {
+  KEPT_WHEN_ASIDE,
+  type Agents,
+  type FeedKind,
+  type FeedList,
+  type Meta,
+  type NeedItem,
+  type NeedsList,
+  type Overview,
+  type ProjectAside,
+  type PullList,
+  type RepoDetail,
+  type RepoList,
+  type Settings,
+  type Stats,
+  type SyncStatus,
+  type WeeklyReview,
 } from '@repo-pulse/shared';
 import { keepPreviousData, QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { dayWords, type AsideProject } from './aside';
 import { ApiFailure, getJson, postJson } from './api';
 import { showToast } from './toast';
 
@@ -187,6 +190,131 @@ export function useNeedActions(): NeedActions {
       }
     },
   };
+}
+
+/** What the user chose in the dialog that sets a project aside. */
+export interface AsideChoice {
+  reason: string;
+  until: string;
+  endsOnActivity: boolean;
+}
+
+export interface AsideActions {
+  /** Sets a project aside: its needs leave the page, save what must not wait. */
+  setAside: (project: AsideProject, choice: AsideChoice) => Promise<void>;
+  /** Takes a project up again: what it needs comes back. */
+  resume: (project: AsideProject) => Promise<void>;
+}
+
+/**
+ * Why setting a project aside or taking it up again did not take: the
+ * server answered and refused, or it did not answer at all.
+ */
+function asideFailed(error: unknown, name: string, resuming: boolean): string {
+  if (!(error instanceof ApiFailure) || error.status === 0) return SAVE_FAILED;
+  if (resuming && error.status === 404) return `${name} was no longer set aside.`;
+  if (error.status === 404) return `Could not set ${name} aside: repo-pulse does not know it.`;
+  return `Could not set ${name} aside: the reason or the date was not accepted.`;
+}
+
+/** Whether a need stays on the page while its project is set aside. */
+const stays = (repo: string) => (need: NeedItem) =>
+  need.repo !== repo || KEPT_WHEN_ASIDE.includes(need.kind);
+
+/**
+ * Setting a project aside and taking it up again. Like a snooze, it only
+ * changes what this machine shows, it shows at once, and the toast offers
+ * to undo it, so nothing asks for confirmation.
+ */
+export function useAsideActions(): AsideActions {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: DATA });
+
+  /** Changes the cached overview, needs and repository page of one project at once. */
+  const change = (
+    repo: string,
+    entry: ProjectAside | null,
+    lists: { overview: (o: Overview) => Overview; needs: (n: NeedsList) => NeedsList },
+  ) => {
+    client.setQueriesData<Overview>({ queryKey: [...DATA, 'overview'] }, (overview) =>
+      overview === undefined ? overview : lists.overview(overview),
+    );
+    client.setQueriesData<NeedsList>({ queryKey: [...DATA, 'needs'] }, (needs) =>
+      needs === undefined ? needs : lists.needs(needs),
+    );
+    client.setQueriesData<RepoDetail>({ queryKey: [...DATA, 'repo', repo] }, (detail) =>
+      detail === undefined
+        ? detail
+        : {
+            ...detail,
+            needs: entry === null ? detail.needs : detail.needs.filter(stays(repo)),
+            aside: entry === null ? null : { reason: entry.reason, until: entry.until },
+          },
+    );
+  };
+
+  const resume = async (project: AsideProject) => {
+    const others = (aside: readonly ProjectAside[]) =>
+      aside.filter((entry) => entry.repo !== project.repo);
+    change(project.repo, null, {
+      overview: (overview) => ({ ...overview, aside: others(overview.aside) }),
+      needs: (needs) => ({ ...needs, aside: others(needs.aside) }),
+    });
+    try {
+      await postJson('/projects/resume', { repo: project.repo });
+      showToast({ text: `Resumed ${project.name}` });
+    } catch (error) {
+      showToast({ text: asideFailed(error, project.name, true) });
+    }
+    await refresh();
+  };
+
+  const setAside = async (project: AsideProject, choice: AsideChoice) => {
+    const entry: ProjectAside = { repo: project.repo, name: project.name, ...choice };
+    const add = (aside: readonly ProjectAside[]) => [
+      ...aside.filter((item) => item.repo !== project.repo),
+      entry,
+    ];
+    // It leaves the page at once; the server's answer follows.
+    change(project.repo, entry, {
+      overview: (overview) => {
+        const needs = overview.needs.filter(stays(project.repo));
+        const left = needs.filter((need) => need.repo === project.repo).length;
+        return {
+          ...overview,
+          needs,
+          aside: add(overview.aside),
+          fleet: overview.fleet.map((tile) =>
+            tile.repo !== project.repo
+              ? tile
+              : {
+                  ...tile,
+                  state: left > 0 ? tile.state : 'aside',
+                  needs: left,
+                  aside: { reason: choice.reason, until: choice.until },
+                },
+          ),
+        };
+      },
+      needs: (needs) => ({
+        ...needs,
+        needs: needs.needs.filter(stays(project.repo)),
+        aside: add(needs.aside),
+      }),
+    });
+    try {
+      await postJson('/projects/set-aside', { repo: project.repo, ...choice });
+      showToast({
+        text: `Set aside ${project.name} until ${dayWords(choice.until)}`,
+        action: { label: 'Undo', run: () => void resume(project) },
+      });
+    } catch (error) {
+      showToast({ text: asideFailed(error, project.name, false) });
+    }
+    await refresh();
+  };
+
+  return { setAside, resume };
 }
 
 /** The times an item can be snoozed until, from the moment the menu is opened. */

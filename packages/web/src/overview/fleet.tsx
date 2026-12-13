@@ -1,4 +1,6 @@
 import type { FleetState, FleetTile, MovingItem, NeedItem } from '@repo-pulse/shared';
+import { Pause } from 'lucide-react';
+import { dayWords } from '../lib/aside';
 import { cn } from '../lib/cn';
 import { plural } from '../lib/time';
 import { Disc } from '../ui/disc';
@@ -6,7 +8,8 @@ import { Glyph } from '../ui/glyph';
 import { Icon, MOVING_ICON } from '../ui/icons';
 import { isLive } from './moving-lane';
 
-type TileWords = Pick<FleetTile, 'name' | 'state' | 'needs'> & Partial<Pick<FleetTile, 'agents'>>;
+type TileWords = Pick<FleetTile, 'name' | 'state' | 'needs'> &
+  Partial<Pick<FleetTile, 'agents' | 'aside'>>;
 
 /** How many of Conductor's agents are live there, in words, or nothing when none is. */
 const agentWords = ({ agents = 0 }: TileWords) =>
@@ -17,7 +20,7 @@ const agentWords = ({ agents = 0 }: TileWords) =>
  * with several things shows their count, and the words carry on from it.
  */
 export function tileWords(tile: TileWords): string {
-  if (tile.needs < 2) return `, ${STATE_WORD[tile.state]}${agentWords(tile)}`;
+  if (tile.needs < 2) return `, ${stateWords(tile)}${agentWords(tile)}`;
   const state = tile.state === 'later' ? 'things can wait' : `things need you ${tile.state}`;
   return `${state}${agentWords(tile)}`;
 }
@@ -25,6 +28,14 @@ export function tileWords(tile: TileWords): string {
 /** A tile's whole name, as a screen reader says it: what is written on it, then its state in words. */
 export function tileLabel(tile: TileWords): string {
   return `${tile.name}${tile.needs > 1 ? ` ${tile.needs} ` : ''}${tileWords(tile)}`;
+}
+
+/** A tile's state in words: for a project set aside, until when. */
+function stateWords({ state, aside }: TileWords): string {
+  const until = aside?.until;
+  return state === 'aside' && until !== undefined
+    ? `set aside until ${dayWords(until)}`
+    : STATE_WORD[state];
 }
 
 /** What a tile's colour means, in words, for a screen reader and the hover text. */
@@ -35,6 +46,7 @@ export const STATE_WORD: Record<FleetState, string> = {
   moving: 'moving',
   quiet: 'nothing to do',
   asleep: 'quiet for a month',
+  aside: 'set aside',
 };
 
 const TILE: Record<FleetState, string> = {
@@ -45,6 +57,8 @@ const TILE: Record<FleetState, string> = {
   later: 'text-fg shadow-[inset_0_0_0_1px_var(--border-subtle)]',
   quiet: 'text-muted shadow-[inset_0_0_0_1px_var(--border-subtle)]',
   asleep: 'text-muted shadow-[inset_0_0_0_1px_var(--border-subtle)]',
+  // Dimmed, and drawn with a broken edge, so it reads as put away rather than as quiet.
+  aside: 'border border-dashed border-line text-muted',
 };
 
 export interface FleetProps {
@@ -81,7 +95,7 @@ export function Fleet({ tiles, needs, moving, selected, onSelect }: FleetProps) 
             <button
               type="button"
               aria-pressed={pressed}
-              title={`${tile.repo}: ${STATE_WORD[tile.state]}${agentWords(tile)}`}
+              title={`${tile.repo}: ${stateWords(tile)}${agentWords(tile)}${tile.aside === null ? '' : `. ${tile.aside.reason}`}`}
               className={cn(
                 'flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-sm transition-shadow duration-100',
                 'hover:shadow-[inset_0_0_0_1px_var(--border-strong)] aria-pressed:shadow-[inset_0_0_0_2px_var(--fg)]',
@@ -93,6 +107,8 @@ export function Fleet({ tiles, needs, moving, selected, onSelect }: FleetProps) 
             >
               {top !== undefined ? (
                 <Disc urgency={top.urgency} kind={top.kind} size="sm" />
+              ) : tile.state === 'aside' ? (
+                <Icon icon={Pause} size={14} />
               ) : live ? (
                 <Glyph kind="run" />
               ) : flight[0] !== undefined ? (

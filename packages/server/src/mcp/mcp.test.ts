@@ -11,6 +11,7 @@ import { emptyTally } from '../claude/tally.js';
 import { fakeIo, type FakeIo } from '../cli/cli.test-support.js';
 import { attentionItem, mission, seedConductor } from '../conductor/conductor.test-support.js';
 import { databaseFile, openDatabase } from '../db/open.js';
+import { setPause } from '../db/project-pauses.js';
 import { seedDemo } from '../demo/seed.js';
 import { listClones } from '../git/clone-store.js';
 import { writeStatus } from '../preflight/store.js';
@@ -202,6 +203,34 @@ describe('the MCP server', () => {
       link: 'http://127.0.0.1:3000/missions/m-2',
     });
     conductor.close();
+  });
+
+  it('leaves out what a project set aside needs, and never says why it was set aside', async () => {
+    const paused = openDatabase(':memory:');
+    seedDemo(paused, NOW, 'UTC');
+    const reason = 'Waiting for the vendor contract';
+    setPause(
+      paused,
+      { repo: 'tidewater/harbor-web', reason, until: '2026-03-20', endsOnActivity: false },
+      NOW,
+    );
+    const client = await connect({ open: () => ({ db: paused, close: () => undefined }) });
+    const needs = await call(client, 'needs_you', { limit: 100 });
+    expect(list(needs.data['needs']).some((need) => need['repo'] === 'tidewater/harbor-web')).toBe(
+      false,
+    );
+    const answers = [
+      needs,
+      await call(client, 'repo_status', { repo: 'tidewater/harbor-web' }),
+      await call(client, 'list_repos', { limit: 200 }),
+      await call(client, 'weekly_summary'),
+    ];
+    for (const { isError, text } of answers) {
+      expect(isError).toBe(false);
+      expect(text).not.toContain(reason);
+      expect(text).not.toMatch(/set aside/i);
+    }
+    paused.close();
   });
 
   it('list_repos filters by name and by what is going on', async () => {

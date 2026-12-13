@@ -29,6 +29,7 @@ function row(changes: Partial<RepoRow> = {}): RepoRow {
     local: null,
     lastActivityAt: daysAgo(90),
     stars: 0,
+    aside: null,
     ...changes,
   };
 }

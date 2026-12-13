@@ -134,6 +134,18 @@ describe('scoreHealth', () => {
     expect(score({ repo: repo('rowan-vale/atlas-cli', { pushedAt: null }) }).score).toBe(100);
   });
 
+  it('does not score a project the user set aside for being quiet', () => {
+    const aside = score({
+      repo: repo('rowan-vale/atlas-cli', { pushedAt: daysAgo(200) }),
+      aside: true,
+    });
+    expect(aside).toEqual({
+      score: 100,
+      grade: 'good',
+      reasons: [{ signal: 'activity', points: 0, text: 'Nothing wrong found' }],
+    });
+  });
+
   it('scores a clone that has no repository on GitHub from its local state alone', () => {
     const local = clone({
       repoId: null,

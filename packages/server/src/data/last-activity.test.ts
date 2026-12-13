@@ -9,7 +9,7 @@ import { saveClone } from '../git/clone-store.js';
 import { saveCommits } from '../github/commit-store.js';
 import { replaceRepos } from '../github/repo-store.js';
 import { saveWork } from '../github/work-store.js';
-import { loadLastActivity } from './activity.js';
+import { loadLastActivity } from './load-activity.js';
 import { clone, daysAgo, NOW, pr, repo } from './data.test-support.js';
 import {
   activityOf,
@@ -218,6 +218,20 @@ describe('lastActivity', () => {
       what: 'pull-request',
     });
     expect(activity.size).toBe(2);
+  });
+
+  it('dates a pull request the user opened by when they opened it when asked to: a reviewer changes it too', () => {
+    const pullRequests = [pr({ id: 'mine', createdAt: daysAgo(30), updatedAt: daysAgo(3) })];
+    expect(
+      lastActivity(input({ pullRequests }), { ...byStart, pullRequestsBy: 'opened' }).get(
+        'tidewater/harbor-web',
+      ),
+    ).toEqual({ at: daysAgo(30), what: 'pull-request' });
+    expect(
+      lastActivity(input({ pullRequests }), { ...byStart, pullRequestsBy: 'updated' }).get(
+        'tidewater/harbor-web',
+      ),
+    ).toEqual({ at: daysAgo(3), what: 'pull-request' });
   });
 
   it("counts a team's sessions only by its mission's start when asked to, and the user's own still", () => {

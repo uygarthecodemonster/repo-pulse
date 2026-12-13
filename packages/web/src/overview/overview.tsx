@@ -114,6 +114,7 @@ export function OverviewPage() {
           needs={needs}
           selected={selected}
           hidden={shown.hidden}
+          aside={shown.aside}
           filtered={filter !== null}
           checkedAt={status?.lastSyncAt ?? null}
           now={now}

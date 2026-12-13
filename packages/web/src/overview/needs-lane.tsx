@@ -1,10 +1,11 @@
-import type { HandledNeed, NeedItem } from '@repo-pulse/shared';
-import { AlarmClock, Ellipsis, EyeOff, Undo2 } from 'lucide-react';
-import { useState } from 'react';
+import type { HandledNeed, NeedItem, ProjectAside } from '@repo-pulse/shared';
+import { AlarmClock, Ellipsis, EyeOff, Pause, Play, Undo2 } from 'lucide-react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { runAction } from '../lib/actions';
+import { askSetAside, asideWords } from '../lib/aside';
 import { useArrivals } from '../lib/arrivals';
 import { cn } from '../lib/cn';
-import { snoozeChoices, useNeedActions, useNeeds } from '../lib/queries';
+import { snoozeChoices, useAsideActions, useNeedActions, useNeeds } from '../lib/queries';
 import { ageWords, exact, plural } from '../lib/time';
 import { Button, IconButton } from '../ui/button';
 import { Disc, URGENCY_WORD } from '../ui/disc';
@@ -32,8 +33,13 @@ const TAG = {
 
 const RISK = { now: 'text-fail-fg', soon: 'text-warn-fg', later: 'text-fg' } as const;
 
-/** The other things to do with an item, and the ways to put it away. Nothing here asks first: each can be undone. */
-function MoreMenu({ need }: { need: NeedItem }) {
+/**
+ * The other things to do with an item, and the ways to put it away: for a
+ * while, until it changes, or with its whole project. Only setting the
+ * project aside asks something first, the reason and for how long; each
+ * can be undone.
+ */
+function MoreMenu({ need, asideOffered }: { need: NeedItem; asideOffered: boolean }) {
   const { snooze, dismiss } = useNeedActions();
   return (
     <Menu trigger={<IconButton icon={Ellipsis} label={`More for ${need.title}`} />}>
@@ -63,6 +69,16 @@ function MoreMenu({ need }: { need: NeedItem }) {
       <MenuItem icon={EyeOff} onSelect={() => void dismiss(need)}>
         Dismiss until it changes
       </MenuItem>
+      {asideOffered && (
+        <MenuItem
+          icon={Pause}
+          onSelect={() => {
+            askSetAside({ repo: need.repo, name: shortName(need.repo) });
+          }}
+        >
+          Set aside this project…
+        </MenuItem>
+      )}
     </Menu>
   );
 }
@@ -73,10 +89,16 @@ interface ItemProps {
   /** True when it came in while the page was open. */
   fresh: boolean;
   now: Date;
+  /**
+   * False when its project is set aside already, as one of the needs a
+   * break keeps: setting it aside again would replace that break, and
+   * Undo would then end it.
+   */
+  asideOffered: boolean;
 }
 
 /** What cannot wait: the problem with its evidence, what is at stake, and its next step, together. */
-function Card({ need, selected, fresh, now }: ItemProps) {
+function Card({ need, selected, fresh, now, asideOffered }: ItemProps) {
   return (
     <li
       data-need={need.id}
@@ -108,7 +130,7 @@ function Card({ need, selected, fresh, now }: ItemProps) {
             <ActionButton key={action.label} action={action} variant="quiet" />
           ))}
           <span className="ml-auto">
-            <MoreMenu need={need} />
+            <MoreMenu need={need} asideOffered={asideOffered} />
           </span>
         </div>
       </div>
@@ -117,7 +139,7 @@ function Card({ need, selected, fresh, now }: ItemProps) {
 }
 
 /** One thing per row, with its action always in view. */
-function Row({ need, selected, fresh }: ItemProps) {
+function Row({ need, selected, fresh, asideOffered }: ItemProps) {
   return (
     <li
       data-need={need.id}
@@ -138,7 +160,7 @@ function Row({ need, selected, fresh }: ItemProps) {
         </p>
       </div>
       <ActionButton action={need.primary} compact />
-      <MoreMenu need={need} />
+      <MoreMenu need={need} asideOffered={asideOffered} />
     </li>
   );
 }
@@ -152,16 +174,9 @@ function PutAway({ count }: { count: number }) {
     entry.until === null ? 'Dismissed until it changes' : `Snoozed until ${exact(entry.until)}`;
   return (
     <div className="mt-2 px-1 text-sm text-muted">
-      <button
-        type="button"
-        aria-expanded={open}
-        className="cursor-pointer rounded-sm underline decoration-line-strong underline-offset-2 hover:text-fg"
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
+      <Toggle open={open} onToggle={setOpen}>
         {plural(count, 'thing is', 'things are')} snoozed or dismissed
-      </button>
+      </Toggle>
       {open && (
         <ul className="mt-2 grid gap-1">
           {hidden.map((entry) => (
@@ -186,12 +201,90 @@ function PutAway({ count }: { count: number }) {
   );
 }
 
+/** The projects set aside, each with why, until when, and the way to take it up again. */
+function SetAside({ aside, laneId }: { aside: readonly ProjectAside[]; laneId: string }) {
+  const [open, setOpen] = useState(false);
+  const { resume } = useAsideActions();
+  const toggle = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="mt-2 px-1 text-sm text-muted">
+      <Toggle ref={toggle} open={open} onToggle={setOpen}>
+        {plural(aside.length, 'project is', 'projects are')} set aside
+      </Toggle>
+      {open && (
+        <ul className="mt-2 grid gap-1">
+          {aside.map((entry) => (
+            <li
+              key={entry.repo}
+              className="flex items-center gap-3 rounded-lg bg-surface px-3 py-1.5"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-fg">
+                  <span className="mono">{entry.name}</span> {entry.reason}
+                </p>
+                <p className="truncate">
+                  {asideWords(entry.until)}
+                  {entry.endsOnActivity && ', or until you work on it'}
+                </p>
+              </div>
+              <Button
+                icon={Play}
+                aria-label={`Resume project ${entry.name}`}
+                onClick={() => {
+                  // The button leaves with its project, and the list with the last one:
+                  // the keyboard goes to what stays.
+                  const stays = aside.length > 1 ? toggle.current : document.getElementById(laneId);
+                  stays?.focus();
+                  void resume({ repo: entry.repo, name: entry.name });
+                }}
+              >
+                Resume project
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A line of the put-away area that opens to the list it counts. */
+function Toggle({
+  ref,
+  open,
+  onToggle,
+  children,
+}: {
+  ref?: Ref<HTMLButtonElement>;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-expanded={open}
+      className="cursor-pointer rounded-sm underline decoration-line-strong underline-offset-2 hover:text-fg"
+      onClick={() => {
+        onToggle(!open);
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
 export interface NeedsLaneProps {
   needs: readonly NeedItem[];
   /** The id of the item the keyboard is on. */
   selected: string | null;
   /** How many things are snoozed or dismissed. */
   hidden: number;
+  /** The projects set aside, listed under what is put away. */
+  aside?: readonly ProjectAside[];
+  /** True on a project's own page when that project is set aside. */
+  projectAside?: boolean;
   /** True when the page is filtered to one repository. */
   filtered: boolean;
   /** When data was last fetched, for the all-clear line. */
@@ -209,13 +302,21 @@ export function NeedsLane({
   needs,
   selected,
   hidden,
+  aside = [],
+  projectAside = false,
   filtered,
   checkedAt,
   now,
   className,
 }: NeedsLaneProps) {
   const arrived = useArrivals(needs.map((need) => need.id));
-  const putAway = hidden > 0 && <PutAway count={hidden} />;
+  const offered = (repo: string) => !projectAside && !aside.some((entry) => entry.repo === repo);
+  const putAway = (
+    <>
+      {hidden > 0 && <PutAway count={hidden} />}
+      {aside.length > 0 && <SetAside aside={aside} laneId="lane-needs" />}
+    </>
+  );
 
   if (needs.length === 0) {
     return (
@@ -274,6 +375,7 @@ export function NeedsLane({
             selected={need.id === selected}
             fresh={arrived.has(need.id)}
             now={now}
+            asideOffered={offered(need.repo)}
           />
         ))}
       </ul>
@@ -285,6 +387,7 @@ export function NeedsLane({
             selected={need.id === selected}
             fresh={arrived.has(need.id)}
             now={now}
+            asideOffered={offered(need.repo)}
           />
         ))}
       </ul>

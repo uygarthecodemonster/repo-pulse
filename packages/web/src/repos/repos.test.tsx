@@ -72,6 +72,14 @@ describe('the repositories table', () => {
     expect(screen.getByText('4 repositories, 2 with something that needs you')).toBeDefined();
   });
 
+  it('says in the next step until when a repository is set aside', async () => {
+    const aside = { ...repoRow('rowan-vale/homelab'), aside: { until: '2026-03-26' } };
+    fakeServer({ '/api/v1/repos': { repos: [aside] } });
+    page();
+    const [row] = (await screen.findAllByRole('row')).slice(1) as [HTMLElement];
+    expect(within(row).getByText('Set aside until 26 Mar')).toBeDefined();
+  });
+
   it('shows health, activity, counts, CI, the clone and the next step in each row', async () => {
     fakeServer({ '/api/v1/repos': { repos: ROWS } });
     page();

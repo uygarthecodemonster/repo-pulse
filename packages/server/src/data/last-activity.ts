@@ -11,6 +11,8 @@ import { cloneRepoId } from './needs.js';
  * raised as gone quiet on it, so what anyone else does must not count.
  * One thing does, as the plan has it: a pull request the user opened is
  * dated by when it last changed, and a reviewer's comment changes it too.
+ * Where only the user's own act may count, it is dated by when they
+ * opened it instead (see {@link PullRequestsBy}).
  *
  * The other times of last activity (the Repos table, health, the fleet)
  * say how busy a repository is, whoever made it so, and stay as they are.
@@ -33,6 +35,21 @@ export interface LastActivity {
  */
 export type MissionsBy = 'progress' | 'start';
 
+/**
+ * How a pull request the user opened counts: by when it last changed, or
+ * only by when they opened it. A reviewer's comment, a review or a bot's
+ * note changes it too, so a break that ends when the user works on the
+ * project again must not end on that while they wait for a review.
+ */
+export type PullRequestsBy = 'updated' | 'opened';
+
+/** How the work of a team and of a pull request counts; see {@link MissionsBy}. */
+export interface ActivityOptions {
+  missionsBy: MissionsBy;
+  /** By when it last changed unless said. */
+  pullRequestsBy?: PullRequestsBy;
+}
+
 /** Where a session last worked, and when. */
 export interface SessionFolder {
   id: string;
@@ -47,7 +64,7 @@ export interface ActivityInput extends Placing {
   sessions: readonly SessionFolder[];
   /** Conductor's missions, which the user started. */
   missions: readonly Pick<Mission, 'repo' | 'startedAt' | 'endedAt' | 'lastProgressAt'>[];
-  pullRequests: readonly Pick<PullRequest, 'repo' | 'updatedAt' | 'involvement'>[];
+  pullRequests: readonly Pick<PullRequest, 'repo' | 'createdAt' | 'updatedAt' | 'involvement'>[];
 }
 
 /**
@@ -60,14 +77,15 @@ export interface ActivityInput extends Placing {
  *   start, only those with no marks, as a team's agents count then
  *   by when their mission was started;
  * - Conductor's missions, by `missionsBy`;
- * - the pull requests they opened, by when they last changed.
+ * - the pull requests they opened, by when they last changed, or by
+ *   when they were opened when asked to.
  * A project the user never worked on in any of these ways is not in it.
  * When two things happened at the same moment, the first of that list is
  * named.
  */
 export function lastActivity(
   input: ActivityInput,
-  { missionsBy }: { missionsBy: MissionsBy },
+  { missionsBy, pullRequestsBy = 'updated' }: ActivityOptions,
 ): Map<string, LastActivity> {
   const latest = new Map<string, { ms: number; what: ActivityKind }>();
   const note = (repo: string | null, at: string | null, what: ActivityKind) => {
@@ -97,7 +115,8 @@ export function lastActivity(
     note(mission.repo, at, 'mission');
   }
   for (const pr of input.pullRequests) {
-    if (pr.involvement.mine) note(pr.repo, pr.updatedAt, 'pull-request');
+    if (!pr.involvement.mine) continue;
+    note(pr.repo, pullRequestsBy === 'opened' ? pr.createdAt : pr.updatedAt, 'pull-request');
   }
 
   return new Map(
