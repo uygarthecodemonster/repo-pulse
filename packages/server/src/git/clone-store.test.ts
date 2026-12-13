@@ -24,6 +24,7 @@ function clone(changes: Partial<LocalClone> = {}): LocalClone {
     stashes: 0,
     unpushedBranches: [],
     lastCommitAt: '2026-03-08T18:00:00.000Z',
+    ownCommitAt: '2026-03-07T09:30:00.000Z',
     scannedAt: T1,
     ...changes,
   };
@@ -42,6 +43,7 @@ describe('saveClone and listClones', () => {
       ahead: null,
       behind: null,
       lastCommitAt: null,
+      ownCommitAt: null,
     });
     const dirty = clone({
       changed: 3,

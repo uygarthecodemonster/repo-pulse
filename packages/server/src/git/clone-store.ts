@@ -35,9 +35,9 @@ export function saveClone(db: DatabaseSync, clone: LocalClone): TrackedClone {
   db.prepare(
     `INSERT OR REPLACE INTO clones (
        path, name, repo_id, has_remote, branch, upstream, ahead, behind, changed, staged,
-       conflicted, untracked, stashes, unpushed_branches, last_commit_at, scanned_at,
-       dirty_since, unpushed_since
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       conflicted, untracked, stashes, unpushed_branches, last_commit_at, own_commit_at,
+       scanned_at, dirty_since, unpushed_since
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     tracked.path,
     tracked.name,
@@ -54,6 +54,7 @@ export function saveClone(db: DatabaseSync, clone: LocalClone): TrackedClone {
     tracked.stashes,
     JSON.stringify(tracked.unpushedBranches),
     tracked.lastCommitAt,
+    tracked.ownCommitAt,
     tracked.scannedAt,
     tracked.dirtySince,
     tracked.unpushedSince,
@@ -92,6 +93,7 @@ function fromRow(row: Row): TrackedClone {
     stashes: number(row, 'stashes') ?? 0,
     unpushedBranches: JSON.parse(text(row, 'unpushed_branches') ?? '[]') as string[],
     lastCommitAt: text(row, 'last_commit_at'),
+    ownCommitAt: text(row, 'own_commit_at'),
     scannedAt: text(row, 'scanned_at') ?? '',
     dirtySince: text(row, 'dirty_since'),
     unpushedSince: text(row, 'unpushed_since'),

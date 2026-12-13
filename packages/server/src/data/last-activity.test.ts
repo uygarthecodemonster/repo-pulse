@@ -158,6 +158,40 @@ describe('lastActivity', () => {
     );
   });
 
+  it("takes the latest commit a clone's own identity wrote, on whichever branch", () => {
+    const clones = [
+      // Work pushed to a branch with no pull request, while main was pulled since.
+      clone({ lastCommitAt: daysAgo(1), ownCommitAt: daysAgo(9) }),
+      // Kept elsewhere than on GitHub.
+      clone({
+        path: '/code/elsewhere',
+        name: 'elsewhere',
+        repoId: null,
+        hasRemote: true,
+        lastCommitAt: daysAgo(1),
+        ownCommitAt: daysAgo(4),
+      }),
+      // Its commit on the default branch from GitHub is later.
+      clone({
+        path: '/code/tinycron',
+        name: 'tinycron',
+        repoId: 'rowan-vale/tinycron',
+        ownCommitAt: daysAgo(8),
+      }),
+      // No identity set, or none of its commits within the year.
+      clone({ path: '/code/ledger', name: 'ledger', repoId: 'rowan-vale/ledger' }),
+    ];
+    const commits = [{ repo: 'rowan-vale/tinycron', at: daysAgo(2) }];
+    const expected = new Map<string, LastActivity>([
+      ['rowan-vale/tinycron', { at: daysAgo(2), what: 'commit' }],
+      ['rowan-vale/atlas-cli', { at: daysAgo(9), what: 'commit' }],
+      ['local:/code/elsewhere', { at: daysAgo(4), what: 'commit' }],
+    ]);
+    expect(lastActivity(input({ commits, clones }), byProgress)).toEqual(expected);
+    // Committing is the user's own act, so it ends a break that ends on their work too.
+    expect(lastActivity(input({ commits, clones }), byStart)).toEqual(expected);
+  });
+
   it('places sessions by the folder they last worked in, and leaves out the ones in no project', () => {
     const activity = lastActivity(
       input({
@@ -440,6 +474,17 @@ describe('loadLastActivity', () => {
       db,
       clone({ path: '/code/scratch', name: 'scratch', repoId: null, lastCommitAt: null }),
     );
+    // Pulled since, with the user's own work on a branch before that.
+    saveClone(
+      db,
+      clone({
+        path: '/code/quillmark',
+        name: 'quillmark',
+        repoId: 'fernhill-labs/quillmark',
+        lastCommitAt: daysAgo(1),
+        ownCommitAt: daysAgo(12),
+      }),
+    );
     saveSession(db, {
       file: '/claude/projects/x/s-old.jsonl',
       id: 's-old',
@@ -511,6 +556,7 @@ describe('loadLastActivity', () => {
       new Map([
         ['rowan-vale/atlas-cli', { at: daysAgo(6), what: 'commit' }],
         ['local:/code/sketches', { at: daysAgo(30), what: 'commit' }],
+        ['fernhill-labs/quillmark', { at: daysAgo(12), what: 'commit' }],
         ['local:/code/scratch', { at: daysAgo(300), what: 'session' }],
         ['tidewater/harbor-api', { at: daysAgo(4), what: 'session' }],
         ['fernhill-labs/notes-engine', { at: daysAgo(1), what: 'mission' }],

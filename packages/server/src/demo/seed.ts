@@ -613,6 +613,7 @@ export function seedDemo(
     stashes: 0,
     unpushedBranches: [],
     lastCommitAt: ago(DAY),
+    ownCommitAt: null,
     scannedAt: synced,
     ...changes,
   });

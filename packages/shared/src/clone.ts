@@ -31,6 +31,14 @@ export interface LocalClone {
   unpushedBranches: string[];
   /** When the checked-out commit was made, or null in a repository with no commits. */
   lastCommitAt: IsoDateTime | null;
+  /**
+   * When the clone's own git identity (its `user.email`) last authored a
+   * commit, on any of its branches or remote-tracking branches, within a
+   * year and a week, by when it was written. Null when no identity is set,
+   * or it made none. Kept from the last scan when it cannot be read. The
+   * address itself is never kept.
+   */
+  ownCommitAt: IsoDateTime | null;
   /** When this state was read. */
   scannedAt: IsoDateTime;
 }

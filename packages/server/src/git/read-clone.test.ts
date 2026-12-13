@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readClone } from './read-clone.js';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { WINDOWS } from '../sync/tasks.js';
+import { OWN_COMMIT_DAYS, readClone } from './read-clone.js';
 import { GitError } from './run.js';
 import { TempRepos } from './temp-repo.test-support.js';
 
@@ -9,8 +10,13 @@ describe('readClone', () => {
   let repos: TempRepos;
   beforeAll(() => {
     repos = new TempRepos();
+    // A global config of the tests' own, empty but for where one test sets an identity in it.
+    vi.stubEnv('GIT_CONFIG_GLOBAL', repos.globalConfig);
   });
-  afterAll(() => repos.remove());
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    await repos.remove();
+  });
 
   /** A clone with a bare repository as its `origin`, with `main` pushed and tracked. */
   function withRemote(name: string): string {
@@ -41,6 +47,8 @@ describe('readClone', () => {
       stashes: 0,
       unpushedBranches: [],
       lastCommitAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.000Z$/) as string,
+      // No identity is set for it.
+      ownCommitAt: null,
       scannedAt: '2026-03-09T10:00:00.000Z',
     });
   });
@@ -145,6 +153,7 @@ describe('readClone', () => {
     expect(await readClone(dir)).toMatchObject({
       branch: 'main',
       lastCommitAt: null,
+      ownCommitAt: null,
       untracked: 1,
       unpushedBranches: [],
     });
@@ -192,6 +201,155 @@ describe('readClone', () => {
       changed: 1,
     });
     expect(await readClone(dir)).toMatchObject({ branch: 'main', changed: 0 });
+  });
+
+  describe("when the clone's own identity last committed", () => {
+    const now = new Date('2026-03-09T10:00:00.000Z');
+    const ash = (at: string) => ({ email: 'ash@example.invalid', at });
+
+    it('takes the latest on any branch, pushed or not, and on the remote', async () => {
+      const dir = withRemote('own-work');
+      // Set for this clone only, and spelled as people type it.
+      repos.git(dir, 'config', 'user.email', 'Ash@Example.invalid');
+      // A branch pushed for weeks, with no pull request: the work that counted nowhere before.
+      repos.git(dir, 'checkout', '--quiet', '-b', 'feat/pushed');
+      repos.commitAs(dir, 'pushed.txt', 'Pushed', ash('2026-03-02T09:00:00+01:00'));
+      repos.git(dir, 'push', '--quiet', '--set-upstream', 'origin', 'feat/pushed');
+      repos.git(dir, 'checkout', '--quiet', 'main');
+      repos.git(dir, 'checkout', '--quiet', '-b', 'feat/older');
+      repos.commitAs(dir, 'older.txt', 'Older', ash('2026-02-20T09:00:00Z'));
+      // A Conductor team's branch: its agents commit as the user, and it counts by its mission.
+      repos.git(dir, 'checkout', '--quiet', '-b', 'conductor/m-7f3a/team');
+      repos.commitAs(dir, 'team.txt', 'Team', ash('2026-03-07T12:00:00Z'));
+      repos.git(dir, 'checkout', '--quiet', 'main');
+      // Someone else's later commit, and the tester's from the clone's start, are not the user's.
+      repos.commitAs(dir, 'theirs.txt', 'Theirs', {
+        email: 'kit@example.invalid',
+        at: '2026-03-08T12:00:00Z',
+      });
+
+      expect(await readClone(dir, now)).toMatchObject({
+        branch: 'main',
+        ownCommitAt: '2026-03-02T08:00:00.000Z',
+      });
+
+      // Pushed from another machine, and here only as a remote-tracking branch once fetched.
+      const other = path.join(repos.root, 'own-work-other');
+      repos.git(repos.root, 'clone', '--quiet', path.join(repos.root, 'own-work.git'), other);
+      repos.git(other, 'checkout', '--quiet', '-b', 'feat/elsewhere');
+      repos.commitAs(other, 'elsewhere.txt', 'Elsewhere', ash('2026-03-05T16:30:00Z'));
+      repos.git(other, 'push', '--quiet', 'origin', 'feat/elsewhere');
+      repos.git(dir, 'fetch', '--quiet');
+      expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: '2026-03-05T16:30:00.000Z' });
+    });
+
+    it('looks back as far as the cache keeps commits, and no further', async () => {
+      expect(OWN_COMMIT_DAYS).toBe(WINDOWS.commitDays);
+      const dir = repos.init('own-long-ago');
+      repos.git(dir, 'config', 'user.email', 'ash@example.invalid');
+      repos.commitAs(dir, 'old.txt', 'Old', ash('2025-03-01T10:00:00Z'));
+      expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: null });
+      repos.commitAs(dir, 'recent.txt', 'Recent', ash('2025-03-03T10:00:00Z'));
+      expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: '2025-03-03T10:00:00.000Z' });
+    });
+
+    it('matches the address as it is, whole', async () => {
+      // Every commit here is the tester's, sam@example.invalid.
+      const dir = repos.init('own-address');
+      const ownAs = async (email: string) => {
+        repos.git(dir, 'config', 'user.email', email);
+        return (await readClone(dir)).ownCommitAt;
+      };
+      // As a pattern, the dot would match the "a" of the tester's address.
+      expect(await ownAs('s.m@example.invalid')).toBeNull();
+      // Part of the tester's address is not an address.
+      expect(await ownAs('am@example.invalid')).toBeNull();
+      expect(await ownAs('SAM@example.invalid')).toEqual(expect.any(String));
+    });
+
+    it('knows none without an identity', async () => {
+      const dir = repos.init('no-identity');
+      repos.commitAs(dir, 'mine.txt', 'Mine', ash('2026-03-08T10:00:00Z'));
+      expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: null });
+    });
+
+    it('takes the identity from the global config when the clone has none', async () => {
+      const dir = repos.init('global-identity');
+      repos.commitAs(dir, 'mine.txt', 'Mine', ash('2026-03-08T10:00:00Z'));
+      repos.git(dir, 'config', '--file', repos.globalConfig, 'user.email', 'ash@example.invalid');
+      try {
+        expect(await readClone(dir, now)).toMatchObject({
+          ownCommitAt: '2026-03-08T10:00:00.000Z',
+        });
+      } finally {
+        repos.git(dir, 'config', '--file', repos.globalConfig, '--unset', 'user.email');
+      }
+    });
+
+    it('dates by when the work was written, even when it was rebased later', async () => {
+      const dir = repos.init('own-rebased');
+      repos.git(dir, 'config', 'user.email', 'ash@example.invalid');
+      repos.git(dir, 'checkout', '--quiet', '-b', 'feat/newer');
+      repos.commitAs(dir, 'newer.txt', 'Newer', ash('2026-03-05T10:00:00Z'));
+      repos.git(dir, 'checkout', '--quiet', 'main');
+      // Written a month before, and rebased since: it is listed first, by its newer commit date.
+      repos.git(dir, 'checkout', '--quiet', '-b', 'feat/rebased');
+      repos.commitAs(dir, 'rebased.txt', 'Rebased', {
+        ...ash('2026-02-01T10:00:00Z'),
+        committedAt: '2026-03-08T10:00:00Z',
+      });
+      // Written well over a year ago and rebased this week: outside the window, as it was written.
+      repos.commitAs(dir, 'ancient.txt', 'Ancient', {
+        ...ash('2024-11-01T10:00:00Z'),
+        committedAt: '2026-03-08T11:00:00Z',
+      });
+      expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: '2026-03-05T10:00:00.000Z' });
+    });
+
+    it("leaves out a Conductor team's branch, checked out or fetched, but not a detached HEAD", async () => {
+      const dir = withRemote('own-team');
+      repos.git(dir, 'config', 'user.email', 'ash@example.invalid');
+      repos.commitAs(dir, 'mine.txt', 'Mine', ash('2026-03-01T10:00:00Z'));
+      // A team's branch pushed from Conductor's worktree, and here once fetched.
+      const other = path.join(repos.root, 'own-team-other');
+      repos.git(repos.root, 'clone', '--quiet', path.join(repos.root, 'own-team.git'), other);
+      repos.git(other, 'checkout', '--quiet', '-b', 'conductor/m-2c9d/team');
+      repos.commitAs(other, 'pushed.txt', 'Pushed', ash('2026-03-06T10:00:00Z'));
+      repos.git(other, 'push', '--quiet', 'origin', 'conductor/m-2c9d/team');
+      repos.git(dir, 'fetch', '--quiet');
+      // The user looks over a finished team's work on its branch.
+      repos.git(dir, 'checkout', '--quiet', '-b', 'conductor/m-7f3a/team');
+      repos.commitAs(dir, 'team.txt', 'Team', ash('2026-03-07T10:00:00Z'));
+      expect(await readClone(dir, now)).toMatchObject({
+        branch: 'conductor/m-7f3a/team',
+        ownCommitAt: '2026-03-01T10:00:00.000Z',
+      });
+
+      // A commit on no branch at all is the user's own.
+      repos.git(dir, 'checkout', '--quiet', '--detach', 'main');
+      repos.commitAs(dir, 'loose.txt', 'Loose', ash('2026-03-08T10:00:00Z'));
+      expect(await readClone(dir, now)).toMatchObject({
+        branch: null,
+        ownCommitAt: '2026-03-08T10:00:00.000Z',
+      });
+    });
+
+    it('keeps what the last scan found when the log fails, and reads the rest', async () => {
+      const dir = repos.init('own-broken');
+      repos.git(dir, 'config', 'user.email', 'ash@example.invalid');
+      repos.commitAs(dir, 'mine.txt', 'Mine', ash('2026-03-08T10:00:00Z'));
+      repos.write(dir, 'draft.txt', 'draft\n');
+      // A remote-tracking branch that names a commit this clone does not have: only that log fails.
+      repos.write(dir, '.git/refs/remotes/origin/broken', `${'1'.repeat(40)}\n`);
+      const known = '2026-02-14T09:00:00.000Z';
+      expect(await readClone(dir, now, known)).toMatchObject({
+        branch: 'main',
+        untracked: 1,
+        lastCommitAt: '2026-03-08T10:00:00.000Z',
+        ownCommitAt: known,
+      });
+      expect(await readClone(dir, now)).toMatchObject({ untracked: 1, ownCommitAt: null });
+    });
   });
 
   it('rejects a folder that is not a repository', async () => {

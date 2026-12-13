@@ -37,15 +37,18 @@ export async function refreshClones(
   { roots, maxDepth, skip = [], now = () => new Date(), concurrency = 4 }: RefreshOptions,
 ): Promise<RefreshResult> {
   const { clones: found, missingRoots } = await scanForClones(roots, maxDepth, skip);
-  const before = new Map(listClones(db).map((clone) => [clone.path, fingerprint(clone)]));
+  const before = new Map(listClones(db).map((clone) => [clone.path, clone]));
   const result: RefreshResult = { total: 0, changed: [], removed: 0, failed: [], missingRoots };
 
   const queue = [...found];
   const worker = async () => {
     for (let dir = queue.shift(); dir !== undefined; dir = queue.shift()) {
       try {
-        const saved = saveClone(db, await readClone(dir, now()));
-        if (before.get(dir) !== fingerprint(saved)) result.changed.push(dir);
+        const known = before.get(dir);
+        const saved = saveClone(db, await readClone(dir, now(), known?.ownCommitAt ?? null));
+        if (known === undefined || fingerprint(known) !== fingerprint(saved)) {
+          result.changed.push(dir);
+        }
       } catch (error) {
         if (!(error instanceof GitError)) throw error;
         result.failed.push({ path: dir, failure: error.failure });

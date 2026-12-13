@@ -346,10 +346,19 @@ work there stopped long enough ago: 21 days by default
 - **Your own work only**: your commits, your agent sessions placed in the
   project, Conductor's missions there, and your own pull requests. A push to
   GitHub does not count, because bots and other people push too.
+- Your commits are those on GitHub's default branches, and, in each local
+  clone, the latest one that its git identity (`user.email`) wrote on any of
+  its branches or remote-tracking branches, pushed or not. So a feature
+  branch you push for weeks without a pull request counts. A commit is
+  dated by when it was written, so a rebase does not move it. Conductor's
+  team branches (`conductor/…`) are left out, even when you check one out
+  to look over a team's work: their agents commit as you, and a team
+  counts by its mission. Once you merge a team's branch into one of yours,
+  its commits count. Without a `user.email`, a clone counts only as below.
 - A local clone's checked-out commit counts only when the clone has no
   remote, or when that commit is not on the remote yet. A pull would move it
-  otherwise. So a clone of a GitLab or Bitbucket repository counts only
-  through its sessions.
+  otherwise. So a clone of a GitLab or Bitbucket repository with no
+  `user.email` counts only through its sessions.
 - A pull request of yours is dated by when it last changed. A reviewer's
   comment changes it too, so it starts a new quiet spell. That is a choice:
   a pull request that others work on is not a project you left.

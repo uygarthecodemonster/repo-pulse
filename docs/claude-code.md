@@ -59,7 +59,7 @@ running something long, or gone, and the transcript cannot tell which. Install t
 A commit of yours is marked as likely agent-made when a session in the same repository ran
 `git commit` just before it, or was active when it was made. It is an estimate and is labelled as
 one: you can commit by hand while an agent works next to you. Only commits on default branches are
-counted, as everywhere in repo-pulse.
+counted, as in every count of commits in repo-pulse.
 
 ### Limitations
 

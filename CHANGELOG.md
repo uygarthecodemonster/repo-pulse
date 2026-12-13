@@ -33,7 +33,9 @@ follow [Semantic Versioning](https://semver.org).
 
 - **Gone quiet**: a project where your own work stopped 21 days ago is
   raised once, at the lowest urgency. Set the days with
-  `neglect.quiet_days`, or per project with `neglect.projects`.
+  `neglect.quiet_days`, or per project with `neglect.projects`. Your
+  commits on any branch of a local clone count, by its `user.email`, so a
+  branch you push without a pull request keeps a project from going quiet.
 - **Set aside**: leave a project alone until a date, with a reason. Its
   needs are put away, except those that must not wait, and its tile is
   dimmed. It can end early when you work on it again.

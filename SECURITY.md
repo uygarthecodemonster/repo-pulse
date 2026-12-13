@@ -138,6 +138,9 @@ route is not covered by repo-pulse's tests the way the `gh` one is.
   behind. It never prompts, and it is stopped after ten seconds.
 - The address of a remote may hold a user name and a token. It is read to
   find the repository's owner and name, and is never stored.
+- Your git identity's email address (`user.email`) is read to find when
+  you last committed on any branch, and is never stored: only that date
+  is. It is matched as fixed text, never as a pattern.
 - `preflight` is run by repo-pulse the same way: `preflight check --all
 --format json`, which reads. The matched text of a finding (which may be
   the secret itself) is never stored: only the rule, the file and the line.
@@ -161,8 +164,8 @@ the feed, counts for your local clones, and metadata of agent sessions.
 
 - **Never a token**, of GitHub, of Telegram or of Conductor.
 - For your commits: when, where and how many lines. **No commit messages.**
-- For your clones: counts and branch names. **No file names, no remote
-  address.**
+- For your clones: counts, branch names and when you last committed
+  there. **No file names, no remote address, no email address.**
 - From Conductor: ids, names, states, numbers, times, links and titles
   built from fixed wording, each text cleaned on the way in. **No prompt,
   question, report or output.** Agents' short names, which a lead

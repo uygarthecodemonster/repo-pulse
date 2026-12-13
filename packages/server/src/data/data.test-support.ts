@@ -125,6 +125,7 @@ export function clone(changes: Partial<TrackedClone> = {}): TrackedClone {
     stashes: 0,
     unpushedBranches: [],
     lastCommitAt: daysAgo(2),
+    ownCommitAt: null,
     scannedAt: NOW.toISOString(),
     dirtySince: null,
     unpushedSince: null,

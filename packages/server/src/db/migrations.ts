@@ -319,4 +319,15 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 15,
+    name: "when a clone's own identity last committed",
+    sql: `
+      -- When the clone's own git identity last authored a commit on any
+      -- branch, so that work pushed to a branch counts as the user's. The
+      -- time only: never the address it was matched by. Null until the
+      -- next scan reads it.
+      ALTER TABLE clones ADD COLUMN own_commit_at TEXT;
+    `,
+  },
 ];

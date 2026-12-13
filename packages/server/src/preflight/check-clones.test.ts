@@ -25,6 +25,7 @@ const clone = (name: string, changes: Partial<LocalClone> = {}): LocalClone => (
   stashes: 0,
   unpushedBranches: [],
   lastCommitAt: null,
+  ownCommitAt: null,
   scannedAt: new Date(START).toISOString(),
   ...changes,
 });

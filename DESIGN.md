@@ -383,10 +383,16 @@ when **you** last worked there. One pure function (`data/last-activity.ts`)
 answers it, from your own work only:
 
 - your commits on default branches;
+- the latest commit a clone's own git identity (`user.email`) wrote on any
+  of its branches or remote-tracking branches, dated by when it was
+  written, so a branch you push for weeks without a pull request counts;
+  Conductor's team branches (`conductor/…`) are left out until they are
+  merged into one of yours, even when checked out, since their agents
+  commit as you;
 - the checked-out commit of a clone, but only of a clone with no remote or
   when that commit is not on the remote yet, since a pull moves it
-  otherwise (so a clone of a GitLab or Bitbucket repository counts only
-  through its sessions);
+  otherwise (so a clone of a GitLab or Bitbucket repository with no
+  `user.email` counts only through its sessions);
 - your agent sessions, placed in a project by their Conductor marks first,
   then by their folder;
 - Conductor's missions there;
@@ -419,8 +425,20 @@ git status --porcelain=v2 --branch -z
 git for-each-ref refs/heads        (branch, upstream, ahead and behind)
 git stash list
 git config --get-regexp ^remote\..*\.url$
+git config --get user.email
 git log -1 --format=%cI
+git log --fixed-strings --regexp-ignore-case --author=<address> --since=<372 days ago>
+        --format=%at --exclude=conductor/* --branches --exclude=*/conductor/* --remotes
+        [HEAD, when detached] --
 ```
+
+The last one finds your own latest commit on any branch, for when you last
+worked on a project (see above). The address is matched as fixed text,
+whole, and is never stored: only the date is. Git limits and orders by
+commit date, and a rebase keeps the author date, so every match is listed
+and the latest author date within the window is taken. When this command
+fails or is too slow, the date from the last scan is kept and the rest of
+the clone is read as usual.
 
 - **Why a subprocess and not a library.** `git` is the only implementation
   that is right about every repository on every platform: worktrees,
@@ -655,7 +673,8 @@ What was given up, on purpose or for now:
   you wrote them, reviewed them, are asked to review them, are assigned or
   are mentioned. The page is about what needs you, not a mirror of GitHub.
 - **Commits on default branches only**, and only your own. Work on a
-  branch counts when it is merged.
+  branch counts when it is merged. (When you last worked on a project also
+  looks at the branches of your clones, by date only.)
 - **CI and events for at most 40 active repositories.**
 - **Settings are read from a file**, not edited on the page. The Settings
   page shows them. A page that writes configuration would need a write

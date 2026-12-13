@@ -160,6 +160,7 @@ export function clone(changes: Partial<TrackedClone> = {}): TrackedClone {
     stashes: 0,
     unpushedBranches: [],
     lastCommitAt: AT,
+    ownCommitAt: null,
     scannedAt: AT,
     dirtySince: null,
     unpushedSince: null,

@@ -20,6 +20,12 @@ export default defineConfig({
     css: { include: [/tokens\.css/] },
     // Tests that start git take seconds, not milliseconds, on a busy Windows machine.
     testTimeout: 30_000,
+    // The product's git reads the user's identity and settings from config. In tests it reads none
+    // of the machine's: git takes a global file that does not exist as an empty one.
+    env: {
+      GIT_CONFIG_GLOBAL: fileURLToPath(new URL('./node_modules/.no-gitconfig', import.meta.url)),
+      GIT_CONFIG_NOSYSTEM: '1',
+    },
     coverage: {
       provider: 'v8',
       include: ['packages/shared/src/**/*.ts', 'packages/server/src/**/*.ts'],

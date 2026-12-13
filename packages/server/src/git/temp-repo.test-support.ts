@@ -11,14 +11,20 @@ import path from 'node:path';
  */
 export class TempRepos {
   readonly root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'repo-pulse-git-')));
+  /**
+   * An empty file that stands in for the user's global git config, for the
+   * tests' own git. A test of what the product's git reads from the global
+   * config points `GIT_CONFIG_GLOBAL` at it and writes there; every other
+   * test runs with a global config that does not exist (vitest.config.ts).
+   */
+  readonly globalConfig = path.join(this.root, 'empty.gitconfig');
   private readonly env: NodeJS.ProcessEnv;
 
   constructor() {
-    const emptyConfig = path.join(this.root, 'empty.gitconfig');
-    writeFileSync(emptyConfig, '');
+    writeFileSync(this.globalConfig, '');
     this.env = {
       ...process.env,
-      GIT_CONFIG_GLOBAL: emptyConfig,
+      GIT_CONFIG_GLOBAL: this.globalConfig,
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_AUTHOR_NAME: 'Sam Tester',
       GIT_AUTHOR_EMAIL: 'sam@example.invalid',
@@ -29,7 +35,15 @@ export class TempRepos {
 
   /** Runs any git command in a folder under the root. This is the tests' own git, not the product's. */
   git(dir: string, ...args: string[]): string {
-    return execFileSync('git', args, { cwd: dir, env: this.env, encoding: 'utf8' }).trim();
+    return this.gitWith({}, dir, args);
+  }
+
+  private gitWith(env: NodeJS.ProcessEnv, dir: string, args: readonly string[]): string {
+    return execFileSync('git', args, {
+      cwd: dir,
+      env: { ...this.env, ...env },
+      encoding: 'utf8',
+    }).trim();
   }
 
   /** Creates a repository with one commit on `main`. */
@@ -61,6 +75,31 @@ export class TempRepos {
     this.write(dir, file, text);
     this.git(dir, 'add', '--', file);
     this.git(dir, 'commit', '--quiet', '-m', message);
+  }
+
+  /**
+   * Commits as someone with this address, written at this moment (an ISO
+   * time with its zone) and committed then too, or at `committedAt` as a
+   * rebase or an amend would, instead of as the invented tester now.
+   */
+  commitAs(
+    dir: string,
+    file: string,
+    message: string,
+    by: { email: string; at: string; committedAt?: string },
+  ): void {
+    this.write(dir, file, `${message}\n`);
+    this.git(dir, 'add', '--', file);
+    this.gitWith(
+      {
+        GIT_AUTHOR_NAME: 'Someone Invented',
+        GIT_AUTHOR_EMAIL: by.email,
+        GIT_AUTHOR_DATE: by.at,
+        GIT_COMMITTER_DATE: by.committedAt ?? by.at,
+      },
+      dir,
+      ['commit', '--quiet', '-m', message],
+    );
   }
 
   /**

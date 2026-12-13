@@ -68,6 +68,28 @@ describe('refreshClones', () => {
     }
   });
 
+  it('keeps when the user last committed when only that cannot be read', async () => {
+    const db = openDatabase(':memory:');
+    const dir = repos.init('own/clone');
+    repos.git(dir, 'config', 'user.email', 'ash@example.invalid');
+    repos.commitAs(dir, 'mine.txt', 'Mine', {
+      email: 'ash@example.invalid',
+      at: '2026-03-08T10:00:00Z',
+    });
+    const own = {
+      roots: [path.join(repos.root, 'own')],
+      maxDepth: 2,
+      now: () => new Date('2026-03-09T10:00:00.000Z'),
+    };
+    await refreshClones(db, own);
+    expect(listClones(db)).toMatchObject([{ ownCommitAt: '2026-03-08T10:00:00.000Z' }]);
+
+    // A remote-tracking branch that names a commit the clone does not have fails that log alone.
+    repos.write(dir, '.git/refs/remotes/origin/broken', `${'1'.repeat(40)}\n`);
+    expect(await refreshClones(db, own)).toMatchObject({ changed: [], failed: [] });
+    expect(listClones(db)).toMatchObject([{ ownCommitAt: '2026-03-08T10:00:00.000Z' }]);
+  });
+
   it('forgets a clone that is no longer on disk', async () => {
     const db = openDatabase(':memory:');
     await refreshClones(db, options());

@@ -7,8 +7,11 @@ import { cloneRepoId } from './needs.js';
  * A push to GitHub is not that: bots and other people push too, and a
  * project the user left would look busy for every update a bot made. Nor
  * is the commit a clone with a remote has checked out, which moves with
- * every pull, unless it is not on the remote yet. Setting a project aside ends on this, and a project is
- * raised as gone quiet on it, so what anyone else does must not count.
+ * every pull, unless it is not on the remote yet. A commit the clone's own
+ * git identity wrote is, on whichever branch it is: work pushed to a
+ * branch with no pull request yet is the user's too. Setting a project
+ * aside ends on this, and a project is raised as gone quiet on it, so
+ * what anyone else does must not count.
  * One thing does, as the plan has it: a pull request the user opened is
  * dated by when it last changed, and a reviewer's comment changes it too.
  * Where only the user's own act may count, it is dated by when they
@@ -87,8 +90,10 @@ function checkedOutIsOwn(
 /**
  * What the user last did in each project, by its id (`owner/name`, or
  * `local:<path>` for a clone with no GitHub repository):
- * - their commits, and the commit a clone has checked out when no one
- *   else can have made it (see {@link checkedOutIsOwn});
+ * - their commits: those on GitHub's default branches, the latest one a
+ *   clone's own identity wrote on any of its branches, and the commit a
+ *   clone has checked out when no one else can have made it (see
+ *   {@link checkedOutIsOwn});
  * - their agent sessions, placed by Conductor's marks where they have
  *   them, else by the folder they last worked in; with missions by
  *   start, only those with no marks, as a team's agents count then
@@ -115,7 +120,9 @@ export function lastActivity(
 
   for (const commit of input.commits) note(commit.repo, commit.at, 'commit');
   for (const clone of input.clones) {
-    if (checkedOutIsOwn(clone)) note(cloneRepoId(clone), clone.lastCommitAt, 'commit');
+    const repo = cloneRepoId(clone);
+    if (checkedOutIsOwn(clone)) note(repo, clone.lastCommitAt, 'commit');
+    note(repo, clone.ownCommitAt, 'commit');
   }
   const placeOf = sessionPlacer(input);
   for (const { id, cwd, lastAt } of input.sessions) {
