@@ -1,6 +1,6 @@
 {
   "name": "@repo-pulse/web",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "The repo-pulse dashboard: the page the local server serves",
