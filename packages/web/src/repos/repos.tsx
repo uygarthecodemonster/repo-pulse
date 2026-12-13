@@ -178,7 +178,10 @@ function Message({ children }: { children: ReactNode }) {
 export function ReposPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const view = readView(params);
+  // The address follows what is typed a moment later, so while the field has the keyboard, the field is the truth.
+  const [typed, setTyped] = useState<string | null>(null);
+  const inAddress = readView(params);
+  const view = typed === null ? inAddress : { ...inAddress, text: typed };
   const repos = useRepos();
   const now = useNow();
   const input = useRef<HTMLInputElement>(null);
@@ -244,7 +247,11 @@ export function ReposPage() {
               placeholder="Filter by name or language"
               className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
               onChange={(event) => {
+                setTyped(event.target.value);
                 set({ ...view, text: event.target.value });
+              }}
+              onBlur={() => {
+                setTyped(null);
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') event.currentTarget.blur();

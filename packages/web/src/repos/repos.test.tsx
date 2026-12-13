@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { RepoRow } from '@repo-pulse/shared';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes, useLocation } from 'react-router';
+import { Link, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeServer, fireEvent, renderPage, screen, waitFor, within } from '../test/render';
 import { repoPath } from './marks';
@@ -29,7 +29,12 @@ const ROWS: RepoRow[] = [
 /** Shows where the page is, so a test can read the address. */
 function Address() {
   const location = useLocation();
-  return <p data-testid="address">{location.pathname + location.search}</p>;
+  return (
+    <>
+      <p data-testid="address">{location.pathname + location.search}</p>
+      <Link to="/repos?q=forge">A filter from elsewhere</Link>
+    </>
+  );
 }
 const page = (at = '/repos') =>
   renderPage(
@@ -121,6 +126,30 @@ describe('the repositories table', () => {
       'true',
     );
     expect(address()).toBe('/repos?q=rowan&dirty=1');
+  });
+
+  it('keeps every letter typed in a hurry, and follows the address again once the field is left', async () => {
+    fakeServer({ '/api/v1/repos': { repos: ROWS } });
+    page();
+    await screen.findByRole('table');
+    const field = screen.getByRole<HTMLInputElement>('searchbox', {
+      name: 'Filter by name or language',
+    });
+    // No pause between the keys: the address is behind the field, and the field must not wait for it.
+    const hurried = userEvent.setup({ delay: null });
+    await hurried.type(field, 'tinycron');
+    expect(field.value).toBe('tinycron');
+    expect(shown()).toEqual(['rowan-vale/tinycron']);
+    await waitFor(() => {
+      expect(address()).toBe('/repos?q=tinycron');
+    });
+
+    // The field has lost the keyboard: what the address says is what it shows.
+    await hurried.click(screen.getByRole('link', { name: 'A filter from elsewhere' }));
+    await waitFor(() => {
+      expect(field.value).toBe('forge');
+    });
+    expect(shown()).toEqual(['rowan-vale/pixel-forge']);
   });
 
   it('starts from the address', async () => {
