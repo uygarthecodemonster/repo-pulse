@@ -358,7 +358,12 @@ The default `scan.roots` are `~/projects`, `~/code`, `~/src`, `~/dev`,
 Conductor is not read. `conductor.home` must not hold a scan root, since
 nothing in it is scanned: the configuration is refused if it does. A
 `local:` folder in `neglect.projects` is a full path or starts with `~`,
-like the other folders, and each project is listed once.
+like the other folders, and each project is listed once. A project named
+there is watched however long it has been quiet, but only while the cache
+still holds your last work there: your commits and agent sessions are kept
+for about a year (372 days), though an open pull request of yours, a
+Conductor mission or a commit on no remote yet can date it for longer. See
+[Gone quiet, and set aside](docs/conductor.md#gone-quiet-and-set-aside).
 
 There is no setting for a token, on purpose. A configuration file that holds
 one is refused.

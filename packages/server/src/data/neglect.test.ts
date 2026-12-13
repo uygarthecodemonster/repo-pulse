@@ -2,6 +2,7 @@ import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import { CONDUCTOR_URL } from '../conductor/conductor.test-support.js';
 import { needRef } from '../conductor/send-a-team.js';
+import { WINDOWS } from '../sync/tasks.js';
 import { clone, daysAgo, NOW, pr, repo, VIEWER } from './data.test-support.js';
 import type { ActivityKind, LastActivity } from './last-activity.js';
 import { quietFor, quietNeeds, WATCHED_DAYS, type QuietContext } from './neglect.js';
@@ -157,19 +158,30 @@ describe('which projects are watched', () => {
     ).toEqual([`project-quiet:${NOTES}`]);
   });
 
-  it('watches only what the user worked on in the last year, unless they named it', () => {
+  it('watches only what the user worked on in the last year, or named while their last work is kept', () => {
     const old = new Map([[ATLAS, last(WATCHED_DAYS + 1)]]);
     expect(ids({ activity: old })).toEqual([]);
     expect(ids({ activity: new Map([[ATLAS, last(WATCHED_DAYS)]]) })).toEqual([
       `project-quiet:${ATLAS}`,
     ]);
-    expect(ids({ activity: old, neglect: { quietDays: 21, projects: [`${ATLAS}=30`] } })).toEqual([
-      `project-quiet:${ATLAS}`,
-    ]);
-    // Never worked on at all: there is no quiet spell to speak of.
+    const named = { quietDays: 21, projects: [`${ATLAS}=30`] };
+    // Named, past the year: the cache still holds a commit or a session a year and a day old.
+    expect(ids({ activity: old, neglect: named })).toEqual([`project-quiet:${ATLAS}`]);
+    // Commits and sessions are gone after 372 days, but an open pull request of the user's is
+    // kept while it is open, so a named project still dated by one is raised however long ago.
     expect(
-      ids({ activity: new Map(), neglect: { quietDays: 21, projects: [`${ATLAS}=30`] } }),
-    ).toEqual([]);
+      ids({ activity: new Map([[ATLAS, last(3 * WATCHED_DAYS, 'pull-request')]]), neglect: named }),
+    ).toEqual([`project-quiet:${ATLAS}`]);
+    // Never worked on at all, or not since the cache let go of that work: there is no
+    // quiet spell to speak of, so a named project that has none known is not raised.
+    expect(ids({ activity: new Map(), neglect: named })).toEqual([]);
+  });
+
+  it('keeps commits and sessions past the watched year, for as long as the docs say', () => {
+    // README and docs/conductor.md say commits and sessions are kept 372 days.
+    expect(WINDOWS.commitDays).toBe(372);
+    expect(WINDOWS.sessionDays).toBe(372);
+    expect(WINDOWS.commitDays).toBeGreaterThan(WATCHED_DAYS);
   });
 
   it('leaves out an archived repository and a fork of someone else’s', () => {

@@ -25,6 +25,12 @@ import { cloneRepoId, editorLink } from './needs.js';
  * ones they named in the settings, so a clone of something they once
  * looked at is not nagged about for ever; and never a fork of someone
  * else's repository, or an archived one, which are not theirs to pick up.
+ * A named project has no limit here, but its last work has to be known:
+ * the cache keeps commits and sessions for a week past the year
+ * (`WINDOWS` in sync/tasks.ts), so one quiet for longer is raised only
+ * while something kept still dates it, such as an open pull request of
+ * the user's, a finished mission or a commit no remote has yet. Raising it without a date
+ * would be raising every project named before its commits were synced.
  */
 
 /** How far back the user's own work makes a project watched, in days. */
@@ -166,9 +172,10 @@ function leftOpen(project: Project, key: string, input: QuietContext): string[] 
  * there in the last {@link WATCHED_DAYS} days, or a number of days for it
  * in the settings), is neither archived nor a fork of someone else's, and
  * the user's last work there is at least its number of quiet days old,
- * however long ago that is. Since when is that last work, so a dismiss holds until
- * they work there again. A project set aside is left out where needs are
- * shown, with all of its needs but those that cannot wait.
+ * however long ago that is, as long as the cache still holds it. Since
+ * when is that last work, so a dismiss holds until they work there again.
+ * A project set aside is left out where needs are shown, with all of its
+ * needs but those that cannot wait.
  */
 export function quietNeeds(input: QuietContext): NeedItem[] {
   const named = namedDays(input.neglect.projects);

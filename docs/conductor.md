@@ -368,6 +368,15 @@ work there stopped long enough ago: 21 days by default
   else's are never raised. Neither is a clone of a repository the cache does
   not know, unless it is named. A project with no known work of yours is
   not raised.
+- A named project is watched past the year only while the cache still holds
+  your last work there. Your commits and agent sessions are kept for 372
+  days, about a year, so a named project quiet for longer stops being
+  raised, unless something kept for longer still dates it: an open pull
+  request of yours, a Conductor mission the cache still keeps (an
+  unfinished one while Conductor lists it, a finished one for 400 days
+  after it ended), or a clone whose checked-out commit is on no remote
+  yet. It is then dated by that, so the quiet spell shown can be longer
+  than it really is.
 - It is raised once per quiet spell. The title grows ("quiet for 3 weeks",
   then "4 weeks") under the same id. A dismiss holds until you work there
   again.
