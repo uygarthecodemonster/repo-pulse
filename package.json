@@ -10,16 +10,18 @@
   },
   "scripts": {
     "build": "tsc -b && pnpm --filter @repo-pulse/web build",
-    "typecheck": "tsc -p tsconfig.tools.json && pnpm -r typecheck",
+    "typecheck": "tsc -p tsconfig.tools.json && tsc -p e2e/tsconfig.json && pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "e2e": "playwright test",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",

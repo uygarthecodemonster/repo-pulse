@@ -6,8 +6,8 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    // The mockups are static design references, not product code.
-    ignores: ['**/dist/', '**/coverage/', 'docs/'],
+    // The mockups are static design references, not product code. The rest is what a test run leaves behind.
+    ignores: ['**/dist/', '**/coverage/', 'docs/', 'test-results/', 'playwright-report/'],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
