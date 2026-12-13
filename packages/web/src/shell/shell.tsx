@@ -142,7 +142,12 @@ export function Shell({ views, tools }: ShellProps) {
           <ThemeMenu />
         </div>
       </header>
-      <main id="main" className="mx-auto max-w-[1440px] px-6 pt-4 pb-6 max-sm:px-4">
+      {/* At least a screen tall, header aside, so the footer starts below the fold and a view that
+          grows as its data arrives does not push it off the screen. */}
+      <main
+        id="main"
+        className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-[1440px] px-6 pt-4 pb-6 max-sm:px-4"
+      >
         <Outlet />
       </main>
       <Footer onHelp={showHelp} />
