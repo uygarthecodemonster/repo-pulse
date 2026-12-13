@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/open.js';
 import { isQuery } from './client.js';
-import { listCommits, removeCommitsBefore, saveCommits } from './commit-store.js';
+import { listCommits, listCommitTimes, removeCommitsBefore, saveCommits } from './commit-store.js';
 import { fakeGitHub, NotFound, type GraphqlCall } from './github.test-support.js';
 import { COMMITS_QUERY, syncCommits, VIEWER_ID_QUERY } from './sync-commits.js';
 
@@ -160,5 +160,28 @@ describe('syncCommits', () => {
     await expect(syncCommits(db, github, ['a/one'], SINCE)).rejects.toMatchObject({
       failure: 'server',
     });
+  });
+});
+
+describe('listCommitTimes', () => {
+  it('gives when each commit since a time was made, and nothing else', () => {
+    const db = openDatabase(':memory:');
+    const commit = (oid: string, at: string) => ({
+      repo: 'rowan-vale/atlas-cli',
+      oid,
+      at,
+      additions: 1,
+      deletions: 0,
+    });
+    saveCommits(db, [
+      commit('a', '2026-03-01T10:00:00Z'),
+      commit('b', '2026-03-05T10:00:00Z'),
+      commit('c', '2026-03-09T10:00:00Z'),
+    ]);
+    expect(listCommitTimes(db, new Date('2026-03-05T00:00:00Z')).sort()).toEqual([
+      '2026-03-05T10:00:00Z',
+      '2026-03-09T10:00:00Z',
+    ]);
+    expect(listCommitTimes(db, new Date('2027-01-01T00:00:00Z'))).toEqual([]);
   });
 });

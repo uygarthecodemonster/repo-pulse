@@ -1,7 +1,7 @@
 import type { Commit } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import { pr, repo, VIEWER } from './data.test-support.js';
-import { buildStats, median, TOP_REPOS, type StatsInput } from './stats.js';
+import { activeWeeksFrom, buildStats, median, TOP_REPOS, type StatsInput } from './stats.js';
 
 // Thursday 12 March 2026. The current week began on Monday 9 March.
 const NOW = new Date('2026-03-12T10:00:00.000Z');
@@ -81,6 +81,32 @@ describe('buildStats', () => {
       of: 53,
       longest: { weeks: 3, from: '2026-01-05', to: '2026-01-25' },
     });
+  });
+
+  it('finds the same active weeks from the times of the commits alone', () => {
+    const times = [
+      '2026-01-05T12:00:00Z',
+      '2026-01-14T12:00:00Z',
+      '2026-01-25T12:00:00Z',
+      // Sunday night in UTC is already Monday in Amsterdam: the week it counts for follows the clock.
+      '2026-02-15T23:30:00Z',
+      // Long before the year that is shown.
+      '2024-06-01T12:00:00Z',
+    ];
+    expect(activeWeeksFrom(times, NOW, 'UTC')).toEqual({
+      active: 4,
+      of: 53,
+      longest: { weeks: 3, from: '2026-01-05', to: '2026-01-25' },
+    });
+    expect(activeWeeksFrom(times, NOW, 'UTC')).toEqual(
+      stats({ commits: times.map((at) => commit(at)) }).activeWeeks,
+    );
+    const amsterdam = stats({
+      commits: times.map((at) => commit(at)),
+      timeZone: 'Europe/Amsterdam',
+    }).activeWeeks;
+    expect(activeWeeksFrom(times, NOW, 'Europe/Amsterdam')).toEqual(amsterdam);
+    expect(activeWeeksFrom([], NOW, 'UTC')).toEqual({ active: 0, of: 53, longest: null });
   });
 
   it('gives each of the busiest repositories a series and adds the rest together', () => {

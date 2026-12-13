@@ -2,13 +2,13 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { WeeklyReview } from '@repo-pulse/shared';
 import { listSessions } from '../claude/session-store.js';
 import { listClones } from '../git/clone-store.js';
-import { listCommits } from '../github/commit-store.js';
+import { listCommits, listCommitTimes } from '../github/commit-store.js';
 import { listEvents } from '../github/events.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { cachedViewer, loadNeedsList } from './load-needs.js';
-import { loadStats } from './load-stats.js';
 import { listCleared } from './need-log.js';
 import { buildReview, COMPARED_WEEKS } from './review.js';
+import { activeWeeksFrom } from './stats.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -31,7 +31,12 @@ export function loadReview(
     sessions: listSessions(db, since),
     clones: listClones(db),
     needs: loadNeedsList(db, now).needs,
-    activeWeeks: loadStats(db, now, timeZone).activeWeeks,
+    // Not the whole of the statistics for one line of them: only when the year's commits were made.
+    activeWeeks: activeWeeksFrom(
+      listCommitTimes(db, new Date(now.getTime() - 380 * DAY)),
+      now,
+      timeZone,
+    ),
     now,
     timeZone,
     weeksBack,

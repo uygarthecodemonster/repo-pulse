@@ -29,6 +29,17 @@ export function listCommits(db: DatabaseSync, since: Date, repo: string | null =
     }));
 }
 
+/**
+ * Only when each commit since a time was made, in no order: all that
+ * counting the days and weeks with a commit takes, at a fraction of the cost.
+ */
+export function listCommitTimes(db: DatabaseSync, since: Date): string[] {
+  return db
+    .prepare('SELECT at FROM commits WHERE at >= ?')
+    .all(since.toISOString())
+    .map((row: Row) => text(row, 'at') ?? '');
+}
+
 /** Forgets the commits made before a time. */
 export function removeCommitsBefore(db: DatabaseSync, before: Date): void {
   db.prepare('DELETE FROM commits WHERE at < ?').run(before.toISOString());

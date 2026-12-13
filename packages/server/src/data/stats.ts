@@ -48,6 +48,48 @@ function series(perRepo: Map<string, number[]>, length: number): RepoSeries[] {
   return [...top, { repo: '', counts: others }];
 }
 
+/** The days of the 53 weeks that end with the current one, each without a commit yet. */
+function yearOfDays(today: string): Map<string, number> {
+  const firstDay = addDays(mondayOf(today), -52 * 7);
+  return new Map<string, number>(daysFrom(firstDay, today).map((day) => [day, 0]));
+}
+
+/** How many of the weeks of a year of days had a commit, and the longest run of such weeks. */
+function activeWeeksOf(perDay: ReadonlyMap<string, number>): Stats['activeWeeks'] {
+  const weekKeys = [...new Set([...perDay.keys()].map(mondayOf))];
+  const activeSet = new Set(
+    [...perDay].filter(([, commits]) => commits > 0).map(([day]) => mondayOf(day)),
+  );
+  let longest: Stats['activeWeeks']['longest'] = null;
+  let runStart: string | null = null;
+  for (const [index, week] of weekKeys.entries()) {
+    runStart = activeSet.has(week) ? (runStart ?? week) : null;
+    if (runStart === null) continue;
+    const length = index - weekKeys.indexOf(runStart) + 1;
+    if (longest === null || length > longest.weeks)
+      longest = { weeks: length, from: runStart, to: addDays(week, 6) };
+  }
+  return { active: activeSet.size, of: weekKeys.length, longest };
+}
+
+/**
+ * The active weeks from the times of the commits alone, for a page that
+ * shows them and nothing else of the statistics.
+ */
+export function activeWeeksFrom(
+  times: readonly string[],
+  now: Date,
+  timeZone: string,
+): Stats['activeWeeks'] {
+  const perDay = yearOfDays(localDay(now, timeZone));
+  for (const at of times) {
+    const day = localDay(at, timeZone);
+    const count = perDay.get(day);
+    if (count !== undefined) perDay.set(day, count + 1);
+  }
+  return activeWeeksOf(perDay);
+}
+
 /** Computes every statistic from the cached commits, pull requests and repositories. */
 export function buildStats({
   viewer,
@@ -62,31 +104,16 @@ export function buildStats({
   const me = viewer?.toLowerCase();
 
   // The heatmap: 53 weeks that end with the current one.
-  const firstDay = addDays(thisMonday, -52 * 7);
-  const perDay = new Map<string, number>(daysFrom(firstDay, today).map((day) => [day, 0]));
+  const perDay = yearOfDays(today);
   const hours = Array.from({ length: 24 }, () => 0);
   const local = commits.map((commit) => ({ commit, ...localTime(new Date(commit.at), timeZone) }));
   for (const { day, hour } of local) {
-    if (!perDay.has(day)) continue;
-    perDay.set(day, (perDay.get(day) ?? 0) + 1);
+    const count = perDay.get(day);
+    if (count === undefined) continue;
+    perDay.set(day, count + 1);
     hours[hour] = (hours[hour] ?? 0) + 1;
   }
   const heatmapDays = [...perDay.entries()].map(([day, count]) => ({ day, commits: count }));
-
-  // Weeks with a commit, and the longest run of them.
-  const weekKeys = [...new Set([...perDay.keys()].map(mondayOf))];
-  const activeSet = new Set(
-    heatmapDays.filter((entry) => entry.commits > 0).map((entry) => mondayOf(entry.day)),
-  );
-  let longest: Stats['activeWeeks']['longest'] = null;
-  let runStart: string | null = null;
-  for (const [index, week] of weekKeys.entries()) {
-    runStart = activeSet.has(week) ? (runStart ?? week) : null;
-    if (runStart === null) continue;
-    const length = index - weekKeys.indexOf(runStart) + 1;
-    if (longest === null || length > longest.weeks)
-      longest = { weeks: length, from: runStart, to: addDays(week, 6) };
-  }
 
   // The last twelve weeks, per week and per day.
   const weeks = Array.from({ length: WEEKS }, (_, index) =>
@@ -95,6 +122,8 @@ export function buildStats({
   const riverDays = daysFrom(weeks[0] ?? thisMonday, today);
   const weekIndex = new Map(weeks.map((week, index) => [week, index]));
   const dayIndex = new Map(riverDays.map((day, index) => [day, index]));
+  // Asked once per day and not once per commit: a year has many more commits than days.
+  const weekOfDay = new Map(riverDays.map((day) => [day, weekIndex.get(mondayOf(day))]));
   const perRepoWeek = new Map<string, number[]>();
   const perRepoDay = new Map<string, number[]>();
   const added = weeks.map(() => 0);
@@ -105,8 +134,8 @@ export function buildStats({
     map.set(repo, counts);
   };
   for (const { commit, day } of local) {
-    const week = weekIndex.get(mondayOf(day));
     const position = dayIndex.get(day);
+    const week = weekOfDay.get(day);
     if (week === undefined || position === undefined) continue;
     bump(perRepoWeek, commit.repo, weeks.length, week);
     bump(perRepoDay, commit.repo, riverDays.length, position);
@@ -135,8 +164,13 @@ export function buildStats({
   );
   const openHours = (pr: PullRequest) =>
     (Date.parse(pr.closedAt ?? pr.createdAt) - Date.parse(pr.createdAt)) / HOUR;
-  const mergedIn = (week: string) =>
-    merged.filter((pr) => mondayOf(localDay(pr.closedAt ?? '', timeZone)) === week);
+  const mergedDays = new Map(merged.map((pr) => [pr, localDay(pr.closedAt ?? '', timeZone)]));
+  const mergedByWeek = new Map<string, PullRequest[]>();
+  for (const [pr, day] of mergedDays) {
+    const week = mondayOf(day);
+    mergedByWeek.set(week, [...(mergedByWeek.get(week) ?? []), pr]);
+  }
+  const mergedIn = (week: string) => mergedByWeek.get(week) ?? [];
   const waits: number[] = [];
   for (const pr of pullRequests) {
     const review = pr.reviews.find(
@@ -157,7 +191,7 @@ export function buildStats({
     },
     weekly: { weeks, repos: series(perRepoWeek, weeks.length) },
     lines: { weeks, added, removed },
-    activeWeeks: { active: activeSet.size, of: weekKeys.length, longest },
+    activeWeeks: activeWeeksOf(perDay),
     hours,
     languages: [...languages.values()].sort(
       (a, b) => b.commits - a.commits || b.repos - a.repos || a.name.localeCompare(b.name),
@@ -180,7 +214,7 @@ export function buildStats({
       days: riverDays,
       bands: series(perRepoDay, riverDays.length),
       merges: merged
-        .map((pr) => ({ repo: pr.repo, day: localDay(pr.closedAt ?? '', timeZone) }))
+        .map((pr) => ({ repo: pr.repo, day: mergedDays.get(pr) ?? '' }))
         .filter((merge) => dayIndex.has(merge.day))
         .sort((a, b) => a.day.localeCompare(b.day) || a.repo.localeCompare(b.repo)),
     },
