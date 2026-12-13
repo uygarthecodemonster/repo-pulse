@@ -3,7 +3,7 @@ import type { Agents, NeedItem, RepoDetail } from '@repo-pulse/shared';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { feedEntry } from '../activity/activity.test-support';
-import { agents, session } from '../agents/agents.test-support';
+import { agents, ago, session, swarm } from '../agents/agents.test-support';
 import { fakeServer, fireEvent, renderPage, screen, within } from '../test/render';
 import { RepoPage } from './repo';
 import {
@@ -197,6 +197,38 @@ describe('a repository’s page', () => {
       block.getByText('1 h 10 min active · 3 prompts · 120 tool calls · 2 commits'),
     ).toBeDefined();
     expect(block.getByRole('link', { name: 'All agents' }).getAttribute('href')).toBe('/agents');
+  });
+
+  it('lists a team’s session here while its team does not speak for it', async () => {
+    const mark = { id: 'm-1', agent: 'worker', parent: null, name: 'worker', depth: 1 };
+    const stray = session({
+      id: 'stray',
+      state: 'waiting',
+      branch: 'conductor/worker',
+      lastAt: ago(1),
+      waitingSince: ago(1),
+      mission: mark,
+    });
+    const quiet = session({ id: 'quiet', branch: 'conductor/quiet', mission: mark });
+    server(
+      FULL,
+      ID,
+      agents({
+        swarms: [
+          swarm({ id: 'm-1', claimed: false, waiting: null, sessions: [stray] }),
+          swarm({ id: 'm-2', claimed: true, waiting: null, sessions: [quiet] }),
+        ],
+      }),
+    );
+    page();
+    const block = within(await screen.findByRole('region', { name: 'Agent sessions' }));
+    const rows = await block.findAllByRole('listitem');
+    // The team's waiting session comes first; the one its team speaks for is with the team.
+    expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
+      'Waiting for you conductor/worker',
+      'Waiting for you feat/idempotency-keys',
+      'Done main',
+    ]);
   });
 
   it('shows what preflight found in the clone, and nothing of it without a clone', async () => {

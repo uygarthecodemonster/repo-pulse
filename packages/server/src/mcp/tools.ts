@@ -6,6 +6,7 @@ import {
   type NeedItem,
   type PullRequest,
   type RepoRow,
+  unclaimedSessions,
 } from '@repo-pulse/shared';
 import { z } from 'zod';
 import { loadFeed } from '../data/activity.js';
@@ -274,7 +275,7 @@ export function createMcpServer(source: McpSource): McpServer {
       const found = resolve(rows, repo);
       const detail = loadRepoDetail(db, found.id, now, source.timeZone, rows);
       if (detail === null) throw new Told(`repo-pulse knows no repository called "${repo}".`);
-      const agents = loadAgents(db, now, source.timeZone).sessions.filter(
+      const agents = unclaimedSessions(loadAgents(db, now, source.timeZone)).filter(
         (session) => session.repo === found.id,
       );
       return {
@@ -448,7 +449,9 @@ export function createMcpServer(source: McpSource): McpServer {
     answer<{ repo?: string | undefined }>((db, { repo }, now) => {
       const id = repo === undefined ? null : resolve(rowsOf(db, now), repo).id;
       const agents = loadAgents(db, now, source.timeZone);
-      const sessions = agents.sessions.filter((session) => id === null || session.repo === id);
+      const sessions = unclaimedSessions(agents).filter(
+        (session) => id === null || session.repo === id,
+      );
       const week = agents.weeks.at(-1);
       return {
         waiting_for_user: sessions.filter((session) => session.state === 'waiting').length,

@@ -1,3 +1,11 @@
+import type {
+  ConductorBudget,
+  ConductorState,
+  Mission,
+  MissionBudgets,
+  MissionState,
+  UsageSource,
+} from './conductor.js';
 import type { AgentState } from './state.js';
 import type { IsoDateTime } from './time.js';
 
@@ -125,14 +133,113 @@ export interface AgentTimelineRow {
   spans: { from: IsoDateTime; to: IsoDateTime }[];
 }
 
+/**
+ * What one agent of a team is doing, as the Agents view shows it. Only
+ * `waiting` (it waits for the user) and `failed` (its failure waits for the
+ * user) are coloured; `idle` is any state in which it waits on its own team
+ * or is paused, which is no business of the user's, or in which it was at
+ * work when Conductor was last read and may have stopped since.
+ */
+export type SwarmAgentState = AgentState | 'idle';
+
+/** One agent of a team, in its place in the tree. */
+export interface SwarmAgent {
+  id: string;
+  /** Its short name. */
+  name: string;
+  /** Its level in the tree as it is drawn, from 1. */
+  depth: number;
+  /** The agent it is drawn under, or null at the top. */
+  parent: string | null;
+  state: SwarmAgentState;
+  /** Its state in a word, such as "Working" or "Waiting on its team". */
+  word: string;
+  startedAt: IsoDateTime | null;
+  endedAt: IsoDateTime | null;
+  spendUsd: number | null;
+  /** The Claude Code session it runs in, when known. */
+  session: string | null;
+  /** Its page in Conductor, or null when there is no Conductor to link to. */
+  link: string | null;
+}
+
+/**
+ * Where what is shown of a team was read: Conductor's status API, the
+ * manifest it leaves on disk, or, for a mission Conductor never described,
+ * the marks of its sessions.
+ */
+export const SWARM_SOURCES = ['conductor', 'manifest', 'sessions'] as const;
+export type SwarmSource = (typeof SWARM_SOURCES)[number];
+
+/**
+ * One of Conductor's teams (a mission), with its agents as a tree. Built
+ * from what Conductor said, from its manifest while it does not answer, or
+ * else from the marks of the sessions that work for it.
+ */
+export interface Swarm {
+  /** The mission's id. */
+  id: string;
+  /** The repository it works in, or null when nothing names one. */
+  repo: string | null;
+  name: string;
+  /** Its state as Conductor last said it, or null when Conductor never did. */
+  state: MissionState | null;
+  stalled: boolean;
+  budgets: MissionBudgets | null;
+  progress: Mission['progress'];
+  /** How many of its items wait for the operator, as Conductor counts them. */
+  needsOperator: number;
+  /** Approvals and questions waiting, while Conductor is live: how many, where to answer the oldest, and since when. */
+  waiting: { count: number; link: string; title: string; since: IsoDateTime } | null;
+  /** The mission's page in Conductor. */
+  link: string | null;
+  source: SwarmSource;
+  /** When its tree, or else the mission, was read; for a team made of sessions, when one last did something. */
+  readAt: IsoDateTime | null;
+  /** Whether what Conductor said of the mission is how things are now. */
+  live: boolean;
+  /**
+   * Whether the team speaks for its sessions: Conductor is live and the
+   * mission open. Its sessions then wait only through it. Otherwise one of
+   * them that waits is shown with the user's own.
+   */
+  claimed: boolean;
+  /** Its agents, in the order of the tree: each one followed by those under it. */
+  agents: SwarmAgent[];
+  /** The sessions marked as its own, the ones waiting first. */
+  sessions: AgentSession[];
+}
+
+/** How Conductor stands, for the head of the teams on the Agents view. */
+export interface AgentsConductor {
+  state: ConductorState;
+  /** When it was last read well. */
+  readAt: IsoDateTime | null;
+  /** Whether what it said is how things are now. */
+  live: boolean;
+  onHold: boolean;
+  killed: boolean;
+  /** Its own budgets, over all missions. */
+  budgets: ConductorBudget[];
+  usage: UsageSource[];
+}
+
 /** `GET /api/v1/agents`: what the user's coding agents are doing and have done. */
 export interface Agents {
   /** False when reading Claude Code's sessions is turned off. */
   enabled: boolean;
   /** Transcript files in a format this version does not recognise. */
   unrecognised: number;
-  /** Sessions of the last week: the ones waiting for the user first, then the ones at work, then the rest by time. */
+  /**
+   * The user's own sessions of the last week: the ones waiting for the user
+   * first, then the ones at work, then the rest by time. A session of one of
+   * Conductor's teams is with its team, in `swarms`.
+   */
   sessions: AgentSession[];
+  /** Conductor's teams of late: the ones that wait for the user first, then the ones under way. */
+  swarms: Swarm[];
+  /** How Conductor stands, or null when the integration is off. */
+  conductor: AgentsConductor | null;
   /** The last twelve weeks, oldest first. */
   weeks: AgentWeek[];
   timeline: {
@@ -141,4 +248,31 @@ export interface Agents {
     /** Most active first. */
     rows: AgentTimelineRow[];
   };
+}
+
+const STATE_ORDER: Record<AgentState, number> = {
+  waiting: 0,
+  working: 1,
+  failed: 2,
+  unknown: 2,
+  done: 2,
+};
+
+/** The order sessions are shown in: the ones waiting for the user first, then the ones at work, then the rest by time. */
+export function sessionOrder(a: AgentSession, b: AgentSession): number {
+  return STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.lastAt.localeCompare(a.lastAt);
+}
+
+/**
+ * The sessions that speak for themselves: the user's own, and those of a
+ * team that does not speak for them (Conductor is off, not live, or the
+ * mission is not open), in {@link sessionOrder}. They are what waits and
+ * works outside Conductor's teams, as Needs you, Moving, a repository's
+ * page and the MCP tools count them, so an agent that waits is never lost.
+ */
+export function unclaimedSessions(agents: Pick<Agents, 'sessions' | 'swarms'>): AgentSession[] {
+  return [
+    ...agents.sessions,
+    ...agents.swarms.flatMap((swarm) => (swarm.claimed ? [] : swarm.sessions)),
+  ].sort(sessionOrder);
 }

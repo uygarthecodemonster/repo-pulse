@@ -1,4 +1,4 @@
-import type { Agents, AgentSession } from '@repo-pulse/shared';
+import type { Agents, AgentsConductor, AgentSession, Swarm, SwarmAgent } from '@repo-pulse/shared';
 
 /** Friday 13 March 2026, three in the afternoon, on the clock of whoever runs the tests. */
 export const NOW = new Date(2026, 2, 13, 15, 0);
@@ -88,6 +88,8 @@ export function agents(changes: Partial<Agents> = {}): Agents {
         editor: null,
       }),
     ],
+    swarms: [],
+    conductor: null,
     weeks: WEEKS.map((week, index) => ({
       week,
       hours: [4.5, 0, 12][index] ?? 0,
@@ -120,6 +122,90 @@ export function agents(changes: Partial<Agents> = {}): Agents {
         },
       ],
     },
+    ...changes,
+  };
+}
+
+/** The address of the Conductor of the tests. */
+export const CONDUCTOR = 'http://127.0.0.1:3000';
+
+/** One agent of the team `m-1`, at work. Every name in it is invented. */
+export function teamAgent(id: string, changes: Partial<SwarmAgent> = {}): SwarmAgent {
+  return {
+    id,
+    name: id,
+    depth: 1,
+    parent: null,
+    state: 'working',
+    word: 'Working',
+    startedAt: ago(34),
+    endedAt: null,
+    spendUsd: null,
+    session: null,
+    link: `${CONDUCTOR}/missions/m-1/agents/${id}`,
+    ...changes,
+  };
+}
+
+/**
+ * A team of Conductor's, as it was read a moment ago: "Payments retry" on
+ * harbor-api, a lead with a specialist and a worker under it, the worker
+ * waiting for the user.
+ */
+export function swarm(changes: Partial<Swarm> = {}): Swarm {
+  return {
+    id: 'm-1',
+    repo: 'tidewater/harbor-api',
+    name: 'Payments retry',
+    state: 'running',
+    stalled: false,
+    budgets: {
+      spendUsd: { used: 2.4, limit: 10 },
+      tokens: { used: 1_200_000, limit: 3_000_000 },
+      minutes: { used: 34, limit: 90 },
+      agents: { used: 7, limit: 12 },
+      liveAgents: null,
+      depth: null,
+      spendEstimated: true,
+    },
+    progress: { agentsDone: 3, agentsTotal: 7, stepsDone: 0, stepsTotal: 0 },
+    needsOperator: 1,
+    waiting: {
+      count: 3,
+      link: `${CONDUCTOR}/attention/i-1`,
+      title: '3 approvals waiting in Payments retry',
+      since: ago(4),
+    },
+    link: `${CONDUCTOR}/missions/m-1`,
+    source: 'conductor',
+    readAt: ago(0),
+    live: true,
+    claimed: true,
+    agents: [
+      teamAgent('lead', { startedAt: ago(60), spendUsd: 1.2 }),
+      teamAgent('specialist', { parent: 'lead', depth: 2 }),
+      teamAgent('worker', {
+        parent: 'specialist',
+        depth: 3,
+        state: 'waiting',
+        word: 'Waiting for you',
+      }),
+    ],
+    sessions: [],
+    ...changes,
+  };
+}
+
+/** Conductor as the Agents view hears of it: connected, read a moment ago. */
+export function conductor(changes: Partial<AgentsConductor> = {}): AgentsConductor {
+  return {
+    state: 'connected',
+    readAt: ago(0),
+    live: true,
+    onHold: false,
+    killed: false,
+    budgets: [{ name: 'spendUsd', used: 4.2, limit: 25, estimated: true }],
+    usage: [{ name: 'Claude plan', usedShare: 0.62, resetsAt: ago(-60) }],
     ...changes,
   };
 }

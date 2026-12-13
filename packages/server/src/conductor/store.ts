@@ -153,22 +153,31 @@ export function listMissions(db: DatabaseSync): StoredMission[] {
     .flatMap(missionOf);
 }
 
+/** Which missions {@link findMissions} reads: any one of these lets a mission in. */
+export interface MissionQuery {
+  ids?: readonly string[];
+  states?: readonly MissionState[];
+  /** Missions that ended at this time or later. */
+  endedSince?: IsoDateTime;
+}
+
 /**
- * The missions in the cache that are among `ids` or in one of `states`,
- * newest first. A page that needs a few of them reads only those, not the
- * history of hundreds.
+ * The missions in the cache that are among `ids`, in one of `states`, or
+ * ended since `endedSince`, newest first. A page that needs a few of them
+ * reads only those, not the history of hundreds.
  */
 export function findMissions(
   db: DatabaseSync,
-  { ids = [], states = [] }: { ids?: readonly string[]; states?: readonly MissionState[] },
+  { ids = [], states = [], endedSince }: MissionQuery,
 ): StoredMission[] {
   return db
     .prepare(
       `SELECT * FROM conductor_missions
        WHERE id IN (SELECT value FROM json_each(?)) OR state IN (SELECT value FROM json_each(?))
+         OR (ended_at IS NOT NULL AND ended_at >= ?)
        ORDER BY started_at DESC, id`,
     )
-    .all(JSON.stringify(ids), JSON.stringify(states))
+    .all(JSON.stringify(ids), JSON.stringify(states), endedSince ?? null)
     .flatMap(missionOf);
 }
 
@@ -276,6 +285,19 @@ function treeOf(row: Row): StoredTree | null {
 export function getTree(db: DatabaseSync, mission: string): StoredTree | null {
   const row = db.prepare('SELECT * FROM conductor_trees WHERE mission = ?').get(mission);
   return row === undefined ? null : treeOf(row);
+}
+
+/** The last known teams of the missions among `ids`, by mission. */
+export function findTrees(db: DatabaseSync, ids: readonly string[]): Map<string, StoredTree> {
+  const trees = new Map<string, StoredTree>();
+  const rows = db
+    .prepare('SELECT * FROM conductor_trees WHERE mission IN (SELECT value FROM json_each(?))')
+    .all(JSON.stringify(ids));
+  for (const row of rows) {
+    const tree = treeOf(row);
+    if (tree !== null) trees.set(tree.mission, tree);
+  }
+  return trees;
 }
 
 /** Every team in the cache. */

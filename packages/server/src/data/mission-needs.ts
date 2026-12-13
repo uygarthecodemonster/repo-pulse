@@ -187,18 +187,15 @@ function askers(item: AttentionItem, { id, trees }: Context): string | null {
 }
 
 /**
- * Approvals and questions, all of one mission's in one need: they are
- * answered in one place, and the oldest first. Since when is the newest
- * one's, so an item that comes in after a dismiss brings the need back.
+ * What waits in a team, as a title: "Approval waiting in Payments retry",
+ * "3 approvals and 1 question waiting in Payments retry". `items` are its
+ * approvals, questions and other items that ask something, the oldest first.
  */
-function waitingNeed(items: readonly AttentionItem[], about: Context): NeedItem | null {
-  const [oldest] = items;
-  const latest = items.at(-1);
-  if (oldest === undefined || latest === undefined) return null;
+export function waitingTitle(items: readonly AttentionItem[], name: string): string {
   const count = (kind: keyof typeof ONE) => items.filter((item) => item.kind === kind).length;
   const what =
-    items.length === 1
-      ? ONE[oldest.kind as keyof typeof ONE]
+    items.length === 1 && items[0] !== undefined
+      ? ONE[items[0].kind as keyof typeof ONE]
       : listed(
           [
             [count('approval'), 'approval'] as const,
@@ -208,6 +205,18 @@ function waitingNeed(items: readonly AttentionItem[], about: Context): NeedItem 
             .filter(([n]) => n > 0)
             .map(([n, word]) => plural(n, word)),
         );
+  return `${what} waiting in ${name}`;
+}
+
+/**
+ * Approvals and questions, all of one mission's in one need: they are
+ * answered in one place, and the oldest first. Since when is the newest
+ * one's, so an item that comes in after a dismiss brings the need back.
+ */
+function waitingNeed(items: readonly AttentionItem[], about: Context): NeedItem | null {
+  const [oldest] = items;
+  const latest = items.at(-1);
+  if (oldest === undefined || latest === undefined) return null;
   const expires = items
     .map((item) => item.expiresAt)
     .filter((at) => at !== null)
@@ -217,7 +226,7 @@ function waitingNeed(items: readonly AttentionItem[], about: Context): NeedItem 
     kind: 'mission-waiting',
     urgency: 'now',
     repo: oldest.repo,
-    title: `${what} waiting in ${nameOf(about)}`,
+    title: waitingTitle(items, nameOf(about)),
     evidence: says(
       items.length === 1 ? titleOf(oldest) : `Oldest: ${titleOf(oldest)}`,
       askers(oldest, about),

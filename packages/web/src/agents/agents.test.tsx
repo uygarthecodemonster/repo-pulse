@@ -4,7 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shortDay } from '../stats/logic';
 import { fakeServer, renderPage, screen, within } from '../test/render';
 import { AgentsPage } from './agents';
-import { agents, NOW, session } from './agents.test-support';
+import {
+  agents,
+  ago,
+  CONDUCTOR,
+  conductor,
+  NOW,
+  session,
+  swarm,
+  teamAgent,
+} from './agents.test-support';
 import { INSTALL_HOOKS, SHOWN_SESSIONS } from './sessions';
 
 // The weeks of the fixture, as the machine that runs the tests writes a day.
@@ -313,5 +322,199 @@ describe('the Agents view', () => {
     expect(
       await screen.findByText(/repo-pulse is not answering/, undefined, { timeout: 5000 }),
     ).toBeDefined();
+  });
+});
+
+describe('Conductor’s teams on the Agents view', () => {
+  const teams = (changes: Parameters<typeof agents>[0] = {}) =>
+    agents({ swarms: [swarm()], conductor: conductor(), ...changes });
+
+  it('puts a team that waits with the agents that wait, and the teams before the work of the user’s own', async () => {
+    server(teams());
+    renderPage(<AgentsPage />);
+    const waiting = await region('Waiting for you');
+    expect(
+      screen.getAllByRole('region').map((entry) => entry.getAttribute('aria-labelledby')),
+    ).toEqual([
+      'lane-waiting',
+      'swarms',
+      'lane-working',
+      'sessions-recent',
+      'chart-agent-timeline',
+      'chart-agent-hours',
+      'chart-agent-commits',
+    ]);
+    expect(within(waiting).getByText('Agents and teams wait for you')).toBeDefined();
+    const card = within(waiting).getByRole('heading', {
+      name: '3 approvals waiting in Payments retry',
+    }).parentElement;
+    if (card === null) throw new Error('the card is missing');
+    expect(
+      within(card).getByText('Conductor asked 4 minutes ago. It is answered in Conductor.'),
+    ).toBeDefined();
+    expect(within(card).getByText('The team waits until you answer.')).toBeDefined();
+    expect(
+      within(card)
+        .getByRole('link', { name: 'Answer in Conductor for Payments retry' })
+        .getAttribute('href'),
+    ).toBe(`${CONDUCTOR}/attention/i-1`);
+    expect(
+      within(card).getByRole('link', { name: 'Show team of Payments retry' }).getAttribute('href'),
+    ).toBe('#mission-m-1');
+  });
+
+  it('shows each team with how it stands, its budgets, and its agents as an outline', async () => {
+    server(teams());
+    renderPage(<AgentsPage />);
+    const region_ = await region('Teams');
+    expect(within(region_).getByText('1 team, 1 under way')).toBeDefined();
+    expect(
+      within(region_).getByText(
+        'Conductor: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
+      ),
+    ).toBeDefined();
+    const team = within(region_).getByRole('article', { name: 'Payments retry' });
+    expect(team.id).toBe('mission-m-1');
+    expect(within(team).getByText('Running')).toBeDefined();
+    expect(within(team).getByRole('link', { name: 'harbor-api' }).getAttribute('href')).toBe(
+      '/repos/tidewater/harbor-api',
+    );
+    expect(within(team).getByText('3 of 7 agents done')).toBeDefined();
+    expect(within(team).getByText('From Conductor, just now')).toBeDefined();
+    expect(
+      within(team).getByRole('link', { name: 'Open mission Payments retry' }).getAttribute('href'),
+    ).toBe(`${CONDUCTOR}/missions/m-1`);
+    expect(
+      within(within(team).getByRole('list', { name: 'Budgets' }))
+        .getAllByRole('listitem')
+        .map((budget) => budget.textContent),
+    ).toEqual([
+      'Spend $2.40 of $10.00 (estimated)',
+      'Tokens 1.2 M of 3 M',
+      'Time 34 min of 90 min',
+      'Agents 7 of 12',
+    ]);
+
+    // Each agent sits in the list of the one that started it.
+    const outline = within(team).getByRole('list', { name: 'Agents of Payments retry' });
+    const [lead] = within(outline).getAllByRole('listitem');
+    if (lead === undefined) throw new Error('the lead is missing');
+    expect(within(lead).getByText('lead')).toBeDefined();
+    expect(within(lead).getByText('1 h')).toBeDefined();
+    expect(within(lead).getByText('$1.20')).toBeDefined();
+    const specialist = within(lead).getAllByRole('listitem')[0];
+    if (specialist === undefined) throw new Error('the specialist is missing');
+    expect(within(specialist).getByText('specialist')).toBeDefined();
+    const worker = within(specialist).getByRole('listitem');
+    expect(within(worker).getByText('Waiting for you')).toBeDefined();
+    expect(
+      within(worker).getByRole('link', { name: 'Open agent worker' }).getAttribute('href'),
+    ).toBe(`${CONDUCTOR}/missions/m-1/agents/worker`);
+  });
+
+  it('says when everything is held, and marks the budget a team is held at', async () => {
+    const held = swarm({
+      state: 'capped',
+      waiting: null,
+      budgets: {
+        spendUsd: { used: 10, limit: 10 },
+        tokens: null,
+        minutes: null,
+        agents: null,
+        liveAgents: null,
+        depth: null,
+        spendEstimated: false,
+      },
+      agents: [teamAgent('lead', { link: null })],
+    });
+    server(teams({ sessions: [], swarms: [held], conductor: conductor({ onHold: true }) }));
+    renderPage(<AgentsPage />);
+    const region_ = await region('Teams');
+    expect(within(region_).getByText('Everything is on hold in Conductor')).toBeDefined();
+    const team = within(region_).getByRole('article', { name: 'Payments retry' });
+    expect(within(team).getByText('Paused')).toBeDefined();
+    expect(within(team).getByText('Spend $10.00 of $10.00').className).toContain('text-warn-fg');
+    expect(within(team).queryByRole('link', { name: /^Open agent/ })).toBeNull();
+    // Nothing waits: the lane says so, and offers the hooks.
+    expect(
+      within(await region('Waiting for you')).getByText('No agent is waiting for you'),
+    ).toBeDefined();
+  });
+
+  it('shows a team’s session that waits with the user’s own, while the team does not speak for it', async () => {
+    const stray = session({
+      id: 'stray',
+      state: 'waiting',
+      lastAt: ago(2),
+      waitingSince: ago(2),
+      mission: { id: 'm-1', agent: null, parent: null, name: 'lead', depth: null },
+    });
+    server(
+      teams({
+        sessions: [],
+        conductor: conductor({ state: 'not-running', live: false }),
+        swarms: [
+          swarm({
+            live: false,
+            claimed: false,
+            waiting: null,
+            source: 'sessions',
+            state: null,
+            budgets: null,
+            progress: null,
+            link: null,
+            sessions: [stray],
+            agents: [teamAgent('lead', { state: 'waiting', word: 'Waiting for you', link: null })],
+          }),
+        ],
+      }),
+    );
+    renderPage(<AgentsPage />);
+    const waiting = await region('Waiting for you');
+    expect(within(waiting).getByText('An agent stopped to ask')).toBeDefined();
+    expect(within(waiting).getByRole('heading', { name: 'Waiting in harbor-api' })).toBeDefined();
+    const region_ = await region('Teams');
+    expect(within(region_).queryByText(/^Conductor:/)).toBeNull();
+    const team = within(region_).getByRole('article', { name: 'Payments retry' });
+    expect(within(team).getByText('From hook events')).toBeDefined();
+    expect(within(team).queryByRole('link', { name: /^Open mission/ })).toBeNull();
+    expect(within(team).queryByRole('list', { name: 'Budgets' })).toBeNull();
+  });
+
+  it('says what Conductor says of itself, even with no team', async () => {
+    const none = agents({ sessions: [], swarms: [], conductor: conductor({ usage: [] }) });
+    none.weeks = none.weeks.map((week) => ({ ...week, hours: 0 }));
+    server(none);
+    renderPage(<AgentsPage />);
+    const region_ = await region('Teams');
+    expect(within(region_).getByText('No team of Conductor’s this week')).toBeDefined();
+    expect(within(region_).getByText('Conductor: today $4.20 of $25.00 (estimated)')).toBeDefined();
+    expect(within(region_).queryByRole('article')).toBeNull();
+  });
+
+  it('shows the teams with reading sessions off, and what would turn the sessions on', async () => {
+    server(teams({ enabled: false, swarms: [swarm({ agents: [] })] }));
+    renderPage(<AgentsPage />);
+    const region_ = await region('Teams');
+    expect(within(region_).getByText('No agent of this team is known yet.')).toBeDefined();
+    expect(screen.getByText('Reading agent sessions is turned off.')).toBeDefined();
+    expect(
+      screen.getAllByRole('region').map((entry) => entry.getAttribute('aria-labelledby')),
+    ).toEqual(['lane-waiting', 'swarms']);
+  });
+
+  it('brings the team a link names into view', async () => {
+    // The test browser draws nothing, so it has no scrolling of its own.
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    try {
+      server(teams());
+      renderPage(<AgentsPage />, { at: '/agents#mission-m-1' });
+      await region('Teams');
+      expect(scrolled).toHaveBeenCalledWith({ block: 'start' });
+      expect(scrolled.mock.contexts[0]).toBe(document.getElementById('mission-m-1'));
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
   });
 });

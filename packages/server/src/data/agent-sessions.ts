@@ -1,9 +1,10 @@
-import type {
-  AgentSession,
-  AgentState,
-  Repository,
-  SessionMission,
-  TrackedClone,
+import {
+  sessionOrder,
+  type AgentSession,
+  type AgentState,
+  type Repository,
+  type SessionMission,
+  type TrackedClone,
 } from '@repo-pulse/shared';
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
@@ -25,7 +26,7 @@ const DAY = 24 * HOUR;
 export const WORKING_WINDOW_MS = 3 * MINUTE;
 /** The sessions list and the timeline cover this many days. */
 export const RECENT_DAYS = 7;
-/** At most this many sessions are listed: the Agents view lists as many of Conductor's teams' apart. */
+/** At most this many of the user's own sessions are listed, and as many with each of Conductor's teams. */
 export const MAX_SESSIONS = 60;
 /** A session that asked for the user this long ago and was never heard of again is no longer taken to be waiting. */
 export const WAITING_EXPIRES_MS = 12 * HOUR;
@@ -189,19 +190,6 @@ export function sessionPlacer({
   };
 }
 
-const STATE_ORDER: Record<AgentState, number> = {
-  waiting: 0,
-  working: 1,
-  failed: 2,
-  unknown: 2,
-  done: 2,
-};
-
-/** The order sessions are shown in: the ones waiting for the user first, then the ones at work, then the rest by time. */
-export function sessionOrder(a: AgentSession, b: AgentSession): number {
-  return STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.lastAt.localeCompare(a.lastAt);
-}
-
 function describeSession(
   session: StoredSession,
   place: Place,
@@ -263,6 +251,8 @@ export interface SessionsInput extends Placing {
    * cut, so that sessions left out never take the place of ones shown.
    */
   keep?: (session: AgentSession) => boolean;
+  /** The most sessions listed, {@link MAX_SESSIONS} unless the caller cuts the list itself. */
+  limit?: number;
   now: Date;
 }
 
@@ -280,6 +270,7 @@ export function describeSessions({
   sessions,
   live = [],
   keep = () => true,
+  limit = MAX_SESSIONS,
   now,
   ...placing
 }: SessionsInput): AgentSession[] {
@@ -303,7 +294,7 @@ export function describeSessions({
     })
     .filter(keep)
     .sort(sessionOrder)
-    .slice(0, MAX_SESSIONS);
+    .slice(0, limit);
 }
 
 /**

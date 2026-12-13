@@ -1,18 +1,21 @@
-import type { Action, AgentSession } from '@repo-pulse/shared';
+import type { Action, AgentSession, Swarm } from '@repo-pulse/shared';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useArrivals } from '../lib/arrivals';
 import { cn } from '../lib/cn';
 import { exact, forWords, plural } from '../lib/time';
+import { shortName } from '../overview/logic';
 import { Lane, LaneCount } from '../overview/parts';
 import { repoPath } from '../repos/marks';
 import { ActionButton } from '../ui/action-button';
+import { buttonClass } from '../ui/button';
 import { Age } from '../ui/age';
 import { Disc } from '../ui/disc';
 import { Glyph } from '../ui/glyph';
 import { Icon } from '../ui/icons';
 import { activeWords, restSummary, STATE, tokenWords } from './logic';
+import { teamAnchor } from './team-logic';
 
 /** The command that makes a waiting session show up the moment it stops. */
 export const INSTALL_HOOKS = 'repo-pulse claude install-hooks';
@@ -96,15 +99,83 @@ function WaitingCard({
   );
 }
 
+/**
+ * A team of Conductor's that waits for the user: its approvals and
+ * questions in one card, answered in Conductor, never here.
+ */
+function TeamCard({
+  swarm,
+  waiting,
+  fresh,
+  now,
+}: {
+  swarm: Swarm;
+  waiting: NonNullable<Swarm['waiting']>;
+  fresh: boolean;
+  now: Date;
+}) {
+  return (
+    <li
+      className={cn(
+        'flex gap-3 rounded-lg bg-surface p-4 shadow-[inset_0_0_0_1.5px_var(--st-fail)] max-sm:p-3',
+        fresh && 'fresh',
+      )}
+    >
+      <Disc urgency="now" kind="mission-waiting" size="lg" />
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 flex items-center gap-2 text-xs">
+          <span className="rounded-sm bg-fail px-1.5 font-bold text-surface">Now</span>
+          {swarm.repo !== null && <span className="mono truncate">{shortName(swarm.repo)}</span>}
+          <Age at={waiting.since} now={now} />
+        </p>
+        <h3 className="text-md font-semibold">{waiting.title}</h3>
+        <p className="mt-0.5 text-sm text-muted">
+          Conductor asked {forWords(waiting.since, now)} ago. It is answered in Conductor.
+        </p>
+        <p className="text-sm font-medium text-fail-fg">The team waits until you answer.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <ActionButton
+            action={{ label: 'Answer in Conductor', method: 'link', target: waiting.link }}
+            variant="primary"
+            name={`Answer in Conductor for ${swarm.name}`}
+          />
+          <a
+            href={`#${teamAnchor(swarm.id)}`}
+            aria-label={`Show team of ${swarm.name}`}
+            className={buttonClass('quiet')}
+          >
+            Show team
+          </a>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 export interface LiveProps {
   sessions: readonly AgentSession[];
   now: Date;
 }
 
-/** The sessions that stopped to ask. They come before everything else on the page. */
-export function WaitingLane({ sessions, now }: LiveProps) {
-  const arrived = useArrivals(sessions.map((session) => session.id));
-  if (sessions.length === 0) {
+export interface WaitingProps extends LiveProps {
+  /** Conductor's teams that wait for the user, while it is live. */
+  teams?: readonly Swarm[];
+}
+
+/** What the lane says it holds: agents that stopped to ask, teams that wait, or both. */
+export function waitingSummary(sessions: number, teams: number): string {
+  if (teams === 0) return sessions === 1 ? 'An agent stopped to ask' : 'Agents stopped to ask';
+  if (sessions === 0) return teams === 1 ? 'A team waits for you' : 'Teams wait for you';
+  return 'Agents and teams wait for you';
+}
+
+/** The sessions that stopped to ask, and the teams that wait. They come before everything else on the page. */
+export function WaitingLane({ sessions, teams = [], now }: WaitingProps) {
+  const arrived = useArrivals([
+    ...sessions.map((session) => session.id),
+    ...teams.map((swarm) => `team:${swarm.id}`),
+  ]);
+  if (sessions.length === 0 && teams.length === 0) {
     return (
       <Lane
         zone="done"
@@ -136,11 +207,24 @@ export function WaitingLane({ sessions, now }: LiveProps) {
     <Lane
       zone="needs"
       id="lane-waiting"
-      head={<LaneCount value={sessions.length} className="text-fail-fg" />}
+      head={<LaneCount value={sessions.length + teams.length} className="text-fail-fg" />}
       title="Waiting for you"
-      summary={sessions.length === 1 ? 'An agent stopped to ask' : 'Agents stopped to ask'}
+      summary={waitingSummary(sessions.length, teams.length)}
     >
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        {teams.flatMap((swarm) =>
+          swarm.waiting === null
+            ? []
+            : [
+                <TeamCard
+                  key={`team:${swarm.id}`}
+                  swarm={swarm}
+                  waiting={swarm.waiting}
+                  fresh={arrived.has(`team:${swarm.id}`)}
+                  now={now}
+                />,
+              ],
+        )}
         {sessions.map((session) => (
           <WaitingCard
             key={session.id}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { unclaimedSessions } from '@repo-pulse/shared';
 import type { StoredSession } from '../claude/session-store.js';
 import { emptyTally, type Tally } from '../claude/tally.js';
 import {
@@ -440,7 +441,9 @@ describe('placing Conductor’s sessions', () => {
       marks: new Map([['m', mark('m', { parent: 'a-0', depth: 2 })]]),
     });
     expect(agents.timeline.rows.map((row) => row.repo)).toEqual(['tidewater/harbor-web']);
-    expect(agents.sessions).toMatchObject([
+    // It is shown with its team, not with the user's own.
+    expect(agents.sessions).toEqual([]);
+    expect(agents.swarms.flatMap((swarm) => swarm.sessions)).toMatchObject([
       {
         id: 'm',
         repo: 'tidewater/harbor-web',
@@ -449,7 +452,7 @@ describe('placing Conductor’s sessions', () => {
     ]);
   });
 
-  it('lists no session its team claims, and never lets a team’s sessions take the place of the user’s', () => {
+  it('lists a team’s sessions with the team, and never lets them take the place of the user’s', () => {
     const team = Array.from({ length: MAX_SESSIONS + 5 }, (_, index) =>
       session(`t${String(index)}`, { lastAt: ago(1), last: 'tool-use' }),
     );
@@ -463,12 +466,17 @@ describe('placing Conductor’s sessions', () => {
       ['claimed', mark('claimed')],
     ]);
     const agents = build({ sessions, repos, marks, claiming: new Set(['m-7f3a']) });
-    const ids = agents.sessions.map((entry) => entry.id);
-    expect(ids).toContain('own');
-    expect(ids).not.toContain('claimed');
-    expect(ids.filter((id) => id.startsWith('t'))).toHaveLength(MAX_SESSIONS);
+    expect(agents.sessions.map((entry) => entry.id)).toEqual(['own']);
+    const teams = new Map(agents.swarms.map((swarm) => [swarm.id, swarm]));
+    expect(teams.get('m-9b20')?.sessions).toHaveLength(MAX_SESSIONS);
+    expect(teams.get('m-9b20')?.claimed).toBe(false);
+    expect(teams.get('m-7f3a')).toMatchObject({ claimed: true, sessions: [{ id: 'claimed' }] });
+    // What speaks for itself: the user's own, and a team's that its team does not speak for.
+    const unclaimed = unclaimedSessions(agents).map((entry) => entry.id);
+    expect(unclaimed).toContain('own');
+    expect(unclaimed).not.toContain('claimed');
     // Working, the user's own session comes after the team's newer ones, as any session would.
-    expect(ids.at(-1)).toBe('own');
+    expect(unclaimed.at(-1)).toBe('own');
   });
 
   it('takes a session as its team’s only while its mission claims it', () => {

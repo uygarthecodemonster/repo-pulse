@@ -165,7 +165,18 @@ describe('GET /api/v1/agents', () => {
     expect(readConductorStatus(db, '').foreignMarks).toBe(1);
 
     const agents = (await (await get('/api/v1/agents')).json()) as Agents;
-    const byId = new Map(agents.sessions.map((session) => [session.id, session]));
+    // A marked session is shown with its team; the one whose marks were not kept is the user's own.
+    expect(agents.sessions.map((session) => session.id)).toEqual(['foreign']);
+    expect(agents.swarms.map((swarm) => [swarm.id, swarm.source])).toEqual([
+      ['m-7f3a', 'sessions'],
+      ['m-9b20', 'sessions'],
+    ]);
+    const byId = new Map(
+      [...agents.sessions, ...agents.swarms.flatMap((swarm) => swarm.sessions)].map((session) => [
+        session.id,
+        session,
+      ]),
+    );
     expect(byId.get('marked')).toMatchObject({
       repo: 'rowan-vale/atlas-cli',
       name: 'atlas-cli',

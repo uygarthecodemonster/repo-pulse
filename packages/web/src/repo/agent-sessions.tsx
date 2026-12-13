@@ -1,3 +1,4 @@
+import { unclaimedSessions } from '@repo-pulse/shared';
 import { Link } from 'react-router';
 import { STATE } from '../agents/logic';
 import { facts, sessionActions } from '../agents/sessions';
@@ -12,11 +13,16 @@ const LISTED = 5;
 
 /**
  * The agent sessions of the last seven days in one repository: the one
- * that waits for the user first, with the way to it.
+ * that waits for the user first, with the way to it. A session of one of
+ * Conductor's teams is listed while its team does not speak for it, so
+ * one that waits is never lost; the Agents view has the teams.
  */
 export function AgentSessions({ repo, now }: { repo: string; now: Date }) {
   const agents = useAgents().data;
-  const sessions = agents?.sessions.filter((session) => session.repo === repo) ?? [];
+  const sessions =
+    agents === undefined
+      ? []
+      : unclaimedSessions(agents).filter((session) => session.repo === repo);
   return (
     <Block
       id="block-agents"

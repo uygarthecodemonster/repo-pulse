@@ -5,6 +5,8 @@ import { plural } from '../lib/time';
 import { CommitsChart, HoursChart, Timeline } from './charts';
 import { groupSessions, isEmpty } from './logic';
 import { SessionList, WaitingLane, WorkingLane } from './sessions';
+import { showsTeams, waitingSessions, waitingTeams } from './team-logic';
+import { Teams } from './teams';
 
 const LANES = 'grid grid-cols-2 items-start gap-4 max-md:grid-cols-1 max-sm:gap-3';
 
@@ -75,7 +77,9 @@ export function AgentsPage() {
         ) : (
           <Skeleton />
         )
-      ) : !agents.enabled || isEmpty(agents) ? (
+      ) : !agents.enabled ? (
+        <Off agents={agents} now={now} />
+      ) : isEmpty(agents) && !showsTeams(agents) ? (
         <Nothing agents={agents} />
       ) : (
         <Body agents={agents} now={now} />
@@ -84,8 +88,25 @@ export function AgentsPage() {
   );
 }
 
+/**
+ * With Claude Code's sessions not read: what Conductor says of its teams,
+ * when there is any, and what would turn the sessions on.
+ */
+function Off({ agents, now }: { agents: Agents; now: Date }) {
+  if (!showsTeams(agents)) return <Nothing agents={agents} />;
+  const asking = waitingTeams(agents.swarms);
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-sm:gap-3">
+      {asking.length > 0 && <WaitingLane sessions={[]} teams={asking} now={now} />}
+      <Teams swarms={agents.swarms} conductor={agents.conductor} now={now} />
+      <Nothing agents={agents} />
+    </div>
+  );
+}
+
 function Body({ agents, now }: { agents: Agents; now: Date }) {
-  const { waiting, working, rest } = groupSessions(agents.sessions);
+  const { working, rest } = groupSessions(agents.sessions);
+  const waiting = waitingSessions(agents);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-sm:gap-3">
       {agents.unrecognised > 0 && (
@@ -95,10 +116,19 @@ function Body({ agents, now }: { agents: Agents; now: Date }) {
           left out. Claude Code may have changed how it writes them.
         </p>
       )}
-      <div className={LANES}>
-        <WaitingLane sessions={waiting} now={now} />
-        <WorkingLane sessions={working} now={now} />
-      </div>
+      {showsTeams(agents) ? (
+        // A team that waits is among the first things on the page; the teams come before the user's own sessions at work.
+        <>
+          <WaitingLane sessions={waiting} teams={waitingTeams(agents.swarms)} now={now} />
+          <Teams swarms={agents.swarms} conductor={agents.conductor} now={now} />
+          <WorkingLane sessions={working} now={now} />
+        </>
+      ) : (
+        <div className={LANES}>
+          <WaitingLane sessions={waiting} now={now} />
+          <WorkingLane sessions={working} now={now} />
+        </div>
+      )}
       <SessionList sessions={rest} now={now} />
       <Timeline timeline={agents.timeline} />
       <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1 max-sm:gap-3">

@@ -1,19 +1,27 @@
-import type { Agents, AgentSession, AgentTimelineRow, AgentWeek, Commit } from '@repo-pulse/shared';
+import type {
+  Agents,
+  AgentSession,
+  AgentTimelineRow,
+  AgentWeek,
+  Commit,
+  ConductorBudget,
+  ConductorStatus,
+  UsageSource,
+} from '@repo-pulse/shared';
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
 import type { Span } from '../claude/tally.js';
 import {
   allSessions,
   describeSessions,
-  isClaimed,
   RECENT_DAYS,
-  sessionOrder,
   sessionPlacer,
   type Place,
   type Placing,
 } from './agent-sessions.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
 import { WEEKS } from './stats.js';
+import { buildSwarms, type SwarmsConductor } from './swarms.js';
 
 export { cloneOfFolder, folderName, MAX_SESSIONS, sessionState } from './agent-sessions.js';
 
@@ -71,6 +79,14 @@ export function isAgentCommit(times: AgentTimes | undefined, at: string): boolea
   );
 }
 
+/** What Conductor said, for its teams and for the line on how it stands. */
+export interface AgentsConductorInput extends SwarmsConductor {
+  status: Pick<ConductorStatus, 'state' | 'readAt' | 'onHold' | 'killed'>;
+  /** Its own budgets, over all missions. */
+  budgets: ConductorBudget[];
+  usage: UsageSource[];
+}
+
 export interface AgentsInput extends Placing {
   enabled: boolean;
   unrecognised: number;
@@ -84,6 +100,8 @@ export interface AgentsInput extends Placing {
    * only through its team.
    */
   claiming?: ReadonlySet<string>;
+  /** What Conductor said, for its teams, or null when the integration is off. */
+  conductor?: AgentsConductorInput | null;
   /** The user's commits of the last twelve weeks or more. */
   commits: readonly Commit[];
   now: Date;
@@ -102,6 +120,7 @@ export function buildAgents({
   sessions: read,
   live = [],
   claiming = new Set(),
+  conductor = null,
   commits,
   now,
   timeZone,
@@ -110,16 +129,20 @@ export function buildAgents({
   const placeOf = sessionPlacer(placing);
   const recentFrom = now.getTime() - RECENT_DAYS * DAY;
   const sessions = allSessions({ sessions: read, live });
-  // Until the Agents view shows each team on its own, the sessions of a
-  // team are listed with the rest, but never in their place: they are cut
-  // apart, as a team may have many. A session its team claims is left out,
-  // as Needs you and Moving leave it out: its team says what it waits for.
-  const listOf = (keep: (session: AgentSession) => boolean) =>
-    describeSessions({ sessions: read, live, now, keep, ...placing });
-  const listed = [
-    ...listOf((session) => session.mission === null),
-    ...listOf((session) => session.mission !== null && !isClaimed(session, claiming)),
-  ].sort(sessionOrder);
+  // The sessions of Conductor's teams are shown with their teams, and cut
+  // apart from the user's own: a team may have many, and they must never
+  // push the user's own sessions off the list.
+  const listOf = (keep: (session: AgentSession) => boolean, limit?: number) =>
+    describeSessions({ sessions: read, live, now, keep, ...placing, ...(limit && { limit }) });
+  const swarms = buildSwarms({
+    enabled,
+    // Each team cuts its own list, so that one large team never takes the place of another.
+    sessions: listOf((session) => session.mission !== null, Number.POSITIVE_INFINITY),
+    marks: placing.marks ?? new Map(),
+    claiming,
+    conductor,
+    now,
+  });
 
   // Weeks, on the user's calendar.
   const thisWeek = mondayOf(localDay(now, timeZone));
@@ -189,7 +212,20 @@ export function buildAgents({
   return {
     enabled,
     unrecognised,
-    sessions: listed,
+    sessions: listOf((session) => session.mission === null),
+    swarms,
+    conductor:
+      conductor === null
+        ? null
+        : {
+            state: conductor.status.state,
+            readAt: conductor.status.readAt,
+            live: conductor.live,
+            onHold: conductor.status.onHold,
+            killed: conductor.status.killed,
+            budgets: conductor.budgets,
+            usage: conductor.usage,
+          },
     weeks,
     timeline: {
       from: new Date(recentFrom).toISOString(),
