@@ -129,19 +129,20 @@ export function SettingsPage() {
       ) : (
         <>
           <Installation settings={settings} />
-          <table className="w-full border-collapse">
+          {/* Fixed columns: a long name or folder wraps inside its cell and never widens the page. */}
+          <table className="w-full table-fixed border-collapse [overflow-wrap:anywhere]">
             <caption className="border-b border-line px-2 pb-1 text-left text-md font-semibold">
               Settings in effect
             </caption>
             <thead>
               <tr className="border-b border-line text-left text-sm text-muted">
-                <th scope="col" className="h-9 px-2 font-medium">
+                <th scope="col" className="h-9 w-[44%] px-2 font-medium">
                   Setting
                 </th>
                 <th scope="col" className="h-9 px-2 font-medium">
                   Value
                 </th>
-                <th scope="col" className="h-9 px-2 font-medium">
+                <th scope="col" className="h-9 w-[20%] px-2 font-medium max-sm:w-[26%]">
                   Comes from
                 </th>
               </tr>
@@ -159,10 +160,7 @@ export function SettingsPage() {
                 </tr>
                 {section.settings.map((setting) => (
                   <tr key={setting.key} className="border-b border-line-subtle align-top">
-                    <th
-                      scope="row"
-                      className="w-[44%] px-2 py-2 text-left font-normal max-sm:w-auto"
-                    >
+                    <th scope="row" className="px-2 py-2 text-left font-normal">
                       <p>{setting.about}</p>
                       <p className="text-sm text-muted">
                         <span className="mono">{setting.key}</span>
@@ -171,7 +169,7 @@ export function SettingsPage() {
                     <td className="px-2 py-2">
                       <Value name={setting.key} value={setting.value} />
                     </td>
-                    <td className="w-[20%] px-2 py-2 max-sm:w-auto">
+                    <td className="px-2 py-2">
                       {/* A value someone set stands out from the defaults around it. */}
                       <span className={setting.source === 'default' ? 'text-muted' : 'font-medium'}>
                         {SOURCE_WORDS[setting.source]}

@@ -55,6 +55,15 @@ describe('the settings page', () => {
     expect(row(/^Desktop notifications/).getByText('On')).toBeDefined();
   });
 
+  it('keeps its columns whatever the length of a name or a folder, so a phone never scrolls sideways', async () => {
+    fakeServer({ '/api/v1/settings': SETTINGS });
+    renderPage(<SettingsPage />);
+    const table = await screen.findByRole('table', { name: 'Settings in effect' });
+    // A table sizes itself to its longest word unless it is told not to; a real browser checks the result.
+    expect(table.className).toContain('table-fixed');
+    expect(table.className).toContain('[overflow-wrap:anywhere]');
+  });
+
   it('groups the settings by the sections of the file', async () => {
     fakeServer({ '/api/v1/settings': SETTINGS });
     renderPage(<SettingsPage />);
