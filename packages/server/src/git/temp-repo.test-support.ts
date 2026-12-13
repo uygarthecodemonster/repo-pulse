@@ -80,13 +80,15 @@ export class TempRepos {
   /**
    * Commits as someone with this address, written at this moment (an ISO
    * time with its zone) and committed then too, or at `committedAt` as a
-   * rebase or an amend would, instead of as the invented tester now.
+   * rebase or an amend would, instead of as the invented tester now. They
+   * commit it themselves, or `committedBy` does, as when someone else
+   * merges their pull request.
    */
   commitAs(
     dir: string,
     file: string,
     message: string,
-    by: { email: string; at: string; committedAt?: string },
+    by: { email: string; at: string; committedAt?: string; committedBy?: string },
   ): void {
     this.write(dir, file, `${message}\n`);
     this.git(dir, 'add', '--', file);
@@ -95,6 +97,8 @@ export class TempRepos {
         GIT_AUTHOR_NAME: 'Someone Invented',
         GIT_AUTHOR_EMAIL: by.email,
         GIT_AUTHOR_DATE: by.at,
+        GIT_COMMITTER_NAME: 'Someone Invented',
+        GIT_COMMITTER_EMAIL: by.committedBy ?? by.email,
         GIT_COMMITTER_DATE: by.committedAt ?? by.at,
       },
       dir,

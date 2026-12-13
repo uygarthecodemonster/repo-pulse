@@ -27,6 +27,9 @@ import {
 const byProgress = { missionsBy: 'progress' } as const;
 const byStart = { missionsBy: 'start' } as const;
 
+/** A commit the user wrote and also committed, as most are. */
+const own = (repo: string, at: string) => ({ repo, at, selfCommittedAt: at });
+
 function input(changes: Partial<ActivityInput> = {}): ActivityInput {
   return { commits: [], clones: [], sessions: [], missions: [], pullRequests: [], ...changes };
 }
@@ -64,10 +67,10 @@ describe('lastActivity', () => {
     const activity = lastActivity(
       input({
         commits: [
-          { repo: 'rowan-vale/atlas-cli', at: daysAgo(9) },
-          { repo: 'rowan-vale/atlas-cli', at: daysAgo(3) },
-          { repo: 'rowan-vale/atlas-cli', at: daysAgo(5) },
-          { repo: 'fernhill-labs/notes-engine', at: daysAgo(40) },
+          own('rowan-vale/atlas-cli', daysAgo(9)),
+          own('rowan-vale/atlas-cli', daysAgo(3)),
+          own('rowan-vale/atlas-cli', daysAgo(5)),
+          own('fernhill-labs/notes-engine', daysAgo(40)),
         ],
       }),
       byProgress,
@@ -78,6 +81,27 @@ describe('lastActivity', () => {
         ['fernhill-labs/notes-engine', { at: daysAgo(40), what: 'commit' }],
       ]),
     );
+  });
+
+  it('counts only the commits the user also committed when asked to: someone else may merge theirs', () => {
+    const commits = [
+      // Their pull request, merged by someone else a day ago, after their own last commit.
+      { repo: 'rowan-vale/atlas-cli', at: daysAgo(1), selfCommittedAt: daysAgo(6) },
+      { repo: 'fernhill-labs/notes-engine', at: daysAgo(2), selfCommittedAt: null },
+    ];
+    expect(lastActivity(input({ commits }), { ...byStart, commitsBy: 'committer' })).toEqual(
+      new Map([['rowan-vale/atlas-cli', { at: daysAgo(6), what: 'commit' }]]),
+    );
+    expect(lastActivity(input({ commits }), { ...byStart, commitsBy: 'author' })).toEqual(
+      new Map([
+        ['rowan-vale/atlas-cli', { at: daysAgo(1), what: 'commit' }],
+        ['fernhill-labs/notes-engine', { at: daysAgo(2), what: 'commit' }],
+      ]),
+    );
+    expect(lastActivity(input({ commits }), byStart).get('rowan-vale/atlas-cli')).toEqual({
+      at: daysAgo(1),
+      what: 'commit',
+    });
   });
 
   it('takes the checked-out commit only of a clone with no remote', () => {
@@ -181,7 +205,7 @@ describe('lastActivity', () => {
       // No identity set, or none of its commits within the year.
       clone({ path: '/code/ledger', name: 'ledger', repoId: 'rowan-vale/ledger' }),
     ];
-    const commits = [{ repo: 'rowan-vale/tinycron', at: daysAgo(2) }];
+    const commits = [own('rowan-vale/tinycron', daysAgo(2))];
     const expected = new Map<string, LastActivity>([
       ['rowan-vale/tinycron', { at: daysAgo(2), what: 'commit' }],
       ['rowan-vale/atlas-cli', { at: daysAgo(9), what: 'commit' }],
@@ -360,7 +384,7 @@ describe('lastActivity', () => {
     const at = daysAgo(2);
     const activity = lastActivity(
       input({
-        commits: [{ repo: 'tidewater/harbor-api', at }],
+        commits: [own('tidewater/harbor-api', at)],
         missions: [missionTimes({ startedAt: at })],
         clones: [clone({ path: '/work/harbor-api', repoId: 'tidewater/harbor-api' })],
         sessions: [{ id: 's-1', cwd: '/work/harbor-api', lastAt: daysAgo(1) }],
@@ -370,7 +394,7 @@ describe('lastActivity', () => {
     expect(activity.get('tidewater/harbor-api')).toEqual({ at: daysAgo(1), what: 'session' });
     const tied = lastActivity(
       input({
-        commits: [{ repo: 'tidewater/harbor-api', at }],
+        commits: [own('tidewater/harbor-api', at)],
         missions: [missionTimes({ startedAt: at })],
       }),
       byProgress,
@@ -381,7 +405,7 @@ describe('lastActivity', () => {
   it('compares times, not their spelling, and says them in UTC', () => {
     const activity = lastActivity(
       input({
-        commits: [{ repo: 'tidewater/harbor-api', at: '2026-03-08T09:00:00Z' }],
+        commits: [own('tidewater/harbor-api', '2026-03-08T09:00:00Z')],
         missions: [missionTimes({ startedAt: '2026-03-08T11:30:00+02:00' })],
       }),
       byProgress,
@@ -396,10 +420,7 @@ describe('lastActivity', () => {
   it('skips times it cannot read and projects with no id', () => {
     const activity = lastActivity(
       input({
-        commits: [
-          { repo: 'tidewater/harbor-api', at: 'yesterday' },
-          { repo: '', at: daysAgo(1) },
-        ],
+        commits: [own('tidewater/harbor-api', 'yesterday'), own('', daysAgo(1))],
         missions: [missionTimes({ startedAt: '' })],
       }),
       byProgress,

@@ -1,15 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Commit } from '@repo-pulse/shared';
 import { readSyncState, writeSyncState } from '../db/sync-state.js';
 import { GitHubError, type GitHubClient } from './client.js';
-import { removeCommitsBefore, saveCommits } from './commit-store.js';
+import { removeCommitsBefore, saveCommits, type StoredCommit } from './commit-store.js';
 import { eachPage, type PageInfo } from './pages.js';
 
 export const VIEWER_ID_QUERY = `query ViewerId { viewer { id } }`;
 
 /**
  * The user's own commits on a repository's default branch since a time: the
- * same rule GitHub uses for its contribution graph. Only numbers are asked for.
+ * same rule GitHub uses for its contribution graph. Only numbers are asked
+ * for, and who committed each one, which is compared with the user and not
+ * kept: a squash or rebase merge of the user's pull request by someone else
+ * is the user's by author too, dated when it was merged.
  */
 export const COMMITS_QUERY = `
   query RepoCommits($owner: String!, $name: String!, $author: ID!, $since: GitTimestamp!, $cursor: String) {
@@ -19,7 +21,7 @@ export const COMMITS_QUERY = `
           ... on Commit {
             history(first: 100, after: $cursor, since: $since, author: { id: $author }) {
               pageInfo { hasNextPage endCursor }
-              nodes { oid committedDate additions deletions }
+              nodes { oid committedDate additions deletions committer { user { id } } }
             }
           }
         }
@@ -39,6 +41,8 @@ interface CommitsData {
             committedDate: string;
             additions: number;
             deletions: number;
+            /** No user when the address is no GitHub account's. */
+            committer: { user: { id: string } | null } | null;
           } | null)[];
         };
       } | null;
@@ -85,7 +89,7 @@ export async function syncCommits(
       typeof syncedAt === 'string'
         ? new Date(Math.max(since.getTime(), new Date(syncedAt).getTime() - DAY))
         : since;
-    const commits: Commit[] = [];
+    const commits: StoredCommit[] = [];
     result.checked++;
     try {
       await eachPage(async (cursor) => {
@@ -107,6 +111,8 @@ export async function syncCommits(
             at: new Date(node.committedDate).toISOString(),
             additions: node.additions,
             deletions: node.deletions,
+            // GitHub commits what is merged or edited through it itself, as "web-flow".
+            committedByUser: node.committer?.user?.id === viewer.id,
           });
         }
         return history.pageInfo;

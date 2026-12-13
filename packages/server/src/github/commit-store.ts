@@ -2,14 +2,31 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Commit } from '@repo-pulse/shared';
 import { number, text, type Row } from '../db/rows.js';
 
+/**
+ * A commit of the user's as it is stored: with whether they also committed
+ * it themselves, which only a break that ends on their own work asks. Said
+ * of none, it is taken as theirs, as every stored commit once was.
+ */
+export interface StoredCommit extends Commit {
+  committedByUser?: boolean;
+}
+
 /** Stores commits that are not there yet. Returns how many were new. */
-export function saveCommits(db: DatabaseSync, commits: readonly Commit[]): number {
+export function saveCommits(db: DatabaseSync, commits: readonly StoredCommit[]): number {
   const save = db.prepare(
-    'INSERT OR IGNORE INTO commits (repo, oid, at, additions, deletions) VALUES (?, ?, ?, ?, ?)',
+    `INSERT OR IGNORE INTO commits (repo, oid, at, additions, deletions, committed_by_user)
+     VALUES (?, ?, ?, ?, ?, ?)`,
   );
   let added = 0;
   for (const commit of commits) {
-    const result = save.run(commit.repo, commit.oid, commit.at, commit.additions, commit.deletions);
+    const result = save.run(
+      commit.repo,
+      commit.oid,
+      commit.at,
+      commit.additions,
+      commit.deletions,
+      commit.committedByUser === false ? 0 : 1,
+    );
     added += Number(result.changes);
   }
   return added;
@@ -40,12 +57,25 @@ export function listCommitTimes(db: DatabaseSync, since: Date): string[] {
     .map((row: Row) => text(row, 'at') ?? '');
 }
 
-/** The time of the latest cached commit in each repository, in no order. */
-export function latestCommits(db: DatabaseSync): Pick<Commit, 'repo' | 'at'>[] {
+/** When the latest commit of a repository was made, and the latest the user also committed. */
+export interface LatestCommit extends Pick<Commit, 'repo' | 'at'> {
+  /** Null when someone else committed every one, as when they merged the user's pull requests. */
+  selfCommittedAt: string | null;
+}
+
+/** The times of the latest cached commits in each repository, in no order. */
+export function latestCommits(db: DatabaseSync): LatestCommit[] {
   return db
-    .prepare('SELECT repo, MAX(at) AS at FROM commits GROUP BY repo')
+    .prepare(
+      `SELECT repo, MAX(at) AS at, MAX(CASE WHEN committed_by_user = 1 THEN at END) AS self_at
+       FROM commits GROUP BY repo`,
+    )
     .all()
-    .map((row: Row) => ({ repo: text(row, 'repo') ?? '', at: text(row, 'at') ?? '' }));
+    .map((row: Row) => ({
+      repo: text(row, 'repo') ?? '',
+      at: text(row, 'at') ?? '',
+      selfCommittedAt: text(row, 'self_at'),
+    }));
 }
 
 /** Forgets the commits made before a time. */

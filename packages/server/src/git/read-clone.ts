@@ -82,18 +82,24 @@ async function lastCommitAt(
 }
 
 /**
- * When the identity `email` last authored a commit on any branch here or
- * on a remote, by its author date. The commit a clone has checked out
- * moves with every pull, and the commits from GitHub are the default
- * branch's only, so a branch the user pushed and works on for weeks would
- * count nowhere else. Conductor's team branches (`conductor/<mission>/…`)
+ * When the identity `email` last wrote and committed a commit on any
+ * branch here or on a remote, by its author date. The commit a clone has
+ * checked out moves with every pull, and the commits from GitHub are the
+ * default branch's only, so a branch the user pushed and works on for
+ * weeks would count nowhere else. Conductor's team branches (`conductor/<mission>/…`)
  * are left out: they live in the user's repository and their agents
  * commit as the user, but a team's work counts by its mission. `HEAD` is
  * added only when it is detached, since otherwise it is one of the
  * branches, and a team's branch checked out must stay left out. The stash
  * and tags are not branches and are left out too.
  *
- * `--author` is a pattern, so the address is matched as fixed text, whole
+ * The identity must have committed it too: when someone else squash
+ * merges the user's pull request, on GitHub or anywhere, the commit is the
+ * user's by author and can be dated when it was merged, and once fetched
+ * it would end a break that waits for the user's own work. Git takes a
+ * commit only when both `--author` and `--committer` match.
+ *
+ * Each is a pattern, so the address is matched as fixed text, whole
  * between its angle brackets and without regard to case, which is how
  * addresses are compared. Git walks and limits by commit date, and a
  * rebased or amended commit keeps its old author date, so every match is
@@ -119,6 +125,7 @@ async function ownCommitAt(
       '--fixed-strings',
       '--regexp-ignore-case',
       `--author=<${email}>`,
+      `--committer=<${email}>`,
       `--since=${new Date(since).toISOString()}`,
       '--format=%at',
       '--exclude=conductor/*',

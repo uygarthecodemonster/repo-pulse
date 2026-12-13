@@ -12,10 +12,15 @@ import { cloneRepoId } from './needs.js';
 
 /**
  * What ends a break early: only what the user did themselves after it
- * began, so a team's mission by when it was started and a pull request by
- * when it was opened, not by a reviewer's comment on it.
+ * began, so a team's mission by when it was started, a pull request by
+ * when it was opened, not by a reviewer's comment on it, and a commit on
+ * GitHub only when the user committed it, not when someone else merged it.
  */
-const OWN_ACTS: ActivityOptions = { missionsBy: 'start', pullRequestsBy: 'opened' };
+const OWN_ACTS: ActivityOptions = {
+  missionsBy: 'start',
+  pullRequestsBy: 'opened',
+  commitsBy: 'committer',
+};
 
 /** What the cache knows of repositories and clones, when the caller has read it already. */
 export interface Known {

@@ -89,6 +89,35 @@ describe('loadAside', () => {
     expect(loadAside(db, NOW, 'UTC')).toEqual([]);
   });
 
+  it("keeps a break when someone else merges the user's pull request, and ends it on their own commit", () => {
+    const db = cache();
+    set(db, 'rowan-vale/atlas-cli');
+    // Squash merged on GitHub by a collaborator: the user's by author, dated when it was merged.
+    saveCommits(db, [
+      {
+        repo: 'rowan-vale/atlas-cli',
+        oid: 'squash',
+        at: daysAgo(1),
+        additions: 1,
+        deletions: 1,
+        committedByUser: false,
+      },
+    ]);
+    expect(loadAside(db, NOW, 'UTC')).toHaveLength(1);
+    expect(removeEndedPauses(db, NOW, 'UTC')).toBe(0);
+    saveCommits(db, [
+      {
+        repo: 'rowan-vale/atlas-cli',
+        oid: 'own',
+        at: daysAgo(1),
+        additions: 1,
+        deletions: 1,
+        committedByUser: true,
+      },
+    ]);
+    expect(loadAside(db, NOW, 'UTC')).toEqual([]);
+  });
+
   it('keeps a break when a team started before it works on, and ends it when the user starts one', () => {
     const db = cache();
     set(db, 'fernhill-labs/notes-engine');

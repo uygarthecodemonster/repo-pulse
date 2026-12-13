@@ -163,7 +163,8 @@ shows: repositories, pull requests and issues that involve you, CI runs,
 the feed, counts for your local clones, and metadata of agent sessions.
 
 - **Never a token**, of GitHub, of Telegram or of Conductor.
-- For your commits: when, where and how many lines. **No commit messages.**
+- For your commits: when, where, how many lines, and whether you committed
+  it yourself, not who did. **No commit messages.**
 - For your clones: counts, branch names and when you last committed
   there. **No file names, no remote address, no email address.**
 - From Conductor: ids, names, states, numbers, times, links and titles

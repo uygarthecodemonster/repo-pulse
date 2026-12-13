@@ -38,7 +38,8 @@ follow [Semantic Versioning](https://semver.org).
   branch you push without a pull request keeps a project from going quiet.
 - **Set aside**: leave a project alone until a date, with a reason. Its
   needs are put away, except those that must not wait, and its tile is
-  dimmed. It can end early when you work on it again.
+  dimmed. It can end early when you work on it again: what you start or
+  commit yourself, not a collaborator merging your pull request.
 
 ### Security
 

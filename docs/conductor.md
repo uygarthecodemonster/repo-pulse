@@ -347,9 +347,10 @@ work there stopped long enough ago: 21 days by default
   project, Conductor's missions there, and your own pull requests. A push to
   GitHub does not count, because bots and other people push too.
 - Your commits are those on GitHub's default branches, and, in each local
-  clone, the latest one that its git identity (`user.email`) wrote on any of
-  its branches or remote-tracking branches, pushed or not. So a feature
-  branch you push for weeks without a pull request counts. A commit is
+  clone, the latest one that its git identity (`user.email`) wrote and
+  committed itself on any of its branches or remote-tracking branches,
+  pushed or not. So a feature branch you push for weeks without a pull
+  request counts, and someone else merging it does not. A commit is
   dated by when it was written, so a rebase does not move it. Conductor's
   team branches (`conductor/…`) are left out, even when you check one out
   to look over a team's work: their agents commit as you, and a team
@@ -389,8 +390,12 @@ ends early when you work on the project again.
 - The last day is a day on the calendar of this machine, from today up to
   366 days ahead. The break holds until that day is over.
 - "End early" counts only what you start after you set it aside: a mission
-  by when it was started, and a pull request by when it was opened. A team
-  already at work, or a reviewer's comment, does not end your break.
+  by when it was started, a pull request by when it was opened, and a
+  commit only when you committed it yourself, on GitHub or in a local
+  clone. A team already at work, a reviewer's comment, or someone else
+  merging your pull request does not end your break. Nor does a merge or
+  an edit you make through GitHub (its website, `gh`, the API or
+  auto-merge), which GitHub commits itself.
 - While it lasts, the project's tile is dimmed with a pause mark, its health
   does not count it as quiet, and it is never raised as gone quiet. Its
   needs are put away, except those that must not wait: a secret, an agent

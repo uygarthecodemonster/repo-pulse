@@ -243,6 +243,23 @@ describe('readClone', () => {
       expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: '2026-03-05T16:30:00.000Z' });
     });
 
+    it("leaves out someone else's merge of the user's work, once fetched", async () => {
+      const dir = withRemote('own-merged');
+      repos.git(dir, 'config', 'user.email', 'ash@example.invalid');
+      repos.commitAs(dir, 'mine.txt', 'Mine', ash('2026-03-02T10:00:00Z'));
+      repos.git(dir, 'push', '--quiet');
+      // A collaborator squash merges the user's pull request: written by the user, as of the merge.
+      const other = path.join(repos.root, 'own-merged-other');
+      repos.git(repos.root, 'clone', '--quiet', path.join(repos.root, 'own-merged.git'), other);
+      repos.commitAs(other, 'squashed.txt', 'Squashed', {
+        ...ash('2026-03-08T15:00:00Z'),
+        committedBy: 'kit@example.invalid',
+      });
+      repos.git(other, 'push', '--quiet', 'origin', 'main');
+      repos.git(dir, 'fetch', '--quiet');
+      expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: '2026-03-02T10:00:00.000Z' });
+    });
+
     it('looks back as far as the cache keeps commits, and no further', async () => {
       expect(OWN_COMMIT_DAYS).toBe(WINDOWS.commitDays);
       const dir = repos.init('own-long-ago');

@@ -1,16 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/open.js';
 import { isQuery } from './client.js';
-import { listCommits, listCommitTimes, removeCommitsBefore, saveCommits } from './commit-store.js';
+import {
+  latestCommits,
+  listCommits,
+  listCommitTimes,
+  removeCommitsBefore,
+  saveCommits,
+} from './commit-store.js';
 import { fakeGitHub, NotFound, type GraphqlCall } from './github.test-support.js';
 import { COMMITS_QUERY, syncCommits, VIEWER_ID_QUERY } from './sync-commits.js';
 
 const SINCE = new Date('2025-03-09T00:00:00.000Z');
-const node = (oid: string, committedDate = '2026-03-01T10:00:00Z') => ({
+const node = (
+  oid: string,
+  committedDate = '2026-03-01T10:00:00Z',
+  committer: unknown = { user: { id: 'U_synthetic' } },
+) => ({
   oid,
   committedDate,
   additions: 10,
   deletions: 4,
+  committer,
 });
 const history = (nodes: unknown[], endCursor: string | null = null) => ({
   repository: {
@@ -101,6 +112,33 @@ describe('syncCommits', () => {
       { repo: 'a/busy', oid: 'c1', at: '2026-03-01T10:00:00.000Z', additions: 10, deletions: 4 },
       { repo: 'a/busy', oid: 'c2', at: '2026-03-02T10:00:00.000Z', additions: 10, deletions: 4 },
     ]);
+  });
+
+  it('keeps whether the user also committed each commit, not who did', async () => {
+    const db = openDatabase(':memory:');
+    const { github } = fakeGitHub(
+      answering((call) =>
+        call.variables['name'] === 'merged'
+          ? history([
+              node('own', '2026-03-01T10:00:00Z'),
+              // Their pull request, squash merged by someone else on GitHub's website.
+              node('squash', '2026-03-05T10:00:00Z', { user: { id: 'U_web_flow' } }),
+              // Committed with an address that is no GitHub account's.
+              node('unknown', '2026-03-06T10:00:00Z', { user: null }),
+            ])
+          : history([node('none', '2026-03-02T10:00:00Z', null)]),
+      ),
+    );
+    await syncCommits(db, github, ['a/merged', 'a/odd'], SINCE);
+    expect(latestCommits(db).sort((a, b) => a.repo.localeCompare(b.repo, 'en'))).toEqual([
+      {
+        repo: 'a/merged',
+        at: '2026-03-06T10:00:00.000Z',
+        selfCommittedAt: '2026-03-01T10:00:00.000Z',
+      },
+      { repo: 'a/odd', at: '2026-03-02T10:00:00.000Z', selfCommittedAt: null },
+    ]);
+    expect(JSON.stringify(db.prepare('SELECT * FROM commits').all())).not.toMatch(/U_/);
   });
 
   it('asks only for what is new the next time, with a day of overlap', async () => {

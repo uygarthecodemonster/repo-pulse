@@ -330,4 +330,16 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE clones ADD COLUMN own_commit_at TEXT;
     `,
   },
+  {
+    version: 16,
+    name: 'whether the user committed a commit themselves',
+    sql: `
+      -- 1 when the user also committed the commit, 0 when someone else did,
+      -- as when they squash or rebase merge the user's pull request on
+      -- GitHub. A break that ends when the user works on a project again
+      -- counts only the first. Commits stored before were all counted
+      -- so, and keep counting so: a break they would have ended is over.
+      ALTER TABLE commits ADD COLUMN committed_by_user INTEGER NOT NULL DEFAULT 1;
+    `,
+  },
 ];

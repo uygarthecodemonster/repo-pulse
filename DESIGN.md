@@ -383,9 +383,10 @@ when **you** last worked there. One pure function (`data/last-activity.ts`)
 answers it, from your own work only:
 
 - your commits on default branches;
-- the latest commit a clone's own git identity (`user.email`) wrote on any
-  of its branches or remote-tracking branches, dated by when it was
-  written, so a branch you push for weeks without a pull request counts;
+- the latest commit a clone's own git identity (`user.email`) wrote and
+  committed on any of its branches or remote-tracking branches, dated by
+  when it was written, so a branch you push for weeks without a pull
+  request counts, but not someone else's merge of it, once fetched;
   Conductor's team branches (`conductor/…`) are left out until they are
   merged into one of yours, even when checked out, since their agents
   commit as you;
@@ -406,8 +407,16 @@ last changed, and a reviewer's comment changes it, so a comment starts a
 new quiet spell: a pull request that others work on is not a project you
 left. And for a break that ends "when I work on it again", only your own
 acts after the break began count: a mission by when it was started (its
-team's sessions are left out), and a pull request by when it was opened.
-A team at work, or a reviewer, never ends your break.
+team's sessions are left out), a pull request by when it was opened, and a
+commit only when you committed it yourself. GitHub finds your commits by
+author, so when someone else squash or rebase merges your pull request,
+the commit is yours by author and dated when it was merged; the commits
+table keeps whether GitHub's committer was you (`committed_by_user`). A
+clone's own commits already ask for its identity as committer too, so a
+fetched merge does not count there either. A merge or edit made through
+GitHub (its website, `gh`, the API or auto-merge) is committed by GitHub
+itself, so it does not end a break even when you made it. A team at work,
+a reviewer, or a collaborator merging your work never ends your break.
 
 The three older times of last activity (the Repos table, health and the
 fleet) say how busy a repository is, whoever made it so, and are unchanged.

@@ -12,10 +12,12 @@ import { cloneRepoId } from './needs.js';
  * branch with no pull request yet is the user's too. Setting a project
  * aside ends on this, and a project is raised as gone quiet on it, so
  * what anyone else does must not count.
- * One thing does, as the plan has it: a pull request the user opened is
- * dated by when it last changed, and a reviewer's comment changes it too.
- * Where only the user's own act may count, it is dated by when they
- * opened it instead (see {@link PullRequestsBy}).
+ * Two things do, as the plan has it: a pull request the user opened is
+ * dated by when it last changed, and a reviewer's comment changes it too;
+ * and a commit of theirs counts when someone else merges it. Where only
+ * the user's own act may count, the pull request is dated by when they
+ * opened it instead (see {@link PullRequestsBy}), and only the commits
+ * they also committed count (see {@link CommitsBy}).
  *
  * The other times of last activity (the Repos table, health, the fleet)
  * say how busy a repository is, whoever made it so, and stay as they are.
@@ -46,11 +48,26 @@ export type MissionsBy = 'progress' | 'start';
  */
 export type PullRequestsBy = 'updated' | 'opened';
 
-/** How the work of a team and of a pull request counts; see {@link MissionsBy}. */
+/**
+ * Which of the user's commits on GitHub count: every one they wrote, or
+ * only those they also committed themselves. GitHub finds them by author,
+ * so when someone else squash or rebase merges the user's pull request,
+ * the commit that lands is the user's too, dated when it was merged; a
+ * break that ends when the user works on the project again must not end
+ * on that. GitHub commits itself what is merged or edited through it (its
+ * website, `gh`, the API or auto-merge), so the user's own work there
+ * counts only by author too. A clone's own commits ask for its identity as
+ * committer already (see `git/read-clone.ts`), so either way they count.
+ */
+export type CommitsBy = 'author' | 'committer';
+
+/** How the work of a team, a pull request and a commit counts; see {@link MissionsBy}. */
 export interface ActivityOptions {
   missionsBy: MissionsBy;
   /** By when it last changed unless said. */
   pullRequestsBy?: PullRequestsBy;
+  /** By author unless said. */
+  commitsBy?: CommitsBy;
 }
 
 /** Where a session last worked, and when. */
@@ -61,8 +78,12 @@ export interface SessionFolder {
 }
 
 export interface ActivityInput extends Placing {
-  /** The user's own commits, as many as are wanted: only the latest of each project counts. */
-  commits: readonly Pick<Commit, 'repo' | 'at'>[];
+  /**
+   * The user's own commits, as many as are wanted: only the latest of each
+   * project counts. `selfCommittedAt` is when the latest of them the user
+   * also committed was made, which is all that counts by committer.
+   */
+  commits: readonly (Pick<Commit, 'repo' | 'at'> & { selfCommittedAt: string | null })[];
   /** The user's agent sessions, Conductor's among them: those are the ones with marks. */
   sessions: readonly SessionFolder[];
   /** Conductor's missions, which the user started. */
@@ -90,7 +111,8 @@ function checkedOutIsOwn(
 /**
  * What the user last did in each project, by its id (`owner/name`, or
  * `local:<path>` for a clone with no GitHub repository):
- * - their commits: those on GitHub's default branches, the latest one a
+ * - their commits: those on GitHub's default branches, all they wrote or
+ *   only those they also committed by `commitsBy`, the latest one a
  *   clone's own identity wrote on any of its branches, and the commit a
  *   clone has checked out when no one else can have made it (see
  *   {@link checkedOutIsOwn});
@@ -107,7 +129,7 @@ function checkedOutIsOwn(
  */
 export function lastActivity(
   input: ActivityInput,
-  { missionsBy, pullRequestsBy = 'updated' }: ActivityOptions,
+  { missionsBy, pullRequestsBy = 'updated', commitsBy = 'author' }: ActivityOptions,
 ): Map<string, LastActivity> {
   const latest = new Map<string, { ms: number; what: ActivityKind }>();
   const note = (repo: string | null, at: string | null, what: ActivityKind) => {
@@ -118,7 +140,9 @@ export function lastActivity(
     if (known === undefined || ms > known.ms) latest.set(repo, { ms, what });
   };
 
-  for (const commit of input.commits) note(commit.repo, commit.at, 'commit');
+  for (const commit of input.commits) {
+    note(commit.repo, commitsBy === 'author' ? commit.at : commit.selfCommittedAt, 'commit');
+  }
   for (const clone of input.clones) {
     const repo = cloneRepoId(clone);
     if (checkedOutIsOwn(clone)) note(repo, clone.lastCommitAt, 'commit');
