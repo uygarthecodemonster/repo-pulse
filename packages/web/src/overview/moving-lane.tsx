@@ -37,13 +37,14 @@ export function movingSummary(moving: readonly MovingItem[]): string {
 function Row({ item, fresh, now }: { item: MovingItem; fresh: boolean; now: Date }) {
   const live = isLive(item);
   // A team's row draws no bar: its line already says how far along it is in words,
-  // and the bar beside "Show team" left its name too little room to be read.
+  // and a bar would take width from its name and from those words.
   const percent =
     item.progress === null || item.team !== null ? null : Math.round(item.progress * 100);
   return (
+    // Its padding keeps a row whose words wrap off the tile's edges; a one-line row stays 46 high.
     <li
       className={cn(
-        'flex min-h-[46px] items-center gap-3 rounded-lg bg-surface px-3',
+        'flex min-h-[46px] items-center gap-3 rounded-lg bg-surface px-3 py-1',
         fresh && 'fresh',
       )}
     >
@@ -72,12 +73,27 @@ function Row({ item, fresh, now }: { item: MovingItem; fresh: boolean; now: Date
             </a>
           )}
         </p>
-        <p className="truncate text-sm text-muted">
-          <span className="mr-1 text-fg">
-            <span className="mono">{shortName(item.repo)}</span>
-          </span>{' '}
-          {item.detail}
-        </p>
+        {/* The second line wraps rather than cuts: a team's words say how far along it is,
+            and they are read in full. "Show team" ends the line when it fits, else goes under it,
+            so it takes no width from the words. */}
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <p className="min-w-0 text-sm break-words text-muted">
+            <span className="mr-1 text-fg">
+              <span className="mono">{shortName(item.repo)}</span>
+            </span>{' '}
+            {item.detail}
+          </p>
+          {item.team !== null && (
+            // Inside repo-pulse: the team's place on the Agents page.
+            <Link
+              to={item.team}
+              aria-label={`Show team of ${item.title}`}
+              className="text-sm whitespace-nowrap text-muted hover:text-fg hover:underline"
+            >
+              Show team
+            </Link>
+          )}
+        </div>
       </div>
       <span className="flex flex-none items-center gap-3">
         {percent !== null && (
@@ -92,16 +108,6 @@ function Row({ item, fresh, now }: { item: MovingItem; fresh: boolean; now: Date
               style={{ width: `${percent}%` }}
             />
           </span>
-        )}
-        {item.team !== null && (
-          // Inside repo-pulse: the team's place on the Agents page.
-          <Link
-            to={item.team}
-            aria-label={`Show team of ${item.title}`}
-            className="text-sm text-muted hover:text-fg hover:underline max-sm:hidden"
-          >
-            Show team
-          </Link>
         )}
         <Age at={item.since} now={now} className="min-w-[30px] text-right" />
       </span>

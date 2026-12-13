@@ -386,9 +386,17 @@ describe('the overview', () => {
     expect(
       within(flight).getByRole('link', { name: 'Show team of Search index' }).getAttribute('href'),
     ).toBe('/agents#mission-m-1');
-    // Its line says how far along it is; a bar beside "Show team" would squeeze its name.
+    // Its line says how far along it is; a bar would squeeze its name.
     expect(within(flight).getByText('3 of 7 agents done')).toBeDefined();
     expect(within(flight).queryByRole('img', { name: /percent done/ })).toBeNull();
+    // Their line is set to wrap rather than cut, and "Show team" sits with it, not beside the age
+    // where it took the words' width; it is hidden at no width. The e2e test checks the layout.
+    const words = within(flight).getByText('3 of 7 agents done');
+    expect(words.className).toContain('break-words');
+    expect(words.className).not.toMatch(/truncate|line-clamp|nowrap|overflow-hidden/);
+    const team = within(flight).getByRole('link', { name: 'Show team of Search index' });
+    expect(words.parentElement?.contains(team)).toBe(true);
+    expect(team.className).not.toMatch(/hidden/);
     // Only the running team turns: a held one goes nowhere.
     const [running, held] = within(flight).getAllByRole('listitem');
     expect(running?.querySelector('.bg-run-bg')).not.toBeNull();

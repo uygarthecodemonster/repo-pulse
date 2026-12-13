@@ -153,7 +153,7 @@ test.describe('Conductor in the demo', () => {
   // A phone, two lanes at 768, the narrowest three lanes at 1100, the README's
   // window at 1280, and two wider desktops.
   for (const width of [390, 768, 1100, 1280, 1440, 1920]) {
-    test(`a running mission's name in Moving is read in full, ${String(width)} wide`, async ({
+    test(`a running mission's name and words in Moving are read in full, ${String(width)} wide`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -166,14 +166,48 @@ test.describe('Conductor in the demo', () => {
       const name = row.getByRole('link', title);
       await expect(name).toBeVisible();
       // Its line says how far along it is in words, so no bar takes room from its name.
-      await expect(row).toContainText('3 of 5 agents done');
+      const words = row.getByText('3 of 5 agents done', { exact: false });
+      await expect(words).toBeVisible();
       await expect(row.getByRole('img', { name: /percent done/ })).toHaveCount(0);
-      // The name sits in a line that cuts off what does not fit: that line must hold all of it.
-      const cut = await name.evaluate((element) => {
+      // Its team is a link at every width: it ends the words' line, or goes under it.
+      const team = row.getByRole('link', { name: 'Show team of Search index' });
+      await expect(team).toBeVisible();
+      /** How much of a line is cut off: the name's line cuts what does not fit, so it must hold all of it. */
+      const cut = (element: HTMLElement | SVGElement) => {
         const line = element.closest('p');
         return line === null ? null : line.scrollWidth - line.clientWidth;
-      });
-      expect(cut).toBe(0);
+      };
+      expect(await name.evaluate(cut)).toBe(0);
+      // The words' line wraps instead: none of it may be cut off, across or down, and it ends
+      // in no ellipsis and is clamped to no number of lines.
+      expect(await words.evaluate(cut)).toBe(0);
+      expect(
+        await words.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return {
+            down: element.scrollHeight - element.clientHeight,
+            ellipsis: style.textOverflow,
+            clamp: style.webkitLineClamp,
+          };
+        }),
+      ).toEqual({ down: 0, ellipsis: 'clip', clamp: 'none' });
+      // The words lie inside their row, and "Show team" lies over none of them.
+      const [rowBox, wordsBox, teamBox] = await Promise.all([
+        row.boundingBox(),
+        words.boundingBox(),
+        team.boundingBox(),
+      ]);
+      if (rowBox === null || wordsBox === null || teamBox === null) throw new Error('not laid out');
+      expect(wordsBox.x).toBeGreaterThanOrEqual(rowBox.x);
+      expect(wordsBox.y).toBeGreaterThanOrEqual(rowBox.y);
+      expect(wordsBox.x + wordsBox.width).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+      expect(wordsBox.y + wordsBox.height).toBeLessThanOrEqual(rowBox.y + rowBox.height);
+      const apart =
+        teamBox.x >= wordsBox.x + wordsBox.width ||
+        teamBox.x + teamBox.width <= wordsBox.x ||
+        teamBox.y >= wordsBox.y + wordsBox.height ||
+        teamBox.y + teamBox.height <= wordsBox.y;
+      expect(apart).toBe(true);
     });
   }
 
