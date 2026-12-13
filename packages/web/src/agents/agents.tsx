@@ -5,7 +5,7 @@ import { plural } from '../lib/time';
 import { CommitsChart, HoursChart, Timeline } from './charts';
 import { groupSessions, isEmpty } from './logic';
 import { SessionList, WaitingLane, WorkingLane } from './sessions';
-import { showsTeams, waitingSessions, waitingTeams } from './team-logic';
+import { agentsSubtitle, showsTeams, waitingSessions, waitingTeams } from './team-logic';
 import { Teams } from './teams';
 
 const LANES = 'grid grid-cols-2 items-start gap-4 max-md:grid-cols-1 max-sm:gap-3';
@@ -52,9 +52,10 @@ function Nothing({ agents }: { agents: Agents }) {
 }
 
 /**
- * What the user's coding agents are doing and have done: the ones that
- * wait for the user first, then the ones at work, then the week. It shows
- * what a session did, in times and counts, and never what was said in it.
+ * What the user's coding agents are doing and have done, Conductor's teams
+ * among them: the ones that wait for the user first, then the ones at work,
+ * then the week. It shows what a session did, in times and counts, and
+ * never what was said in it.
  */
 export function AgentsPage() {
   const query = useAgents();
@@ -65,9 +66,7 @@ export function AgentsPage() {
     <>
       <header className="mb-3">
         <h1 className="text-xl font-semibold tracking-[-0.01em]">Agents</h1>
-        <p className="text-sm text-muted">
-          Your Claude Code sessions on this machine: what they did, never what was said.
-        </p>
+        <p className="text-sm text-muted">{agentsSubtitle(agents)}</p>
       </header>
       {agents === undefined ? (
         query.isError ? (

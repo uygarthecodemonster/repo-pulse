@@ -275,3 +275,23 @@ export function waitingSessions(agents: Pick<Agents, 'sessions' | 'swarms'>): Ag
 export function showsTeams(agents: Pick<Agents, 'swarms' | 'conductor'>): boolean {
   return agents.swarms.length > 0 || agents.conductor?.state === 'connected';
 }
+
+/**
+ * What the page is about, under its title: the sessions, Conductor's teams,
+ * or both, as the page shows them. With reading sessions off and no team,
+ * and before the first answer, it is still the sessions: that is what the
+ * page tells how to turn on. Whichever it is, only what was done is shown.
+ */
+export function agentsSubtitle(
+  agents: Pick<Agents, 'enabled' | 'swarms' | 'conductor'> | undefined,
+): string {
+  const sessions = 'Your Claude Code sessions on this machine';
+  const teams = 'Conductor’s teams';
+  const what =
+    agents === undefined || !showsTeams(agents)
+      ? sessions
+      : agents.enabled
+        ? `${sessions} and ${teams}`
+        : teams;
+  return `${what}: what they did, never what was said.`;
+}

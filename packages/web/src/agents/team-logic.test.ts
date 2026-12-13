@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ago, conductor, NOW, session, swarm, teamAgent } from './agents.test-support';
 import {
   AGENT_GLYPH,
+  agentsSubtitle,
   amount,
   budgetRows,
   clockWords,
@@ -213,5 +214,19 @@ describe('the words of Conductor’s teams', () => {
     expect(showsTeams({ swarms: [], conductor: conductor() })).toBe(true);
     expect(showsTeams({ swarms: [], conductor: conductor({ state: 'not-running' }) })).toBe(false);
     expect(showsTeams({ swarms: [], conductor: null })).toBe(false);
+  });
+
+  it('says what the page shows under its title: the sessions, the teams, or both', () => {
+    const sessions =
+      'Your Claude Code sessions on this machine: what they did, never what was said.';
+    expect(agentsSubtitle(undefined)).toBe(sessions);
+    expect(agentsSubtitle({ enabled: true, swarms: [], conductor: null })).toBe(sessions);
+    expect(agentsSubtitle({ enabled: false, swarms: [], conductor: null })).toBe(sessions);
+    expect(agentsSubtitle({ enabled: true, swarms: [swarm()], conductor: null })).toBe(
+      'Your Claude Code sessions on this machine and Conductor’s teams: what they did, never what was said.',
+    );
+    expect(agentsSubtitle({ enabled: false, swarms: [], conductor: conductor() })).toBe(
+      'Conductor’s teams: what they did, never what was said.',
+    );
   });
 });

@@ -36,7 +36,7 @@ show the short title Claude Code gives a session.
 
 ```toml
 [claude]
-enabled = true     # false turns the reading off and empties the Agents view
+enabled = true     # false stops reading sessions; the Agents view keeps Conductor's teams
 dir = "~/.claude"  # where Claude Code keeps its data
 titles = false     # show session titles
 ```

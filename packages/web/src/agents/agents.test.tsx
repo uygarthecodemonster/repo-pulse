@@ -503,6 +503,31 @@ describe('Conductor’s teams on the Agents view', () => {
     ).toEqual(['lane-waiting', 'swarms']);
   });
 
+  it('says under its title whether it shows the sessions, Conductor’s teams, or both', async () => {
+    const subtitle = () =>
+      screen.getByRole('heading', { level: 1, name: 'Agents' }).nextElementSibling?.textContent;
+    server(agents());
+    const { unmount } = renderPage(<AgentsPage />);
+    await region('Waiting for you');
+    expect(subtitle()).toBe(
+      'Your Claude Code sessions on this machine: what they did, never what was said.',
+    );
+    unmount();
+
+    server(teams());
+    const both = renderPage(<AgentsPage />);
+    await region('Teams');
+    expect(subtitle()).toBe(
+      'Your Claude Code sessions on this machine and Conductor’s teams: what they did, never what was said.',
+    );
+    both.unmount();
+
+    server(teams({ enabled: false }));
+    renderPage(<AgentsPage />);
+    await region('Teams');
+    expect(subtitle()).toBe('Conductor’s teams: what they did, never what was said.');
+  });
+
   it('brings the team a link names into view', async () => {
     // The test browser draws nothing, so it has no scrolling of its own.
     const scrolled = vi.fn();
