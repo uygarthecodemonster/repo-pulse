@@ -209,7 +209,7 @@ you watch them, and Conductor is where you act:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/team-dark.png">
-  <img alt="One team of agents: its budgets for spend, time, tokens, agents and depth, above a tree of its lead, two specialists and their workers, each with its state, its time and a link into Conductor" src="docs/images/team-light.png">
+  <img alt="One team of agents: its budgets for spend, time, tokens, agents, live agents and depth, above a tree of its lead, two specialists and their workers, each with its state, its time and a link into Conductor" src="docs/images/team-light.png">
 </picture>
 
 repo-pulse only reads Conductor's status API, with `GET` and a read token
