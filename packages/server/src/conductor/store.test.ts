@@ -4,6 +4,7 @@ import { openDatabase } from '../db/open.js';
 import { readSyncState, writeSyncState } from '../db/sync-state.js';
 import { META_KEY, SKIPPED_KEY, STATUS_KEY } from './status.js';
 import {
+  findMissions,
   forgetConductorData,
   getTree,
   KEEP_ENDED_DAYS,
@@ -121,6 +122,24 @@ describe('saveMissions', () => {
     saveMissions(db, [mission('m-1'), mission('m-2')]);
     db.prepare("UPDATE conductor_missions SET data = '{' WHERE id = 'm-2'").run();
     expect(listMissions(db).map(({ id }) => id)).toEqual(['m-1']);
+  });
+});
+
+describe('findMissions', () => {
+  it('reads only the missions named, and those in the states asked for, newest first', () => {
+    const db = openDatabase(':memory:');
+    saveMissions(db, [
+      mission('m-1', { startedAt: at(-3 * DAY) }),
+      mission('m-2', { state: 'completed', startedAt: at(-2 * DAY) }),
+      mission('m-3', { state: 'failed', startedAt: at(-DAY) }),
+      mission('m-4', { state: 'held' }),
+    ]);
+    const found = (filter: Parameters<typeof findMissions>[1]) =>
+      findMissions(db, filter).map(({ id }) => id);
+    expect(found({ ids: ['m-3', 'm-9'], states: ['running'] })).toEqual(['m-3', 'm-1']);
+    expect(found({ states: ['held', 'completed'] })).toEqual(['m-4', 'm-2']);
+    expect(found({ ids: ['m-2'] })).toEqual(['m-2']);
+    expect(found({})).toEqual([]);
   });
 });
 

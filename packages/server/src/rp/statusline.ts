@@ -59,7 +59,7 @@ async function line(db: DatabaseSync, io: StatuslineIo, paint: Paint): Promise<s
   const now = io.now();
   const folder = folderOf(await io.input(), io.cwd);
   const clone = cloneOfFolder(listClones(db), folder);
-  const { needs } = loadNeedsList(db, now);
+  const { needs } = loadNeedsList(db, now, null, io.timeZone);
   const parts: string[] = [];
 
   let here = needs;

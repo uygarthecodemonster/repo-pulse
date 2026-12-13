@@ -153,14 +153,14 @@ describe('loadOverview', () => {
     expect(overview.hidden).toBe(1);
     expect(overview.moving.map((item) => item.id)).not.toContain('pr:conflict');
     expect(overview.fleet.find((tile) => tile.name === 'harbor-web')?.state).toBe('quiet');
-    expect(loadNeeds(db, NOW)).toHaveLength(1);
+    expect(loadNeeds(db, NOW, 'UTC')).toHaveLength(1);
   });
 
   it('shows cleared problems as done', () => {
     const db = cache();
-    recordNeeds(db, loadNeeds(db, NOW), new Date(NOW.getTime() - 3_600_000));
+    recordNeeds(db, loadNeeds(db, NOW, 'UTC'), new Date(NOW.getTime() - 3_600_000));
     saveWork(db, [{ kind: 'pr', item: pr({ id: 'conflict' }) }]);
-    recordNeeds(db, loadNeeds(db, NOW), NOW);
+    recordNeeds(db, loadNeeds(db, NOW, 'UTC'), NOW);
     const overview = loadOverview(db, options);
     expect(overview.done.map((item) => item.kind)).toContain('resolved');
     expect(overview.week[0]?.resolved).toBe(1);

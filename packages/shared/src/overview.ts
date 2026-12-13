@@ -20,15 +20,24 @@ export interface Action {
   target: string;
 }
 
-/** The kinds of thing that can need the user, in their default order of rank. */
+/**
+ * The kinds of thing that can need the user, in their default order of rank.
+ * The `mission-` kinds are what Conductor's teams wait for: they are answered
+ * in Conductor, and only raised while what it said is live.
+ */
 export const NEED_KINDS = [
   'secret',
   'agent-waiting',
+  'mission-waiting',
   'review-requested',
   'checks-failing',
   'conflict',
   'changes-requested',
   'unanswered-comment',
+  'mission-failed',
+  'mission-stalled',
+  'mission-review',
+  'mission-capped',
   'unpushed',
   'uncommitted',
   'ci-failing',

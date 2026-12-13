@@ -159,6 +159,21 @@ describe('buildDone', () => {
     expect(items).toEqual([]);
   });
 
+  it('never counts what Conductor waited for as cleared: it is answered there, and named by a mission', () => {
+    const items = done({
+      cleared: (
+        [
+          'mission-waiting',
+          'mission-failed',
+          'mission-stalled',
+          'mission-review',
+          'mission-capped',
+        ] as const
+      ).map((kind) => cleared(`${kind}:m-7`, kind, HOURS_AGO(1), 'Payments retry failed')),
+    });
+    expect(items).toEqual([]);
+  });
+
   it('puts the newest first', () => {
     const items = done({
       pullRequests: [

@@ -238,6 +238,50 @@ describe('the overview', () => {
     expect(within(card).getByRole('link', { name: 'Open pull request' })).toBeDefined();
   });
 
+  it('gives what Conductor waits for a card that leads to Conductor, and its mission', async () => {
+    const conductor = 'http://127.0.0.1:3000';
+    server({
+      ...FULL,
+      needs: [
+        need('mission-waiting:m-1', {
+          kind: 'mission-waiting',
+          urgency: 'now',
+          repo: 'tidewater/harbor-api',
+          title: 'Approval waiting in Payments retry',
+          evidence: 'Approval: a shell command. For refunds, through lead.',
+          risk: 'Denied at 15:14 if unanswered.',
+          primary: {
+            label: 'Answer in Conductor',
+            method: 'link',
+            target: `${conductor}/attention/ap-1`,
+          },
+          more: [{ label: 'Open mission', method: 'link', target: `${conductor}/missions/m-1` }],
+        }),
+        need('mission-stalled:m-2', {
+          kind: 'mission-stalled',
+          title: 'Timezone fixes has stalled',
+          risk: 'It goes no further until someone looks at it in Conductor.',
+          primary: { label: 'Open mission', method: 'link', target: `${conductor}/missions/m-2` },
+          more: [],
+        }),
+      ],
+    });
+    renderPage(<OverviewPage />);
+    await loaded();
+    const needs = lane('Need you');
+    const card = within(needs).getByRole('listitem', {
+      name: (_name, element) => element.textContent.includes('Approval waiting in Payments retry'),
+    });
+    expect(within(card).getByText('Denied at 15:14 if unanswered.')).toBeDefined();
+    const answer = within(card).getByRole('link', { name: 'Answer in Conductor' });
+    expect(answer.getAttribute('href')).toBe(`${conductor}/attention/ap-1`);
+    expect(answer.getAttribute('target')).toBe('_blank');
+    expect(within(card).getByRole('link', { name: 'Open mission' }).getAttribute('href')).toBe(
+      `${conductor}/missions/m-1`,
+    );
+    expect(within(needs).getByText('Timezone fixes has stalled')).toBeDefined();
+  });
+
   it('gives every other thing a row with its action, and a command to copy is a button', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     server();

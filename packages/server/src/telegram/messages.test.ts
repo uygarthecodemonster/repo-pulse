@@ -74,6 +74,61 @@ describe('needLine', () => {
   });
 });
 
+describe('what Conductor waits for', () => {
+  const kinds = [
+    'mission-waiting',
+    'mission-failed',
+    'mission-stalled',
+    'mission-review',
+    'mission-capped',
+  ] as const;
+
+  it('never sends a mission’s name, its project or Conductor’s words, even where names are allowed', () => {
+    const lines = kinds.map((kind) =>
+      needLine(need(kind, { title: 'Payments retry is ready to review' }), everything),
+    );
+    expect(lines).toEqual([
+      '• Conductor is waiting for you',
+      '• A mission in Conductor failed',
+      '• A mission in Conductor has stalled',
+      '• A mission in Conductor is ready to review',
+      '• A mission in Conductor is held at its budget',
+    ]);
+    expect(needLine(need('mission-waiting'), { named: () => false })).toBe(
+      '• Conductor is waiting for you',
+    );
+    const text = digestText(
+      kinds.map((kind) =>
+        need(kind, {
+          urgency: kind === 'mission-waiting' ? 'now' : 'soon',
+          title: 'Payments retry',
+        }),
+      ),
+      everything,
+    );
+    expect(text).not.toMatch(/Payments retry|quillmark|EVIDENCE|RISK|example\.test/);
+  });
+
+  it('counts missions with the rest', () => {
+    const text = digestText(
+      [
+        need('mission-waiting', { title: 'a' }),
+        need('mission-waiting', { title: 'b' }),
+        need('mission-failed'),
+        need('mission-stalled'),
+        need('mission-review', { title: 'a' }),
+        need('mission-review', { title: 'b' }),
+        need('mission-capped', { title: 'a' }),
+        need('mission-capped', { title: 'b' }),
+      ],
+      wording(),
+    );
+    expect(text.split('\n').at(-1)).toBe(
+      'Also: 2 missions waiting in Conductor, 1 failed mission, 1 stalled mission, 2 missions ready to review, 2 missions held at their budget.',
+    );
+  });
+});
+
 describe('digestText', () => {
   it('says that nothing needs the user when nothing does', () => {
     expect(digestText([], wording())).toBe(

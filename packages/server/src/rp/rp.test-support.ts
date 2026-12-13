@@ -47,6 +47,7 @@ export async function rp(
       homeDir: dir,
     },
     now: () => NOW,
+    timeZone: 'UTC',
     width: 200,
     color: false,
     open: (view) => {

@@ -4,6 +4,7 @@ import {
   type AttentionItem,
   type IsoDateTime,
   type Mission,
+  type MissionState,
   type TreeAgent,
 } from '@repo-pulse/shared';
 import { inTransaction, text, type Row } from '../db/rows.js';
@@ -137,17 +138,38 @@ export function markGone(db: DatabaseSync, listed: ReadonlySet<string>): number 
   return open.length;
 }
 
+function missionOf(row: Row): StoredMission[] {
+  const mission = json(row, 'data') as Omit<Mission, 'readAt'> | null;
+  const readAt = text(row, 'read_at');
+  if (mission === null || readAt === null) return [];
+  return [{ ...mission, readAt, gone: row['gone'] === 1 }];
+}
+
 /** Every mission in the cache, newest first. */
 export function listMissions(db: DatabaseSync): StoredMission[] {
   return db
     .prepare('SELECT * FROM conductor_missions ORDER BY started_at DESC, id')
     .all()
-    .flatMap((row) => {
-      const mission = json(row, 'data') as Omit<Mission, 'readAt'> | null;
-      const readAt = text(row, 'read_at');
-      if (mission === null || readAt === null) return [];
-      return [{ ...mission, readAt, gone: row['gone'] === 1 }];
-    });
+    .flatMap(missionOf);
+}
+
+/**
+ * The missions in the cache that are among `ids` or in one of `states`,
+ * newest first. A page that needs a few of them reads only those, not the
+ * history of hundreds.
+ */
+export function findMissions(
+  db: DatabaseSync,
+  { ids = [], states = [] }: { ids?: readonly string[]; states?: readonly MissionState[] },
+): StoredMission[] {
+  return db
+    .prepare(
+      `SELECT * FROM conductor_missions
+       WHERE id IN (SELECT value FROM json_each(?)) OR state IN (SELECT value FROM json_each(?))
+       ORDER BY started_at DESC, id`,
+    )
+    .all(JSON.stringify(ids), JSON.stringify(states))
+    .flatMap(missionOf);
 }
 
 /**

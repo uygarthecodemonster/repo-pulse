@@ -71,13 +71,13 @@ export function addDataRoutes(
   );
 
   app.get(`${API_BASE}/needs`, (c) =>
-    c.json<NeedsList>(loadNeedsList(db, now(), repoOf(c.req.query('repo')))),
+    c.json<NeedsList>(loadNeedsList(db, now(), repoOf(c.req.query('repo')), timeZone)),
   );
 
   // An id holds a repository's name or a folder's path, so it may contain slashes.
   app.get(`${API_BASE}/needs/:id{.+}`, (c) => {
     const id = c.req.param('id');
-    const need = loadNeeds(db, now()).find((entry) => entry.id === id);
+    const need = loadNeeds(db, now(), timeZone).find((entry) => entry.id === id);
     return need === undefined
       ? c.json<ApiError>({ error: 'not_found' }, 404)
       : c.json<NeedItem>(need);
@@ -97,7 +97,7 @@ export function addDataRoutes(
   const putAway = (c: Context, id: string, until: Date | null) => {
     const at = now();
     if (until !== null && until <= at) return c.json<ApiError>({ error: 'bad_request' }, 400);
-    if (!loadNeeds(db, at).some((need) => need.id === id)) {
+    if (!loadNeeds(db, at, timeZone).some((need) => need.id === id)) {
       return c.json<ApiError>({ error: 'not_found' }, 404);
     }
     setItemState(db, id, until, at);

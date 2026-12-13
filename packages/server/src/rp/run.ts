@@ -36,6 +36,8 @@ export interface RpIo {
   err: (line: string) => void;
   environment: Omit<ConfigEnvironment, 'readFile'>;
   now: () => Date;
+  /** The user's time zone, for the times of day in what is printed. */
+  timeZone: string;
   /** The width of the terminal. */
   width: number;
   /** Whether the output is a terminal that shows colour. */
@@ -90,17 +92,17 @@ export async function runRp(argv: readonly string[], io: RpIo): Promise<number> 
 
     switch (command) {
       case undefined: {
-        const summary = summarise(db, now);
+        const summary = summarise(db, now, io.timeZone);
         const quiet = summary.needs + summary.unpushedRepos + summary.failingCiRepos === 0;
         if (values['if-needed'] && quiet) return 0;
         return print(summary, () => summaryLines(summary, now, view.paint));
       }
       case 'needs': {
-        const { needs } = loadNeedsList(db, now);
+        const { needs } = loadNeedsList(db, now, null, io.timeZone);
         return print(needs, () => needsLines(needs, view));
       }
       case 'ci': {
-        const failing = failingCi(loadNeedsList(db, now).needs);
+        const failing = failingCi(loadNeedsList(db, now, null, io.timeZone).needs);
         return print(failing, () => ciLines(failing, view));
       }
       case 'unpushed': {
@@ -111,13 +113,12 @@ export async function runRp(argv: readonly string[], io: RpIo): Promise<number> 
       case 'repo':
       case 'open': {
         // Loaded only here: a table of repositories takes far more of the data layer than the summary does.
-        const [{ loadRepoDetail, loadRepoRows }, { systemTimeZone }, repos] = await Promise.all([
+        const [{ loadRepoDetail, loadRepoRows }, repos] = await Promise.all([
           import('../data/repos.js'),
-          import('../data/calendar.js'),
           import('./repo-view.js'),
         ]);
         const { findRepo, repoLines, reposLines, repoView } = repos;
-        const rows = loadRepoRows(db, now, systemTimeZone());
+        const rows = loadRepoRows(db, now, io.timeZone);
         if (command === 'repos') return print(rows, () => reposLines(rows, view, values.all));
         if (name === undefined) {
           io.err('Which repository? For example: rp repo harbor-web');
@@ -133,7 +134,7 @@ export async function runRp(argv: readonly string[], io: RpIo): Promise<number> 
           return 2;
         }
         if (command === 'open') return await io.open(repoView(match.row.id));
-        const detail = loadRepoDetail(db, match.row.id, now, systemTimeZone(), rows);
+        const detail = loadRepoDetail(db, match.row.id, now, io.timeZone, rows);
         if (detail === null) return 1;
         return print(detail, () => repoLines(detail, view));
       }

@@ -7,8 +7,10 @@ import type { NeedItem, NeedKind, WeeklyReview } from '@repo-pulse/shared';
  * - A repository that is not public is not named, and neither is what is
  *   in it, unless the user turned that on. It is counted, as "a private
  *   repository".
- * - A secret and a waiting agent are never described by their own title,
- *   which names a file or what a session is about: only by their kind.
+ * - A secret, a waiting agent and anything of Conductor's are never
+ *   described by their own title, which names a file, what a session is
+ *   about or a mission: only by their kind. What is Conductor's does not
+ *   name its project either: nothing it says leaves the machine.
  * - Nothing from a file, a comment or a session is ever part of a message.
  */
 
@@ -26,11 +28,16 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 const KIND: Record<NeedKind, string> = {
   secret: 'A secret in uncommitted work',
   'agent-waiting': 'An agent is waiting for you',
+  'mission-waiting': 'Conductor is waiting for you',
   'review-requested': 'A review is requested from you',
   'checks-failing': 'Checks are failing on a pull request of yours',
   conflict: 'A pull request of yours has conflicts',
   'changes-requested': 'Changes were requested on a pull request of yours',
   'unanswered-comment': 'A comment is waiting for your answer',
+  'mission-failed': 'A mission in Conductor failed',
+  'mission-stalled': 'A mission in Conductor has stalled',
+  'mission-review': 'A mission in Conductor is ready to review',
+  'mission-capped': 'A mission in Conductor is held at its budget',
   unpushed: 'Commits that are only on one machine',
   uncommitted: 'Uncommitted work that is getting old',
   'ci-failing': 'CI is failing on the default branch',
@@ -41,6 +48,7 @@ const KIND: Record<NeedKind, string> = {
 const COUNTED: Record<NeedKind, [string, string]> = {
   secret: ['secret in uncommitted work', 'secrets in uncommitted work'],
   'agent-waiting': ['agent waiting', 'agents waiting'],
+  'mission-waiting': ['mission waiting in Conductor', 'missions waiting in Conductor'],
   'review-requested': ['review requested', 'reviews requested'],
   'checks-failing': ['pull request with failing checks', 'pull requests with failing checks'],
   conflict: ['pull request with conflicts', 'pull requests with conflicts'],
@@ -49,14 +57,30 @@ const COUNTED: Record<NeedKind, [string, string]> = {
     'pull requests with changes requested',
   ],
   'unanswered-comment': ['comment to answer', 'comments to answer'],
+  'mission-failed': ['failed mission', 'failed missions'],
+  'mission-stalled': ['stalled mission', 'stalled missions'],
+  'mission-review': ['mission ready to review', 'missions ready to review'],
+  'mission-capped': ['mission held at its budget', 'missions held at their budget'],
   unpushed: ['clone with unpushed commits', 'clones with unpushed commits'],
   uncommitted: ['clone with old uncommitted work', 'clones with old uncommitted work'],
   'ci-failing': ['default branch with failing CI', 'default branches with failing CI'],
   'stale-pr': ['stale pull request', 'stale pull requests'],
 };
 
-/** The kinds whose own title is never sent: it names a file, or what a session is about. */
-const NEVER_TITLED: readonly NeedKind[] = ['secret', 'agent-waiting'];
+/**
+ * The kinds whose own title is never sent: it names a file, or what a
+ * session is about, or a mission (contract §1.4: nothing of Conductor's
+ * crosses the machine boundary).
+ */
+const NEVER_TITLED: readonly NeedKind[] = [
+  'secret',
+  'agent-waiting',
+  'mission-waiting',
+  'mission-failed',
+  'mission-stalled',
+  'mission-review',
+  'mission-capped',
+];
 /** The kinds whose title is the pull request's or the issue's, with what is wrong added in words. */
 const TITLED: Partial<Record<NeedKind, string>> = {
   'review-requested': 'review requested',
@@ -75,8 +99,18 @@ function repoName(repo: string): string {
   return repo.split(/[\\/]/).filter(Boolean).at(-1) ?? 'a local folder';
 }
 
+/** The kinds that come from Conductor, whose project is its word, as its titles are. */
+const CONDUCTORS: readonly NeedKind[] = [
+  'mission-waiting',
+  'mission-failed',
+  'mission-stalled',
+  'mission-review',
+  'mission-capped',
+];
+
 /** One need as one line. */
 export function needLine(need: NeedItem, { named }: Pick<Wording, 'named'>): string {
+  if (CONDUCTORS.includes(need.kind)) return `• ${KIND[need.kind]}`;
   if (!named(need.repo)) return `• ${KIND[need.kind]} · ${PRIVATE}`;
   const about = TITLED[need.kind];
   const what =

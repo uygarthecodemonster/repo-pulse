@@ -47,17 +47,39 @@ export function readTelegramStatus(db: DatabaseSync, enabled: boolean): Telegram
 export function alertKinds(config: Config['telegram']): NeedKind[] {
   return [
     ...(config.alertSecrets ? (['secret'] as const) : []),
-    ...(config.alertAgents ? (['agent-waiting'] as const) : []),
+    // Conductor's approvals and questions wait as an agent does, and some expire.
+    ...(config.alertAgents ? (['agent-waiting', 'mission-waiting'] as const) : []),
     ...(config.alertFailingCi ? (['checks-failing', 'ci-failing'] as const) : []),
   ];
 }
 
 /**
  * What makes an alert the same alert. An agent that waits again after it
- * was answered is news again, so its key holds since when it waits.
+ * was answered is news again, and so is a new question in a mission that
+ * already asked one, so their key holds since when they wait.
  */
 const alertKey = (need: NeedItem) =>
-  need.kind === 'agent-waiting' ? `${need.id}@${need.since}` : need.id;
+  need.kind === 'agent-waiting' || need.kind === 'mission-waiting'
+    ? `${need.id}@${need.since}`
+    : need.id;
+
+/**
+ * Whether a need is news. A mission's since when is its newest item's, so
+ * answering that one moves it back to an older item's: one that was there
+ * all along, and that was told of with the newest. So a waiting need is
+ * news only when it waits since later than any time it was seen.
+ */
+function isNews(need: NeedItem, seen: Record<string, string>): boolean {
+  const key = alertKey(need);
+  if (key in seen) return false;
+  if (key === need.id) return true;
+  const prefix = `${need.id}@`;
+  return !Object.keys(seen).some((known) => {
+    if (!known.startsWith(prefix)) return false;
+    const since = known.slice(prefix.length);
+    return !since.includes('@') && since >= need.since;
+  });
+}
 
 function readSeen(db: DatabaseSync): Record<string, string> | null {
   const stored = readSyncState(db, SEEN_KEY);
@@ -152,13 +174,13 @@ export function createTelegramTask({
       config.weeklyReview && weeklyDue(clock, config.weeklyTime, readSyncState(db, WEEKLY_KEY));
     if (kinds.length === 0 && !digest && !weekly) return;
 
-    const needs = loadNeedsList(db, at).needs;
+    const needs = loadNeedsList(db, at, null, timeZone).needs;
     const named = mayName();
 
     if (kinds.length > 0) {
       const present = needs.filter((need) => kinds.includes(need.kind));
       const seen = readSeen(db);
-      const fresh = seen === null ? [] : present.filter((need) => !(alertKey(need) in seen));
+      const fresh = seen === null ? [] : present.filter((need) => isNews(need, seen));
       if (fresh.length > 0 && !(await deliver(alertText(fresh, { named })))) return;
       const stamp = at.toISOString();
       const kept = Object.entries(seen ?? {}).filter(

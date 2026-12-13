@@ -9,6 +9,7 @@ import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import { fakeIo, type FakeIo } from '../cli/cli.test-support.js';
+import { attentionItem, mission, seedConductor } from '../conductor/conductor.test-support.js';
 import { databaseFile, openDatabase } from '../db/open.js';
 import { seedDemo } from '../demo/seed.js';
 import { listClones } from '../git/clone-store.js';
@@ -169,6 +170,38 @@ describe('the MCP server', () => {
 
     const here = await call(client, 'needs_you', { repo: cloned.split('/')[1] });
     expect(list(here.data['needs']).every((need) => need['repo'] === cloned)).toBe(true);
+  });
+
+  it('needs_you says what Conductor waits for, but gives no way to answer it', async () => {
+    const conductor = openDatabase(':memory:');
+    seedConductor(conductor, {
+      readAt: NOW.toISOString(),
+      missions: [
+        mission('m-1', NOW.toISOString(), { name: 'Payments retry' }),
+        mission('m-2', NOW.toISOString(), { name: 'Timezone fixes', stalled: true }),
+      ],
+      attention: [attentionItem('ap-1', ago(3), { expiresAt: ago(-14) })],
+    });
+    const client = await connect({ open: () => ({ db: conductor, close: () => undefined }) });
+    const { data } = await call(client, 'needs_you');
+    const [waiting, stalled] = list(data['needs']);
+    expect(waiting).toEqual({
+      urgency: 'now',
+      kind: 'mission-waiting',
+      repo: 'tidewater/harbor-api',
+      title: 'Approval waiting in Payments retry',
+      evidence: 'Approval: a shell command.',
+      why: 'Denied at 12:14 if unanswered.',
+      since: ago(3),
+      next_step: 'Answer it in Conductor. Only the user can.',
+    });
+    expect(JSON.stringify(waiting)).not.toContain('/attention/');
+    expect(stalled).toMatchObject({
+      kind: 'mission-stalled',
+      next_step: 'Open mission',
+      link: 'http://127.0.0.1:3000/missions/m-2',
+    });
+    conductor.close();
   });
 
   it('list_repos filters by name and by what is going on', async () => {

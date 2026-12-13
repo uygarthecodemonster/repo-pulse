@@ -73,8 +73,8 @@ export interface Summary {
   lastSyncAt: string | null;
 }
 
-export function summarise(db: DatabaseSync, now: Date): Summary {
-  const { needs } = loadNeedsList(db, now);
+export function summarise(db: DatabaseSync, now: Date, timeZone: string): Summary {
+  const { needs } = loadNeedsList(db, now, null, timeZone);
   const lastSyncAt = readSyncState(db, LAST_SYNC_KEY);
   return {
     needs: needs.length,

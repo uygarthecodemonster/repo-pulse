@@ -304,7 +304,7 @@ desktop = true
 | `telegram.digest_time`          | `"08:00"`              | When, on your own clock                                                  |
 | `telegram.alert_secrets`        | `false`                | An alert for a secret in uncommitted work                                |
 | `telegram.alert_failing_ci`     | `false`                | An alert for newly failing CI                                            |
-| `telegram.alert_agents`         | `false`                | An alert for an agent that waits for you                                 |
+| `telegram.alert_agents`         | `false`                | An alert for an agent, or Conductor, that waits for you                  |
 | `telegram.weekly_review`        | `false`                | The weekly review, on Sunday                                             |
 | `telegram.weekly_time`          | `"18:00"`              | When                                                                     |
 | `telegram.name_private`         | `false`                | Name private repositories in messages                                    |

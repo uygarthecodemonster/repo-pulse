@@ -1,7 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { AgentSession, NeedItem, NeedsList, TrackedClone } from '@repo-pulse/shared';
+import type {
+  AgentSession,
+  NeedItem,
+  NeedsList,
+  TrackedClone,
+  TreeAgent,
+} from '@repo-pulse/shared';
 import { listAgentEvents } from '../claude/live-store.js';
 import { listSessions, listSessionsById } from '../claude/session-store.js';
+import { readConductorStatus } from '../conductor/status.js';
+import { findMissions, getTree, listAttention } from '../conductor/store.js';
+import { readConfigView } from '../config/view.js';
 import { listItemStates } from '../db/item-state.js';
 import { readSyncState, VIEWER_KEY } from '../db/sync-state.js';
 import { listClones } from '../git/clone-store.js';
@@ -10,8 +19,10 @@ import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { listChecks } from '../preflight/store.js';
 import { describeSessions, RECENT_DAYS } from './agent-sessions.js';
+import { isLive, stillWaiting } from './conductor.js';
 import { describeChecks } from './findings.js';
 import { splitHandled } from './handled.js';
+import { ASKS, type MissionNeedsInput } from './mission-needs.js';
 import { buildNeeds } from './needs.js';
 
 /*
@@ -61,8 +72,49 @@ function loadWaitingAgents(
   return describeSessions({ sessions, live, clones, now });
 }
 
-/** Everything that needs the user according to the cache, ranked, put-away items included. */
-export function loadNeeds(db: DatabaseSync, now: Date): NeedItem[] {
+/**
+ * What Conductor said that a need is built from, or nothing while it is
+ * not live. Only the missions the attention list names and the running
+ * ones are read, and only the teams of those that ask something, so a long
+ * history costs nothing here.
+ */
+function loadConductorNeeds(
+  db: DatabaseSync,
+  now: Date,
+  timeZone: string,
+): Omit<MissionNeedsInput, 'now'> | null {
+  const { url } = readConfigView(db).conductor;
+  const status = readConductorStatus(db, url);
+  if (!isLive(status, now)) return null;
+  const attention = stillWaiting(listAttention(db), now);
+  const named = [...new Set(attention.map((item) => item.mission))];
+  const asking = new Set(
+    attention.filter((item) => ASKS.includes(item.kind)).map((item) => item.mission),
+  );
+  const trees = new Map<string, readonly TreeAgent[]>();
+  for (const mission of asking) {
+    const tree = getTree(db, mission);
+    if (tree !== null) trees.set(mission, tree.agents);
+  }
+  return {
+    missions: findMissions(db, { ids: named, states: ['running'] }),
+    attention,
+    trees,
+    conductorUrl: url,
+    live: true,
+    held: status.onHold || status.killed,
+    readAt: status.readAt,
+    timeZone,
+  };
+}
+
+/**
+ * Everything that needs the user according to the cache, ranked, put-away
+ * items included. The time zone is the user's, for the times of day in
+ * what Conductor waits for. It is asked for, never guessed, so that no
+ * reader words a time on another clock than the rest of the page.
+ */
+export function loadNeeds(db: DatabaseSync, now: Date, timeZone: string): NeedItem[] {
   const clones = listClones(db);
   return buildNeeds({
     viewer: cachedViewer(db),
@@ -73,13 +125,19 @@ export function loadNeeds(db: DatabaseSync, now: Date): NeedItem[] {
     findings: describeChecks(listChecks(db), clones),
     repos: listRepos(db),
     runs: listRuns(db),
+    conductor: loadConductorNeeds(db, now, timeZone),
     now,
   });
 }
 
 /** What needs the user, split into what is shown and what they put away. */
-export function loadNeedsList(db: DatabaseSync, now: Date, repo: string | null = null): NeedsList {
-  const { shown, hidden } = splitHandled(loadNeeds(db, now), listItemStates(db), now);
+export function loadNeedsList(
+  db: DatabaseSync,
+  now: Date,
+  repo: string | null,
+  timeZone: string,
+): NeedsList {
+  const { shown, hidden } = splitHandled(loadNeeds(db, now, timeZone), listItemStates(db), now);
   if (repo === null) return { needs: shown, hidden };
   return {
     needs: shown.filter((need) => need.repo === repo),

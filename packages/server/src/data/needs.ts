@@ -14,6 +14,7 @@ import {
   type TrackedClone,
   type Urgency,
 } from '@repo-pulse/shared';
+import { buildMissionNeeds, type MissionNeedsInput } from './mission-needs.js';
 
 /** After how many days each kind of thing starts to need the user, or becomes more urgent. */
 export const THRESHOLDS = {
@@ -41,6 +42,8 @@ export interface NeedsInput {
   agents?: readonly AgentSession[];
   /** What preflight found in uncommitted work, clone by clone. Only the secrets matter here. */
   findings?: readonly CloneFindings[];
+  /** What Conductor said, when it is on and live. Only what it waits for matters here. */
+  conductor?: Omit<MissionNeedsInput, 'now'> | null;
   now: Date;
 }
 
@@ -86,6 +89,7 @@ export function buildNeeds(input: NeedsInput): NeedItem[] {
   const needs = [
     ...(input.findings ?? []).flatMap(secretNeeds),
     ...(input.agents ?? []).flatMap(agentNeeds),
+    ...(input.conductor ? buildMissionNeeds({ ...input.conductor, now: input.now }) : []),
     ...input.pullRequests.flatMap((pr) => pullRequestNeeds(pr, input)),
     ...input.issues.flatMap((issue) => issueNeeds(issue, input)),
     ...input.clones.flatMap((clone) => cloneNeeds(clone, input.now)),

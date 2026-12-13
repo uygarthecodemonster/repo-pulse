@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { systemEnvironment } from '../config/paths.js';
+import { systemTimeZone } from '../data/calendar.js';
 import { runRp } from '../rp/run.js';
 
 process.exitCode = await runRp(process.argv.slice(2), {
@@ -11,6 +12,7 @@ process.exitCode = await runRp(process.argv.slice(2), {
   },
   environment: systemEnvironment(),
   now: () => new Date(),
+  timeZone: systemTimeZone(),
   // A pipe has no width.
   width: process.stdout.isTTY ? process.stdout.columns : 100,
   color: process.stdout.isTTY && process.env['NO_COLOR'] === undefined,

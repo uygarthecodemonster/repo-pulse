@@ -186,6 +186,12 @@ describe('buildReview', () => {
         need('old-review', 'review-requested', at('2026-03-04')),
         need('new-review', 'review-requested', at('2026-03-11')),
         need('old-comment', 'unanswered-comment', at('2026-03-05', 14)),
+        // Conductor's to keep, however long it waits.
+        need('old-ask', 'mission-waiting', at('2026-03-01')),
+        need('old-failure', 'mission-failed', at('2026-03-01')),
+        need('old-stall', 'mission-stalled', at('2026-03-01')),
+        need('old-result', 'mission-review', at('2026-03-01')),
+        need('old-cap', 'mission-capped', at('2026-03-01')),
       ],
     });
     expect(result.atRisk.map((entry) => entry.id)).toEqual(['secret', 'unpushed', 'ci']);

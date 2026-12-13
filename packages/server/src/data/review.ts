@@ -29,6 +29,17 @@ const AT_RISK: readonly NeedKind[] = [
   'ci-failing',
   'checks-failing',
 ];
+/**
+ * What Conductor waits for is its own to keep: it is never stale or at
+ * risk here, however long it waits.
+ */
+const CONDUCTORS: readonly NeedKind[] = [
+  'mission-waiting',
+  'mission-failed',
+  'mission-stalled',
+  'mission-review',
+  'mission-capped',
+];
 /** Anything else that has waited this long has sat without moving. */
 export const STALE_DAYS = 7;
 
@@ -147,7 +158,9 @@ export function buildReview(input: ReviewInput): WeeklyReview {
     cleared: done.filter((item) => item.kind !== 'merged'),
     stale: needs.filter(
       (need) =>
-        !AT_RISK.includes(need.kind) && (need.kind === 'stale-pr' || need.since <= staleBefore),
+        !AT_RISK.includes(need.kind) &&
+        !CONDUCTORS.includes(need.kind) &&
+        (need.kind === 'stale-pr' || need.since <= staleBefore),
     ),
     atRisk: needs.filter((need) => AT_RISK.includes(need.kind)),
     activeWeeks,

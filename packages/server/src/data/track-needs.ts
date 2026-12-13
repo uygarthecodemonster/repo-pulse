@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { LiveEvent, Topic } from '@repo-pulse/shared';
 import type { Bus } from '../sync/bus.js';
+import { systemTimeZone } from './calendar.js';
 import { recordNeeds, removeClearedBefore, type NeedChanges } from './need-log.js';
 import { loadNeeds } from './overview.js';
 
@@ -8,6 +9,8 @@ export interface TrackOptions {
   db: DatabaseSync;
   bus: Bus<LiveEvent>;
   now?: () => Date;
+  /** The user's time zone; the machine's unless said. */
+  timeZone?: string;
   /** Told what started and stopped needing the user, each time something did. */
   onChange?: (changes: NeedChanges) => void;
   onError?: (error: unknown) => void;
@@ -39,13 +42,14 @@ export function trackNeeds({
   db,
   bus,
   now = () => new Date(),
+  timeZone = systemTimeZone(),
   onChange,
   onError,
 }: TrackOptions): () => void {
   const look = (report: boolean) => {
     try {
       const at = now();
-      const changes = recordNeeds(db, loadNeeds(db, at), at);
+      const changes = recordNeeds(db, loadNeeds(db, at, timeZone), at);
       if (report && changes.appeared.length + changes.cleared.length > 0) onChange?.(changes);
     } catch (error) {
       onError?.(error);

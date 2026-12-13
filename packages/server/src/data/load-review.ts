@@ -30,7 +30,7 @@ export function loadReview(
     commits: listCommits(db, since),
     sessions: listSessions(db, since),
     clones: listClones(db),
-    needs: loadNeedsList(db, now).needs,
+    needs: loadNeedsList(db, now, null, timeZone).needs,
     // Not the whole of the statistics for one line of them: only when the year's commits were made.
     activeWeeks: activeWeeksFrom(
       listCommitTimes(db, new Date(now.getTime() - 380 * DAY)),

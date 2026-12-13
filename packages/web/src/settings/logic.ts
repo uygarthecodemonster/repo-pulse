@@ -36,7 +36,7 @@ const ABOUT: Record<string, string> = {
   'telegram.digest_time': 'When the morning digest is sent',
   'telegram.alert_secrets': 'Send at once when a secret is found in uncommitted work',
   'telegram.alert_failing_ci': 'Send at once when CI fails on a branch of yours',
-  'telegram.alert_agents': 'Send at once when an agent waits for you',
+  'telegram.alert_agents': 'Send at once when an agent or Conductor waits for you',
   'telegram.weekly_review': 'Send the weekly review on Sunday',
   'telegram.weekly_time': 'When on Sunday the weekly review is sent',
   'telegram.name_private': 'Name private repositories in messages',

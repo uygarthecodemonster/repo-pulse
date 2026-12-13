@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
+import { attentionItem, mission, seedConductor } from '../conductor/conductor.test-support.js';
 import { defaultConfig } from '../config/schema.js';
 import { clone, finding, repo } from '../data/data.test-support.js';
 import { setItemState } from '../db/item-state.js';
@@ -110,7 +111,7 @@ describe('alertKinds', () => {
     expect(alertKinds(settings())).toEqual([]);
     expect(
       alertKinds(settings({ alertSecrets: true, alertAgents: true, alertFailingCi: true })),
-    ).toEqual(['secret', 'agent-waiting', 'checks-failing', 'ci-failing']);
+    ).toEqual(['secret', 'agent-waiting', 'mission-waiting', 'checks-failing', 'ci-failing']);
     expect(alertKinds(settings({ alertFailingCi: true }))).toEqual([
       'checks-failing',
       'ci-failing',
@@ -200,6 +201,57 @@ describe('alerts', () => {
     wait(db, clock.at);
     await later(MINUTE);
     expect(sent).toHaveLength(2);
+  });
+
+  it('counts what Conductor waits for as an agent that waits, and never names the mission', async () => {
+    const { db, sent, tick, later, clock } = world(settings({ alertAgents: true }));
+    await tick();
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const start = clock.at;
+    /** Conductor, read a moment ago, asks what was asked at each of these times. */
+    const ask = (...since: number[]) => {
+      seedConductor(db, {
+        readAt: iso(clock.at + MINUTE),
+        missions: [mission('m-1', iso(start), { name: 'Payments retry' })],
+        attention: since.map((at, index) => attentionItem(`ap-${String(index)}`, iso(at))),
+      });
+    };
+    ask(start);
+    await later(MINUTE);
+    expect(sent).toEqual(['repo-pulse · needs you now\n• Conductor is waiting for you']);
+    // The same item, still waiting: not news.
+    ask(start);
+    await later(MINUTE);
+    expect(sent).toHaveLength(1);
+    // Another one in the same mission is.
+    clock.at += 10 * MINUTE;
+    ask(start, clock.at);
+    await later(MINUTE);
+    expect(sent).toHaveLength(2);
+    // The newest is answered: the oldest was there all along, and is not news.
+    ask(start);
+    await later(MINUTE);
+    expect(sent).toHaveLength(2);
+    // Nor is it when the newest is asked again as it was.
+    ask(start, clock.at - 2 * MINUTE);
+    await later(MINUTE);
+    expect(sent).toHaveLength(2);
+    expect(sent.join('\n')).not.toContain('Payments retry');
+  });
+
+  it('never names the project Conductor works on, even where repositories may be named', async () => {
+    const { db, sent, tick, later, clock } = world(
+      settings({ alertAgents: true, namePrivate: true }),
+    );
+    await tick();
+    const at = new Date(clock.at).toISOString();
+    seedConductor(db, {
+      readAt: new Date(clock.at + MINUTE).toISOString(),
+      missions: [mission('m-1', at)],
+      attention: [attentionItem('ap-0', at)],
+    });
+    await later(MINUTE);
+    expect(sent).toEqual(['repo-pulse · needs you now\n• Conductor is waiting for you']);
   });
 
   it('is quiet about what comes back soon, and speaks again after a long absence', async () => {

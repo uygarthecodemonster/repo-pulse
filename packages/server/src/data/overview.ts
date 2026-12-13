@@ -41,7 +41,7 @@ export function loadOverview(
   // A day earlier than Monday, so that no time zone can cut off the start of the week.
   const weekStart = new Date(`${addDays(monday, -1)}T00:00:00Z`);
 
-  const all = loadNeeds(db, now);
+  const all = loadNeeds(db, now, timeZone);
   const { shown, hidden } = splitHandled(all, listItemStates(db), now);
   // Built from every need, so that a snoozed item does not reappear as moving.
   const agents = loadAgentSessions(db, now, clones);

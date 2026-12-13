@@ -30,7 +30,7 @@ export function loadRepoRows(db: DatabaseSync, now: Date, timeZone: string): Rep
     runs: listRuns(db),
     // A week more than the table shows, so no time zone can cut off the first one.
     commits: listCommits(db, new Date(now.getTime() - (WEEKS + 1) * 7 * DAY)),
-    needs: splitHandled(loadNeeds(db, now), listItemStates(db), now).shown,
+    needs: splitHandled(loadNeeds(db, now, timeZone), listItemStates(db), now).shown,
     findings: loadFindings(db),
     now,
     timeZone,

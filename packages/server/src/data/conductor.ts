@@ -1,8 +1,23 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { AttentionItem, ConductorOverview } from '@repo-pulse/shared';
+import type { AttentionItem, ConductorOverview, ConductorStatus } from '@repo-pulse/shared';
 import { readStoredMeta, readConductorStatus } from '../conductor/status.js';
 import { listAttention } from '../conductor/store.js';
 import { readConfigView } from '../config/view.js';
+
+/** How long after the last good read what Conductor said is still taken as how things are. */
+export const LIVE_FOR_MS = 2 * 60_000;
+
+/**
+ * Whether what the cache holds of Conductor is how things are now: it is
+ * connected, and was read well at most {@link LIVE_FOR_MS} ago. Only then
+ * does Conductor raise a need or move anything: an approval read ten
+ * minutes ago may long be answered, and a team that was running may have
+ * stopped.
+ */
+export function isLive(status: Pick<ConductorStatus, 'state' | 'readAt'>, now: Date): boolean {
+  if (status.state !== 'connected' || status.readAt === null) return false;
+  return now.getTime() - Date.parse(status.readAt) <= LIVE_FOR_MS;
+}
 
 /** The items that still wait at `now`: an approval past its time has been denied by Conductor already. */
 export function stillWaiting(items: readonly AttentionItem[], now: Date): AttentionItem[] {

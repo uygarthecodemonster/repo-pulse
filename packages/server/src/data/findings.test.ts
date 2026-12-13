@@ -104,7 +104,7 @@ describe('what the cache says about preflight', () => {
     const db = openDatabase(':memory:');
     saveClone(db, clone({ path: '/code/atlas-cli', conflicted: 1 }));
     saveCheck(db, check('/code/atlas-cli'));
-    const needs = loadNeeds(db, NOW);
+    const needs = loadNeeds(db, NOW, 'UTC');
     expect(needs[0]).toMatchObject({
       kind: 'secret',
       urgency: 'now',

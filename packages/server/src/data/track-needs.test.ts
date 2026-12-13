@@ -42,7 +42,7 @@ describe('trackNeeds', () => {
     saveWork(db, [conflicting('a')]);
     start();
     expect(changes).toEqual([]);
-    expect(recordNeeds(db, loadNeeds(db, NOW), NOW)).toEqual({ appeared: [], cleared: [] });
+    expect(recordNeeds(db, loadNeeds(db, NOW, 'UTC'), NOW)).toEqual({ appeared: [], cleared: [] });
   });
 
   it('reports what started and stopped needing the user when the sync changes something', () => {
@@ -86,9 +86,9 @@ describe('trackNeeds', () => {
   it('forgets problems cleared long ago', () => {
     const { db, clock, start } = setup();
     saveWork(db, [conflicting('a')]);
-    recordNeeds(db, loadNeeds(db, NOW), NOW);
+    recordNeeds(db, loadNeeds(db, NOW, 'UTC'), NOW);
     saveWork(db, [resolved('a')]);
-    recordNeeds(db, loadNeeds(db, NOW), later(1));
+    recordNeeds(db, loadNeeds(db, NOW, 'UTC'), later(1));
     clock.now = later(89 * 24 * 60);
     start();
     expect(listCleared(db, NOW)).toHaveLength(1);
