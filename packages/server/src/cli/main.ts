@@ -34,6 +34,8 @@ Usage
                                Code's status line: health, branch, CI and how much needs you
   repo-pulse mcp               Serve repo-pulse's read-only tools to an agent, over standard input and
                                output. Set up with: claude mcp add repo-pulse -- repo-pulse mcp
+  repo-pulse telegram test     Send one line to your Telegram chat, to see that the digest will arrive.
+                               Setting it up: docs/telegram.md
   repo-pulse help              Show this
   repo-pulse --version         Show the version`;
 
@@ -126,6 +128,14 @@ export async function runCli(argv: readonly string[], io: Io): Promise<number> {
         if (rest[0] === 'uninstall-hooks') return uninstallHooks(io);
         io.err('Say which: repo-pulse claude install-hooks, or repo-pulse claude uninstall-hooks.');
         return 2;
+      case 'telegram': {
+        if (rest[0] !== 'test') {
+          io.err('Say what: repo-pulse telegram test');
+          return 2;
+        }
+        const { telegramTest } = await import('./telegram.js');
+        return await telegramTest(io);
+      }
       default:
         io.err(`"${command}" is not a repo-pulse command.`);
         io.err('Run "repo-pulse help" to see the commands.');
