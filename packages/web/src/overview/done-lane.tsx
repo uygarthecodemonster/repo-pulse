@@ -15,7 +15,10 @@ import {
 import { Age } from '../ui/age';
 import { Lane, LaneCount } from './parts';
 
-/** A merge is solid, a mission a diamond, a review an outline, a cleared problem round, a commit pale. */
+/**
+ * A merge is solid, a mission a diamond, a review an outline, a cleared
+ * problem or a release round, a commit pale.
+ */
 const BRICK: Record<BrickKind, string> = {
   merged: 'fill-ok',
   mission: 'fill-ok',
@@ -85,22 +88,26 @@ export function Bricks({ week, now, past = false, className }: BricksProps) {
   const height = rows * STEP - GAP;
   const said = [
     plural(totals.commits, 'commit'),
-    plural(totals.merged, 'pull request merged or released', 'pull requests merged or released'),
+    plural(totals.merged, 'pull request merged', 'pull requests merged'),
     // Said only when there is one: without Conductor there never is.
     totals.missions > 0 && plural(totals.missions, 'mission finished', 'missions finished'),
     plural(totals.reviews, 'review'),
     plural(totals.cleared, 'problem cleared', 'problems cleared'),
+    // A release is drawn round with what was cleared, but it is not a problem.
+    totals.released > 0 && plural(totals.released, 'release'),
   ]
     .filter((part) => part !== false)
     .join(', ');
 
   // A kind with nothing this week has no bricks, so it has no place in the key to them.
+  // The round ones are counted and worded as the weekly review counts them.
+  const round = totals.cleared + totals.released;
   const legend = (
     [
       ['merged', totals.merged, `${totals.merged} merged`],
       ['mission', totals.missions, plural(totals.missions, 'mission')],
       ['review', totals.reviews, plural(totals.reviews, 'review')],
-      ['cleared', totals.cleared, `${totals.cleared} cleared`],
+      ['cleared', round, `${String(round)} cleared or released`],
       ['commit', totals.commits, plural(totals.commits, 'commit')],
     ] satisfies [BrickKind, number, string][]
   ).filter(([, count]) => count > 0);

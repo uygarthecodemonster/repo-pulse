@@ -66,8 +66,10 @@ export function localDay(date: Date): string {
 /* ---- The bricks: one brick per thing done, stacked by day ---- */
 
 /**
- * A merge or a release is solid, a mission of Conductor's a diamond, a
- * review an outline, a cleared problem round, a commit pale.
+ * A merge is solid, a mission of Conductor's a diamond, a review an
+ * outline, a cleared problem or a release round, a commit pale. A release
+ * goes with what was cleared, as the weekly review counts it, so the key
+ * under the bricks and the review's own words never give two numbers.
  */
 export type BrickKind = 'merged' | 'mission' | 'review' | 'cleared' | 'commit';
 
@@ -91,10 +93,10 @@ const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export function brickDays(week: readonly WeekDay[], today: string): BrickDay[] {
   return week.map((day, index) => {
     const finished: BrickKind[] = [
-      ...Array<BrickKind>(day.merged + day.released).fill('merged'),
+      ...Array<BrickKind>(day.merged).fill('merged'),
       ...Array<BrickKind>(day.mission).fill('mission'),
       ...Array<BrickKind>(day.reviewed).fill('review'),
-      ...Array<BrickKind>(day.resolved + day.closed).fill('cleared'),
+      ...Array<BrickKind>(day.resolved + day.closed + day.released).fill('cleared'),
     ];
     const room = Math.max(0, MAX_BRICKS - finished.length);
     const commits = Math.min(day.commits, room);
@@ -110,20 +112,25 @@ export function brickDays(week: readonly WeekDay[], today: string): BrickDay[] {
 }
 
 export interface WeekTotals {
+  /** Pull requests merged: a release is not one. */
   merged: number;
   missions: number;
   reviews: number;
+  /** Problems cleared and issues closed. */
   cleared: number;
+  /** Releases published, drawn round with what was cleared. */
+  released: number;
   commits: number;
 }
 
 export function weekTotals(week: readonly WeekDay[]): WeekTotals {
   const sum = (pick: (day: WeekDay) => number) => week.reduce((total, day) => total + pick(day), 0);
   return {
-    merged: sum((day) => day.merged + day.released),
+    merged: sum((day) => day.merged),
     missions: sum((day) => day.mission),
     reviews: sum((day) => day.reviewed),
     cleared: sum((day) => day.resolved + day.closed),
+    released: sum((day) => day.released),
     commits: sum((day) => day.commits),
   };
 }

@@ -105,8 +105,8 @@ describe('brickDays', () => {
   it('stacks what was finished under the commits of the day', () => {
     expect(days[0]?.bricks).toEqual(['merged', 'commit', 'commit', 'commit', 'commit', 'commit']);
     expect(days[1]?.bricks).toEqual(['review', 'cleared', 'cleared', 'commit', 'commit']);
-    // A release is drawn like a merge: both are work that shipped.
-    expect(days[3]?.bricks.slice(0, 2)).toEqual(['merged', 'merged']);
+    // A release is drawn round with what was cleared, as the weekly review counts it.
+    expect(days[3]?.bricks.slice(0, 2)).toEqual(['merged', 'cleared']);
   });
 
   it('stacks the missions Conductor finished after the merges, before the reviews', () => {
@@ -158,12 +158,22 @@ describe('brickDays', () => {
 describe('weekTotals', () => {
   it('adds the week up by the shapes it is drawn in', () => {
     expect(weekTotals(WEEK)).toEqual({
-      merged: 3,
+      merged: 2,
       missions: 0,
       reviews: 1,
       cleared: 2,
+      released: 1,
       commits: 10,
     });
+  });
+
+  it('counts a release apart from the merges, as the weekly review does', () => {
+    const totals = weekTotals(WEEK);
+    const bricks = brickDays(WEEK, '2026-03-15').flatMap((entry) => entry.bricks);
+    expect(bricks.filter((kind) => kind === 'merged')).toHaveLength(totals.merged);
+    expect(bricks.filter((kind) => kind === 'cleared')).toHaveLength(
+      totals.cleared + totals.released,
+    );
   });
 });
 

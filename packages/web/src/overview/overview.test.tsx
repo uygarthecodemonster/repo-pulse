@@ -414,7 +414,7 @@ describe('the overview', () => {
     const finished = lane('Done this week');
     expect(
       within(finished).getByLabelText(
-        'Since Monday: 12 commits, 2 pull requests merged or released, 2 missions finished, 1 review, 0 problems cleared.',
+        'Since Monday: 12 commits, 2 pull requests merged, 2 missions finished, 1 review, 0 problems cleared.',
       ),
     ).toBeDefined();
     // A diamond: a square turned on its corner, in the stack and in the key.
@@ -429,7 +429,7 @@ describe('the overview', () => {
     const finished = lane('Done this week');
     expect(
       within(finished).getByLabelText(
-        'Since Monday: 12 commits, 2 pull requests merged or released, 1 review, 0 problems cleared.',
+        'Since Monday: 12 commits, 2 pull requests merged, 1 review, 0 problems cleared.',
       ),
     ).toBeDefined();
     expect(finished.querySelectorAll('rect.fill-ok\\/40')).toHaveLength(12 + 1);
@@ -437,6 +437,25 @@ describe('the overview', () => {
     expect(
       within(finished).getByRole('link', { name: 'All 8 this week' }).getAttribute('href'),
     ).toBe('/activity?me=1');
+  });
+
+  it('draws a release round and counts it with what was cleared, as the review does', async () => {
+    server({
+      ...FULL,
+      week: WEEK.map((day, index) => (index === 1 ? { ...day, released: 1 } : day)),
+    });
+    renderPage(<OverviewPage />);
+    await loaded();
+    const finished = lane('Done this week');
+    const bricks = within(finished).getByLabelText(
+      'Since Monday: 12 commits, 2 pull requests merged, 1 review, 0 problems cleared, 1 release.',
+    );
+    expect(bricks.querySelectorAll('rect.fill-ok[rx="5"]')).toHaveLength(1);
+    expect(bricks.querySelectorAll('rect.fill-ok[rx="2"]')).toHaveLength(2);
+    expect(within(finished).getByText('2 merged')).toBeDefined();
+    // The key's glyph for it is round too, so the shape and its count agree.
+    const key = within(finished).getByText('1 cleared or released');
+    expect(key.querySelector('rect')?.getAttribute('rx')).toBe('5');
   });
 
   it('draws twelve weeks of commits under the lanes', async () => {

@@ -64,9 +64,34 @@ describe('the weekly review', () => {
     expect(within(finished).getByText('1 merged, 1 review, 1 cleared or released')).toBeDefined();
     expect(
       within(finished).getByRole('list', {
-        name: 'Since Monday: 11 commits, 1 pull request merged or released, 1 review, 1 problem cleared.',
+        name: 'Since Monday: 11 commits, 1 pull request merged, 1 review, 1 problem cleared.',
       }),
     ).toBeDefined();
+  });
+
+  it('counts a release in the key under the bricks as it does above them', async () => {
+    const base = review();
+    server({
+      '/api/v1/review': review({
+        totals: { ...base.totals, released: 1 },
+        days: base.days.map((day, index) => (index === 3 ? { ...day, released: 1 } : day)),
+        cleared: [...base.cleared, doneItem('v2', { kind: 'released', title: 'v2.0.0' })],
+      }),
+    });
+    page();
+    const finished = await region('Finished this week');
+    expect(within(finished).getByText('1 merged, 1 review, 2 cleared or released')).toBeDefined();
+    // The key under the bricks gives the same numbers, and a release is drawn round, not solid.
+    expect(within(finished).getByText('1 merged')).toBeDefined();
+    expect(within(finished).getByText('2 cleared or released')).toBeDefined();
+    expect(
+      within(finished).getByRole('list', {
+        name: 'Since Monday: 11 commits, 1 pull request merged, 1 review, 1 problem cleared, 1 release.',
+      }),
+    ).toBeDefined();
+    const bricks = within(finished).getByRole('list', { name: /^Since Monday/ });
+    expect(bricks.querySelectorAll('rect.fill-ok[rx="5"]')).toHaveLength(2);
+    expect(bricks.querySelectorAll('rect.fill-ok[rx="2"]')).toHaveLength(1);
   });
 
   it('puts the week beside the four before it, as a chart and as a table', async () => {
