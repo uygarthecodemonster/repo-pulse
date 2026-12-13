@@ -23,9 +23,7 @@ const NOW = new Date('2026-03-09T10:00:00.000Z');
 const now = () => NOW;
 const repos = new TempRepos();
 const empty = path.join(repos.root, 'projects');
-afterAll(() => {
-  repos.remove();
-});
+afterAll(() => repos.remove());
 
 const repo = (nameWithOwner: string, pushedAt: string | null) => {
   const [owner = '', name = ''] = nameWithOwner.split('/');

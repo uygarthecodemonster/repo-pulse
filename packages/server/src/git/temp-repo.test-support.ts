@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -62,9 +63,12 @@ export class TempRepos {
     this.git(dir, 'commit', '--quiet', '-m', message);
   }
 
-  remove(): void {
-    // On Windows a folder cannot be removed while a git started by a server under test still runs
-    // in it, and closing the server does not wait for that git. Up to about five seconds of retries.
-    rmSync(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  /**
+   * On Windows a folder cannot be removed while something still holds it, such as the watcher or a
+   * git of a server under test. Their handles are let go of only once the event loop runs again, so
+   * the retries wait without blocking it.
+   */
+  remove(): Promise<void> {
+    return rm(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }

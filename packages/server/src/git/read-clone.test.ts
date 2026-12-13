@@ -10,9 +10,7 @@ describe('readClone', () => {
   beforeAll(() => {
     repos = new TempRepos();
   });
-  afterAll(() => {
-    repos.remove();
-  });
+  afterAll(() => repos.remove());
 
   /** A clone with a bare repository as its `origin`, with `main` pushed and tracked. */
   function withRemote(name: string): string {

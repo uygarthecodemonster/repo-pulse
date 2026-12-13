@@ -59,9 +59,7 @@ describe('runGit', () => {
     repos = new TempRepos();
     repo = repos.init('plain');
   });
-  afterAll(() => {
-    repos.remove();
-  });
+  afterAll(() => repos.remove());
 
   it('returns what git printed', async () => {
     expect((await runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repo })).trim()).toBe(

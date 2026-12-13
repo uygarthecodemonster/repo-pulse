@@ -9,9 +9,7 @@ import { GitHubSession } from './github/session.js';
 import { startServer, type Server } from './server.js';
 
 const repos = new TempRepos();
-afterAll(() => {
-  repos.remove();
-});
+afterAll(() => repos.remove());
 
 const signedOut = () => new GitHubSession(() => Promise.resolve(null));
 

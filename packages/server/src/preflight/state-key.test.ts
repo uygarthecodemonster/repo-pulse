@@ -8,9 +8,7 @@ let repos: TempRepos;
 beforeAll(() => {
   repos = new TempRepos();
 });
-afterAll(() => {
-  repos.remove();
-});
+afterAll(() => repos.remove());
 
 /** Writes a file as if at a given second, so that two writes are never taken for one. */
 function writeAt(dir: string, file: string, text: string, second: number) {

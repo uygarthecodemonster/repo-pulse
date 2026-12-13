@@ -6,9 +6,7 @@ import { TempRepos } from '../git/temp-repo.test-support.js';
 import { CloneWatcher } from './watch.js';
 
 const repos = new TempRepos();
-afterAll(() => {
-  repos.remove();
-});
+afterAll(() => repos.remove());
 afterEach(() => {
   vi.useRealTimers();
 });

@@ -20,9 +20,7 @@ describe('refreshClones', () => {
     one = repos.init('code/one');
     two = repos.init('code/group/two');
   });
-  afterAll(() => {
-    repos.remove();
-  });
+  afterAll(() => repos.remove());
 
   it('finds, reads and stores every clone, then reports only what changes', async () => {
     const db = openDatabase(':memory:');
