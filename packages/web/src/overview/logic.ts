@@ -48,9 +48,13 @@ export function needsBreakdown(needs: readonly NeedItem[]): string {
     .join(', ');
 }
 
-/** The part of a repository's id that is shown: its name, without the owner or the folder. */
+/**
+ * The part of a repository's id that is shown: its name, without the owner
+ * or the folder. A clone with no repository on GitHub is known by its
+ * folder, which on Windows is written with backslashes.
+ */
 export function shortName(repo: string): string {
-  return repo.split('/').pop() ?? repo;
+  return repo.split(/[\\/]/).pop() ?? repo;
 }
 
 /** A day on the user's calendar, as `YYYY-MM-DD`. */

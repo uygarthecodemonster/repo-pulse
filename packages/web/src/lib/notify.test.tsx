@@ -116,6 +116,14 @@ describe('announce', () => {
     expect(focus).toHaveBeenCalledTimes(2);
   });
 
+  it('names a clone that is in no repository by its folder, on Windows too', () => {
+    announce([
+      need('a', { kind: 'unpushed', repo: 'local:C:\\code\\scratch-experiments' }),
+      need('b', { kind: 'unpushed', repo: 'local:/home/rowan/code/notes' }),
+    ]);
+    expect(shown().map((title) => title.split(': ')[1])).toEqual(['scratch-experiments', 'notes']);
+  });
+
   it('shows one notification for many items at once', () => {
     announce(['a', 'b', 'c', 'd', 'e'].map((id) => need(id)));
     expect(shown()).toEqual(['5 new things need you']);

@@ -76,7 +76,8 @@ export function announce(news: readonly NeedItem[]): void {
     return;
   }
   for (const need of news) {
-    const name = need.repo.split('/').pop() ?? need.repo;
+    // The name without the owner, or the folder of a clone that is in no repository on GitHub.
+    const name = need.repo.split(/[\\/]/).pop() ?? need.repo;
     const one = new Notification(`${HEAD[need.kind] ?? 'Needs you'}: ${name}`, {
       body: `${need.title}\n${need.evidence}`,
       // The same item never stacks up twice.

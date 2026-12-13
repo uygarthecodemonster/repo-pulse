@@ -67,6 +67,7 @@ describe('shortName and localDay', () => {
   it('shows a repository by its name alone', () => {
     expect(shortName('tidewater/harbor-web')).toBe('harbor-web');
     expect(shortName('local:/home/rowan/code/scratch-experiments')).toBe('scratch-experiments');
+    expect(shortName('local:C:\\code\\scratch-experiments')).toBe('scratch-experiments');
     expect(shortName('notes')).toBe('notes');
   });
 
