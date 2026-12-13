@@ -727,6 +727,8 @@ export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone(
       ago(DAY + 6 * HOUR),
       'Support config profiles per workspace',
       58,
+      // An address is one long word: the page has to break it where a phone's screen ends.
+      'The order is written down at https://docs.example.test/atlas/configuration/profiles/resolution-order#workspace-overrides',
     ),
     event(
       'review',

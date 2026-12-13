@@ -30,7 +30,8 @@ export function FeedRow({ entry, now, showRepo = true, fresh = false }: FeedRowP
       <span className="flex-none text-muted max-sm:pt-0.5">
         <Icon icon={FEED_ICON[entry.kind]} />
       </span>
-      <p className="min-w-0 flex-1 sm:truncate">
+      {/* On a phone the sentence wraps, and a word longer than the screen, an address, breaks. */}
+      <p className="min-w-0 flex-1 sm:truncate max-sm:[overflow-wrap:anywhere]">
         <span className="font-medium">{actor}</span> <span className="text-muted">{verb}</span>{' '}
         <a href={entry.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
           {number !== null && <span className="text-muted">{number}</span>}
