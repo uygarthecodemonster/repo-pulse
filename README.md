@@ -53,10 +53,10 @@ before you read anything else.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <b>Agents</b>: which sessions work, wait or are done<br>
+      <b>Agents</b>: what teams and sessions wait for, and each team as a tree<br>
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/agents-dark.png">
-        <img alt="Claude Code sessions per repository with their state" src="docs/images/agents-light.png">
+        <img alt="What agents and teams wait for, each team of agents as a tree with its budgets, and Claude Code sessions with their state" src="docs/images/agents-light.png">
       </picture>
     </td>
     <td width="50%" valign="top">
@@ -202,10 +202,15 @@ you watch them, and Conductor is where you act:
   limit and the time since their last progress. Finished missions are in
   Done.
 - **Each team is a tree** in the Agents view: the lead, its specialists and
-  their workers, each with its state, time and spend, and the team's
-  budgets.
+  their workers, each with its state, its time and, when Conductor gives
+  it, its spend, and the team's budgets.
 - **Send a team** opens Conductor's form for a new mission, filled in for a
   project that went quiet or a mission that stalled. It starts nothing.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/team-dark.png">
+  <img alt="One team of agents: its budgets for spend, time, tokens, agents and depth, above a tree of its lead, two specialists and their workers, each with its state, its time and a link into Conductor" src="docs/images/team-light.png">
+</picture>
 
 repo-pulse only reads Conductor's status API, with `GET` and a read token
 from the environment or the credential store, and only at the address you
