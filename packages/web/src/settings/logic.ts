@@ -1,4 +1,10 @@
-import type { ConfigSource, Setting, SettingValue, TokenFrom } from '@repo-pulse/shared';
+import type {
+  ConfigSource,
+  Setting,
+  SettingValue,
+  TelegramState,
+  TokenFrom,
+} from '@repo-pulse/shared';
 import type { GlyphKind } from '../ui/glyph';
 
 /** What each setting does, by its name in the configuration file. */
@@ -112,5 +118,54 @@ export const TOKEN_WORDS: Record<TokenFrom, { glyph: GlyphKind; text: string; de
     text: 'Not used',
     detail:
       'This is the demo: every repository on these pages is invented, and nothing is read from GitHub.',
+  },
+};
+
+/** The command that tries the chat and says exactly what is wrong. */
+export const TELEGRAM_TEST = 'repo-pulse telegram test';
+
+/** How Telegram stands, in words. `tryIt` offers the command that says more. */
+export const TELEGRAM_WORDS: Record<
+  TelegramState,
+  { glyph: GlyphKind; text: string; detail: string; tryIt: boolean }
+> = {
+  off: {
+    glyph: 'none',
+    text: 'Off',
+    detail:
+      'Nothing is sent. For a digest on your phone every morning, see docs/telegram.md and set enabled = true under [telegram].',
+    tryIt: false,
+  },
+  waiting: {
+    glyph: 'wait',
+    text: 'Starting',
+    detail: 'Looking for the bot token and the chat.',
+    tryIt: false,
+  },
+  ready: {
+    glyph: 'ok',
+    text: 'On',
+    detail: 'It only sends: the bot reads nothing that is written to it.',
+    tryIt: false,
+  },
+  'no-credentials': {
+    glyph: 'warn',
+    text: 'Token or chat not found',
+    detail:
+      'Set REPO_PULSE_TELEGRAM_TOKEN and REPO_PULSE_TELEGRAM_CHAT, or put both into the credential store of this system. They are looked for again every 10 minutes.',
+    tryIt: true,
+  },
+  rejected: {
+    glyph: 'warn',
+    text: 'Not accepted by Telegram',
+    detail:
+      'The bot token or the number of the chat is wrong, or you have not written to the bot yet. Nothing is sent until that is put right.',
+    tryIt: true,
+  },
+  unreachable: {
+    glyph: 'warn',
+    text: 'Telegram was not reached',
+    detail: 'The last message did not get through. It is tried again every minute.',
+    tryIt: false,
   },
 };

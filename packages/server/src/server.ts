@@ -17,6 +17,7 @@ import { listen, type RunningServer } from './http/listen.js';
 import { Bus } from './sync/bus.js';
 import { Scheduler, type SyncTask } from './sync/scheduler.js';
 import { createSyncTasks } from './sync/tasks.js';
+import { readTelegramStatus } from './telegram/task.js';
 import { CloneWatcher } from './sync/watch.js';
 
 export interface ServerOptions {
@@ -123,6 +124,8 @@ export async function startServer({
           file: loadedFrom?.file ?? null,
           // Only where the token was found. The token itself stays inside the session.
           token: demo ? 'demo' : (session.source() ?? 'none'),
+          // How it stands, never the bot's token or the chat. The demo sends nothing.
+          telegram: readTelegramStatus(db, !demo && config.telegram.enabled),
           dataDir: inMemory ? null : dataDir,
           version,
         }),

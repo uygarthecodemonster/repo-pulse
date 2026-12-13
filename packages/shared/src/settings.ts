@@ -37,6 +37,7 @@ export interface Settings {
   /** The configuration file, or null when the server was started without one to look for. */
   file: { path: string; found: boolean } | null;
   token: TokenFrom;
+  telegram: TelegramStatus;
   /** The folder that holds the cache, or null when the cache is kept in memory. */
   dataDir: string | null;
   version: string;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Settings } from '@repo-pulse/shared';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeServer, renderPage, screen, within } from '../test/render';
 import { every, sectionsOf, valueWords } from './logic';
@@ -18,6 +19,7 @@ const SETTINGS: Settings = {
   ],
   file: { path: '/home/rowan/.config/repo-pulse/config.toml', found: true },
   token: 'gh',
+  telegram: { state: 'off', lastSentAt: null },
   dataDir: '/home/rowan/.local/share/repo-pulse',
   version: '1.2.3',
 };
@@ -96,6 +98,69 @@ describe('the settings page', () => {
     expect(await screen.findByText(/This is the demo/)).toBeDefined();
     expect(screen.getByText('None. Every setting has its default.')).toBeDefined();
     expect(screen.getByText(/^In memory\./)).toBeDefined();
+  });
+
+  it('says how Telegram stands, and never shows a token', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-09T10:00:00Z') });
+    const telegram = () => within(screen.getByText('Telegram').closest('div') ?? document.body);
+    fakeServer({ '/api/v1/settings': SETTINGS });
+    const off = renderPage(<SettingsPage />);
+    await screen.findByRole('table');
+    expect(telegram().getByText('Off')).toBeDefined();
+    expect(telegram().getByText(/^Nothing is sent\./)).toBeDefined();
+    expect(telegram().queryByRole('button')).toBeNull();
+    off.unmount();
+
+    fakeServer({
+      '/api/v1/settings': {
+        ...SETTINGS,
+        telegram: { state: 'ready', lastSentAt: '2026-03-09T08:00:00Z' },
+      },
+    });
+    const on = renderPage(<SettingsPage />);
+    await screen.findByRole('table');
+    expect(telegram().getByText('On')).toBeDefined();
+    expect(telegram().getByText(/^It only sends/)).toBeDefined();
+    expect(telegram().getByText('The last message went out 2 hours ago.')).toBeDefined();
+    on.unmount();
+    vi.useRealTimers();
+  });
+
+  it('leads from a problem with Telegram to the command that says what it is', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const telegram = () => within(screen.getByText('Telegram').closest('div') ?? document.body);
+    for (const [state, words] of [
+      ['no-credentials', 'Token or chat not found'],
+      ['rejected', 'Not accepted by Telegram'],
+    ] as const) {
+      fakeServer({
+        '/api/v1/settings': { ...SETTINGS, telegram: { state, lastSentAt: null } },
+      });
+      const page = renderPage(<SettingsPage />);
+      await screen.findByRole('table');
+      expect(telegram().getByText(words)).toBeDefined();
+      await userEvent.click(telegram().getByRole('button', { name: 'Copy test command' }));
+      expect(writeText).toHaveBeenLastCalledWith('repo-pulse telegram test');
+      page.unmount();
+    }
+
+    // Not reached is nothing to fix: it is tried again by itself.
+    fakeServer({
+      '/api/v1/settings': { ...SETTINGS, telegram: { state: 'unreachable', lastSentAt: null } },
+    });
+    renderPage(<SettingsPage />);
+    await screen.findByRole('table');
+    expect(telegram().getByText('Telegram was not reached')).toBeDefined();
+    expect(telegram().queryByRole('button')).toBeNull();
+  });
+
+  it('says that Telegram is starting before the token was looked for', async () => {
+    fakeServer({
+      '/api/v1/settings': { ...SETTINGS, telegram: { state: 'waiting', lastSentAt: null } },
+    });
+    renderPage(<SettingsPage />);
+    expect(await screen.findByText('Looking for the bot token and the chat.')).toBeDefined();
   });
 
   it('shows its shape while loading, and says so when the server is gone', async () => {

@@ -12,6 +12,7 @@ describe('GET /api/v1/settings', () => {
     settings: listSettings(defaultConfig(), { port: 'environment' }),
     file: { path: '/home/rowan/.config/repo-pulse/config.toml', found: false },
     token: 'gh',
+    telegram: { state: 'off', lastSentAt: null },
     dataDir: '/home/rowan/.local/share/repo-pulse',
     version: '1.2.3',
   };

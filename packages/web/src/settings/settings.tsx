@@ -5,6 +5,7 @@ import { ActionButton } from '../ui/action-button';
 import { Glyph } from '../ui/glyph';
 import { sectionsOf, SOURCE_WORDS, TOKEN_WORDS, valueWords } from './logic';
 import { NotificationState } from './notifications';
+import { TelegramState } from './telegram-state';
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -62,6 +63,9 @@ function Installation({ settings }: { settings: Settings }) {
         </Fact>
         <Fact name="Desktop notifications">
           <NotificationState settings={settings.settings} />
+        </Fact>
+        <Fact name="Telegram">
+          <TelegramState telegram={settings.telegram} />
         </Fact>
         <Fact name="Cache">
           {settings.dataDir === null ? (

@@ -72,6 +72,8 @@ describe('startServer', () => {
 
       const settings = JSON.parse((await get(server, '/api/v1/settings')).body) as Settings;
       expect(settings).toMatchObject({ token: 'none', dataDir: null, file: null });
+      // Off unless the user turned it on: nothing looked for a bot's token.
+      expect(settings.telegram).toEqual({ state: 'off', lastSentAt: null });
       expect(settings.settings.find((setting) => setting.key === 'scan.roots')).toEqual({
         key: 'scan.roots',
         value: [path.join(repos.root, 'projects')],
