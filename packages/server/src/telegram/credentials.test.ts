@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CHAT_VARIABLE,
   readCredentials,
+  readSecret,
   TOKEN_VARIABLE,
   windowsScript,
   type ReadCommand,
@@ -17,6 +18,94 @@ function store(values: Record<string, string | null>) {
   };
   return { run, calls };
 }
+
+describe('readSecret', () => {
+  it('takes a set variable from the environment, trimmed, and asks the store nothing', async () => {
+    const { run, calls } = store({ 'some-secret': 'from-store' });
+    expect(
+      await readSecret(
+        { env: { SOME_SECRET: '  from-env\n' }, platform: 'linux', run },
+        'SOME_SECRET',
+        'some-secret',
+      ),
+    ).toEqual({ value: 'from-env', from: 'environment' });
+    expect(calls).toEqual([]);
+  });
+
+  it('asks the store for its own account when the variable is unset or blank', async () => {
+    for (const env of [{}, { SOME_SECRET: '' }, { SOME_SECRET: ' \t ' }]) {
+      const { run, calls } = store({ 'some-secret': ' from-store\n' });
+      expect(
+        await readSecret({ env, platform: 'linux', run }, 'SOME_SECRET', 'some-secret'),
+      ).toEqual({ value: 'from-store', from: 'store' });
+      expect(calls).toEqual([
+        {
+          program: 'secret-tool',
+          args: ['lookup', 'service', 'repo-pulse', 'account', 'some-secret'],
+        },
+      ]);
+    }
+  });
+
+  it('reads only the variable and the account it is given', async () => {
+    const { run, calls } = store({ 'telegram-token': 'not-this-one' });
+    expect(
+      await readSecret(
+        { env: { [TOKEN_VARIABLE]: 'not-this-either' }, platform: 'darwin', run },
+        'OTHER_SECRET',
+        'other-secret',
+      ),
+    ).toBeNull();
+    expect(calls).toEqual([
+      {
+        program: 'security',
+        args: ['find-generic-password', '-s', 'repo-pulse', '-a', 'other-secret', '-w'],
+      },
+    ]);
+  });
+
+  it('is null when the store has nothing, only white space, or cannot be asked', async () => {
+    const empty = store({ 'some-secret': '  \n' });
+    expect(
+      await readSecret(
+        { env: {}, platform: 'win32', run: empty.run },
+        'SOME_SECRET',
+        'some-secret',
+      ),
+    ).toBeNull();
+    expect(empty.calls[0]?.args[3]).toBe(windowsScript('repo-pulse:some-secret'));
+
+    const failed = store({});
+    expect(
+      await readSecret(
+        { env: {}, platform: 'linux', run: failed.run },
+        'SOME_SECRET',
+        'some-secret',
+      ),
+    ).toBeNull();
+    expect(failed.calls).toHaveLength(1);
+
+    const unknown = store({ 'some-secret': 'there' });
+    expect(
+      await readSecret(
+        { env: {}, platform: 'freebsd', run: unknown.run },
+        'SOME_SECRET',
+        'some-secret',
+      ),
+    ).toBeNull();
+    expect(unknown.calls).toEqual([]);
+  });
+
+  it('refuses an account that is not a plain name of ours, before any program runs', async () => {
+    for (const account of ["x'; whoami; '", 'Some-Secret', 'some secret', '', 'a:b']) {
+      const { run, calls } = store({});
+      await expect(
+        readSecret({ env: { SOME_SECRET: 'set' }, platform: 'win32', run }, 'SOME_SECRET', account),
+      ).rejects.toThrow('Not an account name of repo-pulse.');
+      expect(calls).toEqual([]);
+    }
+  });
+});
 
 describe('readCredentials', () => {
   it('takes the token and the chat from the environment, and asks nothing else', async () => {

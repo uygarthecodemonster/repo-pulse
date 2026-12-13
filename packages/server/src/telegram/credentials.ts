@@ -33,7 +33,8 @@ const runCommand: ReadCommand = (program, args) =>
 /**
  * Reads a generic credential from the Windows Credential Manager. There is
  * no command that prints one, so PowerShell calls the system's own
- * `CredRead`. The name is one of ours and holds nothing to escape.
+ * `CredRead`. The name goes into a quoted string as it is, which is safe
+ * because `readSecret` takes only our own plain account names.
  */
 export function windowsScript(target: string): string {
   return [
@@ -100,10 +101,49 @@ function storeCommand(
   }
 }
 
+/**
+ * The shape of our own account names in the store: lower-case words joined
+ * by hyphens. On Windows the name is put into a PowerShell script, where a
+ * quote would end the string and the rest would run as code.
+ */
+const ACCOUNT_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 export interface CredentialSource {
   env: Record<string, string | undefined>;
   platform?: NodeJS.Platform;
   run?: ReadCommand;
+}
+
+/** Where a secret was found, so a status can say so without ever showing it. */
+export type SecretFrom = 'environment' | 'store';
+
+/** One secret and where it was found. Held in memory only. */
+export interface FoundSecret {
+  value: string;
+  from: SecretFrom;
+}
+
+/**
+ * One secret: from the environment variable when it is set, else from the
+ * given account in the credential store of the operating system. The store
+ * is only asked when the environment has nothing, so a value set there wins
+ * and costs no program run. Surrounding white space is dropped and an empty
+ * value counts as none. Null when it is in neither place. The account must
+ * be one of repo-pulse's own fixed names; anything else is a mistake in the
+ * code and throws before any program runs.
+ */
+export async function readSecret(
+  { env, platform = process.platform, run = runCommand }: CredentialSource,
+  variable: string,
+  account: string,
+): Promise<FoundSecret | null> {
+  if (!ACCOUNT_NAME.test(account)) throw new Error('Not an account name of repo-pulse.');
+  const fromEnv = env[variable]?.trim();
+  if (fromEnv !== undefined && fromEnv !== '') return { value: fromEnv, from: 'environment' };
+  const command = storeCommand(platform, account);
+  if (command === null) return null;
+  const found = (await run(command.program, command.args))?.trim();
+  return found === undefined || found === '' ? null : { value: found, from: 'store' };
 }
 
 /**
@@ -112,21 +152,11 @@ export interface CredentialSource {
  * They are never read from the configuration file and never written
  * anywhere. Null when either is missing.
  */
-export async function readCredentials({
-  env,
-  platform = process.platform,
-  run = runCommand,
-}: CredentialSource): Promise<TelegramCredentials | null> {
-  const value = async (variable: string, account: string): Promise<string | null> => {
-    const fromEnv = env[variable]?.trim();
-    if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
-    const command = storeCommand(platform, account);
-    if (command === null) return null;
-    const found = (await run(command.program, command.args))?.trim();
-    return found === undefined || found === '' ? null : found;
-  };
-  const token = await value(TOKEN_VARIABLE, STORE_TOKEN);
+export async function readCredentials(
+  source: CredentialSource,
+): Promise<TelegramCredentials | null> {
+  const token = await readSecret(source, TOKEN_VARIABLE, STORE_TOKEN);
   if (token === null) return null;
-  const chat = await value(CHAT_VARIABLE, STORE_CHAT);
-  return chat === null ? null : { token, chat };
+  const chat = await readSecret(source, CHAT_VARIABLE, STORE_CHAT);
+  return chat === null ? null : { token: token.value, chat: chat.value };
 }
