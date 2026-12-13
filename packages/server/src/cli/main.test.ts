@@ -4,7 +4,14 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Overview, Settings } from '@repo-pulse/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import { fakeIo, freePort, until, type FakeIo, type FakeIoOptions } from './cli.test-support.js';
+import {
+  fakeIo,
+  freePort,
+  freePortPair,
+  until,
+  type FakeIo,
+  type FakeIoOptions,
+} from './cli.test-support.js';
 import { runCli, USAGE } from './main.js';
 
 const made: FakeIo[] = [];
@@ -14,8 +21,11 @@ afterEach(async () => {
   await Promise.all(made.splice(0).map((io) => io.remove()));
 });
 
-async function machine(options: FakeIoOptions = {}): Promise<FakeIo & { port: number }> {
-  const port = await freePort();
+async function machine(
+  options: FakeIoOptions = {},
+  pick: () => Promise<number> = freePort,
+): Promise<FakeIo & { port: number }> {
+  const port = await pick();
   const io = fakeIo({ ...options, env: { REPO_PULSE_PORT: String(port), ...options.env } });
   made.push(io);
   return Object.assign(io, { port });
@@ -232,7 +242,7 @@ describe('repo-pulse open', () => {
 
 describe('repo-pulse demo', () => {
   it('runs invented data on the next port and opens the browser on it', async () => {
-    const io = await machine({ platform: 'linux' });
+    const io = await machine({ platform: 'linux' }, freePortPair);
     const { done } = await running(io, 'demo');
     const url = `http://127.0.0.1:${io.port + 1}`;
     expect(io.lines).toEqual([

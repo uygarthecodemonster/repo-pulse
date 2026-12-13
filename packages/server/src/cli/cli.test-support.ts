@@ -153,6 +153,37 @@ export async function freePort(): Promise<number> {
   });
 }
 
+/** Whether something could listen on `port` just now. */
+async function canListen(port: number): Promise<boolean> {
+  const { createServer } = await import('node:net');
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.once('error', () => {
+      resolve(false);
+    });
+    server.listen(port, '127.0.0.1', () => {
+      server.close(() => {
+        resolve(true);
+      });
+    });
+  });
+}
+
+/**
+ * A port that is free together with the one after it, for the demo, which
+ * runs on the next port. It is picked below the ports the system gives out
+ * on its own (from 32768 on Linux, 49152 on Windows): Windows gives those
+ * out in order, so the port after one it just gave out would go to the
+ * next test of another file that asks for any port.
+ */
+export async function freePortPair(): Promise<number> {
+  for (let tries = 0; tries < 100; tries += 1) {
+    const port = 20_000 + Math.floor(Math.random() * 12_000);
+    if ((await canListen(port)) && (await canListen(port + 1))) return port;
+  }
+  throw new Error('No two free ports in a row.');
+}
+
 /** Waits until something a test started in the background has happened. */
 export async function until(check: () => boolean, what: string): Promise<void> {
   for (let tries = 0; tries < 400; tries++) {

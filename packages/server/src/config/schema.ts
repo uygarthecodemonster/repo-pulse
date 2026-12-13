@@ -11,7 +11,7 @@ const timeOfDay = z
 const days = z.number().int().min(0).max(365);
 
 /** The names of this machine. Conductor is read nowhere else, so its read token never leaves it. */
-const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+export const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /**
  * Conductor's address as an origin, such as `http://127.0.0.1:3000`, or null
@@ -34,7 +34,7 @@ export function loopbackOrigin(text: string): string | null {
   const port = written === undefined ? 0 : Number(written);
   const plain =
     (url.protocol === 'http:' || url.protocol === 'https:') &&
-    LOOPBACK.has(url.hostname) &&
+    LOOPBACK_HOSTS.has(url.hostname) &&
     port >= 1 &&
     port <= 65535 &&
     (url.port === '' || Number(url.port) === port) &&
