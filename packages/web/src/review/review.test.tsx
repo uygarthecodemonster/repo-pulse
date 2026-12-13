@@ -9,6 +9,9 @@ import { ReviewPage } from './review';
 import { review } from './review.test-support';
 
 const NOW = new Date(2026, 2, 12, 15, 0);
+// Some languages put thin spaces around the dash of a span. Testing Library turns those into plain
+// spaces in the page's text, but not in the text searched for.
+const span = (week: string, ends: string) => rangeWords(week, ends).replace(/\s+/g, ' ');
 const server = (routes: Record<string, unknown>) =>
   fakeServer({ '/api/v1/stats': stats(), ...routes });
 const page = (at = '/review') =>
@@ -38,7 +41,7 @@ describe('the weekly review', () => {
     page();
     expect(await screen.findByRole('heading', { level: 1, name: 'Weekly review' })).toBeDefined();
     expect(
-      await screen.findByText(`This week so far, ${rangeWords('2026-03-09', '2026-03-15')}`),
+      await screen.findByText(`This week so far, ${span('2026-03-09', '2026-03-15')}`),
     ).toBeDefined();
     expect(
       screen.getByText(
@@ -212,9 +215,7 @@ describe('the weeks of the review', () => {
     const weeks = within(screen.getByRole('navigation', { name: 'Weeks' }));
     expect(weeks.queryByRole('link', { name: 'Later week' })).toBeNull();
     await userEvent.click(weeks.getByRole('link', { name: 'Earlier week' }));
-    expect(
-      await screen.findByText(`Last week, ${rangeWords('2026-03-02', '2026-03-08')}`),
-    ).toBeDefined();
+    expect(await screen.findByText(`Last week, ${span('2026-03-02', '2026-03-08')}`)).toBeDefined();
     // A week that is over is "that week", and none of its days is today.
     const finished = await region('Finished that week');
     expect(within(finished).getByText('Built that week')).toBeDefined();
@@ -228,7 +229,7 @@ describe('the weeks of the review', () => {
       '/api/v1/review?back=4': review({ week: '2026-02-09', ends: '2026-02-15', weeksBack: 4 }),
     });
     const far = page('/review?back=9');
-    await screen.findByText(`4 weeks ago, ${rangeWords('2026-02-09', '2026-02-15')}`);
+    await screen.findByText(`4 weeks ago, ${span('2026-02-09', '2026-02-15')}`);
     const weeks = within(screen.getByRole('navigation', { name: 'Weeks' }));
     expect(weeks.queryByRole('link', { name: 'Earlier week' })).toBeNull();
     expect(weeks.getByRole('link', { name: 'Later week' }).getAttribute('href')).toBe(

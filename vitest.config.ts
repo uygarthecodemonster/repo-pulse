@@ -1,6 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+// Tests set "now" as a local time, so ages and weeks depend on the zone. CI runs in UTC; pin one
+// zone so every machine counts the same days. Workers inherit it, and Node reads TZ when it changes.
+process.env['TZ'] = 'Europe/Amsterdam';
+
 const src = (pkg: string) =>
   fileURLToPath(new URL(`./packages/${pkg}/src/index.ts`, import.meta.url));
 
