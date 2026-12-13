@@ -280,7 +280,7 @@ test.describe('Conductor in the demo', () => {
       'Tokens 1.2 M of 3 M',
       'Time 48 min of 90 min',
       'Agents 7 of 12',
-      'Live agents 6 of 8',
+      'Live agents 4 of 4',
       'Depth 3 of 4',
     ]);
     // The lead, the two it started, and the four they started, each list inside the one above it.
@@ -297,6 +297,13 @@ test.describe('Conductor in the demo', () => {
       'ledger-tests',
       'webhook-replay',
     ]);
+
+    // A team ready to review counts as done only the agents its tree shows as done: its lead waits for the user.
+    const docs = teams.getByRole('article', { name: 'Docs pass' });
+    await expect(docs.getByText('1 of 2 agents done', { exact: true })).toBeVisible();
+    const docsTree = docs.getByRole('list', { name: 'Agents of Docs pass' });
+    await expect(docsTree.locator(':scope > li > div')).toContainText(['Waiting for you']);
+    await expect(docsTree.locator(':scope > li > ul > li > div')).toContainText(['Done']);
 
     const mission = team.getByRole('link', { name: 'Open mission Payments retry' });
     await expect(mission).toHaveAttribute('href', `${origin}/missions/m-4c1e`);

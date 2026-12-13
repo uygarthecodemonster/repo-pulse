@@ -1,3 +1,4 @@
+import type { TreeAgentState } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/open.js';
 import { seedDemo } from '../demo/seed.js';
@@ -121,5 +122,43 @@ describe('fakeConductorState', () => {
       ).toBeDefined();
     }
     for (const mission of missions.value) expect(trees[mission.id]).toBeDefined();
+  });
+
+  it('counts each team’s agents as its tree shows them', () => {
+    const { missions, meta, trees } = read();
+    // The states that hold a live slot: running, or waiting for an answer to something it asked.
+    const live = new Set<TreeAgentState>(['working', 'approval', 'stuck']);
+    let allLive = 0;
+    for (const mission of missions.value) {
+      const team = trees[mission.id] ?? [];
+      const states = team.map((agent) => agent.state);
+      const holding = states.filter((state) => live.has(state)).length;
+      expect(mission.progress, mission.name).toMatchObject({
+        agentsDone: states.filter((state) => state === 'done').length,
+        agentsTotal: team.length,
+      });
+      if (mission.budgets.agents !== null) {
+        expect(mission.budgets.agents.used, mission.name).toBe(team.length);
+      }
+      if (mission.budgets.depth !== null) {
+        expect(mission.budgets.depth.used, mission.name).toBe(
+          Math.max(...team.map((agent) => agent.depth)),
+        );
+      }
+      if (mission.budgets.liveAgents !== null) {
+        expect(mission.budgets.liveAgents.used, mission.name).toBe(holding);
+        // An agent queues only for a slot, so a team with one queued has none free.
+        if (states.includes('queued')) {
+          expect(mission.budgets.liveAgents.limit, mission.name).toBe(holding);
+        }
+      }
+      allLive += holding;
+    }
+    expect(meta.value.budgets.find((budget) => budget.name === 'liveAgents')?.used).toBe(allLive);
+
+    // Ready to review: the writer is done, and its lead waits for the operator.
+    const docs = missions.value.find((mission) => mission.name === 'Docs pass');
+    expect(docs?.progress).toMatchObject({ agentsDone: 1, agentsTotal: 2 });
+    expect(trees[docs?.id ?? '']?.map((agent) => agent.state)).toEqual(['review', 'done']);
   });
 });

@@ -75,7 +75,9 @@ export function fakeConductorState(now: Date): FakeConductorState {
         tokens: { used: 1_200_000, limit: 3_000_000 },
         minutes: { used: 48, limit: 90 },
         agents: { used: 7, limit: 12 },
-        liveAgents: { used: 6, limit: 8 },
+        // Two working, one waiting for an approval and one stuck hold every live slot,
+        // which is why webhook-replay is queued for one.
+        liveAgents: { used: 4, limit: 4 },
         depth: { used: 3, limit: 4 },
       },
       result: null,
@@ -131,7 +133,8 @@ export function fakeConductorState(now: Date): FakeConductorState {
       startedAt: at(-minutes(95)),
       endedAt: null,
       lastProgressAt: at(-minutes(20)),
-      progress: { agentsDone: 2, agentsTotal: 2, stepsDone: 6, stepsTotal: 6 },
+      // The writer is done; the lead waits for the operator's review, so it is not.
+      progress: { agentsDone: 1, agentsTotal: 2, stepsDone: 6, stepsTotal: 6 },
       needsOperator: 1,
       budgets: { spendUsd: { used: 3.1, limit: 8, estimated: true } },
       result: {
@@ -384,7 +387,8 @@ export function fakeConductorState(now: Date): FakeConductorState {
       budgets: {
         spendUsd: { used: 4.2, limit: 25, estimated: true },
         tokens: { used: 2_400_000, limit: 10_000_000 },
-        liveAgents: { used: 10, limit: 16 },
+        // The live agents of every team, added up.
+        liveAgents: { used: 8, limit: 16 },
       },
       usage: [
         {
