@@ -1,5 +1,5 @@
 import type { Health, RepoDetail } from '@repo-pulse/shared';
-import { ExternalLink, Pause, Play } from 'lucide-react';
+import { ExternalLink, Network, Pause, Play } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 import { FeedRow } from '../activity/feed-row';
 import { askSetAside, asideWords } from '../lib/aside';
@@ -95,6 +95,17 @@ function Header({ detail }: { detail: RepoDetail }) {
               icon={ExternalLink}
             >
               Open on GitHub
+            </LinkButton>
+          )}
+          {detail.sendTeam !== null && (
+            // Opens Conductor's page for a new mission, filled in; the team is started there, or not.
+            <LinkButton
+              href={detail.sendTeam}
+              target="_blank"
+              rel="noopener noreferrer"
+              icon={Network}
+            >
+              Send a team
             </LinkButton>
           )}
           {detail.aside === null ? (

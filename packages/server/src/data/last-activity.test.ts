@@ -111,6 +111,53 @@ describe('lastActivity', () => {
     );
   });
 
+  it('takes the checked-out commit of a clone with a remote while it is not on the remote yet', () => {
+    const activity = lastActivity(
+      input({
+        clones: [
+          // Ahead of what it tracks.
+          clone({ ahead: 2, lastCommitAt: daysAgo(3) }),
+          // A branch of the user's own that tracks nothing.
+          clone({
+            path: '/code/harbor-api',
+            name: 'harbor-api',
+            repoId: 'tidewater/harbor-api',
+            branch: 'feat/tides',
+            upstream: null,
+            ahead: null,
+            unpushedBranches: ['feat/tides'],
+            lastCommitAt: daysAgo(5),
+          }),
+          // Another branch is unpushed, but what is checked out was pulled.
+          clone({
+            path: '/code/tinycron',
+            name: 'tinycron',
+            repoId: 'rowan-vale/tinycron',
+            unpushedBranches: ['spike'],
+            lastCommitAt: daysAgo(1),
+          }),
+          // Detached, with nothing ahead.
+          clone({
+            path: '/code/ledger',
+            name: 'ledger',
+            repoId: 'rowan-vale/ledger',
+            branch: null,
+            ahead: null,
+            unpushedBranches: ['wip'],
+            lastCommitAt: daysAgo(1),
+          }),
+        ],
+      }),
+      byProgress,
+    );
+    expect(activity).toEqual(
+      new Map([
+        ['rowan-vale/atlas-cli', { at: daysAgo(3), what: 'commit' }],
+        ['tidewater/harbor-api', { at: daysAgo(5), what: 'commit' }],
+      ]),
+    );
+  });
+
   it('places sessions by the folder they last worked in, and leaves out the ones in no project', () => {
     const activity = lastActivity(
       input({

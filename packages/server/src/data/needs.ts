@@ -15,6 +15,7 @@ import {
   type Urgency,
 } from '@repo-pulse/shared';
 import { buildMissionNeeds, type MissionNeedsInput } from './mission-needs.js';
+import { quietNeeds, type QuietInput } from './neglect.js';
 
 /** After how many days each kind of thing starts to need the user, or becomes more urgent. */
 export const THRESHOLDS = {
@@ -44,6 +45,8 @@ export interface NeedsInput {
   findings?: readonly CloneFindings[];
   /** What Conductor said, when it is on and live. Only what it waits for matters here. */
   conductor?: Omit<MissionNeedsInput, 'now'> | null;
+  /** What says whether a project has gone quiet, when that is looked for. */
+  quiet?: QuietInput | null;
   now: Date;
 }
 
@@ -89,11 +92,14 @@ export function buildNeeds(input: NeedsInput): NeedItem[] {
   const needs = [
     ...(input.findings ?? []).flatMap(secretNeeds),
     ...(input.agents ?? []).flatMap(agentNeeds),
-    ...(input.conductor ? buildMissionNeeds({ ...input.conductor, now: input.now }) : []),
+    ...(input.conductor
+      ? buildMissionNeeds({ ...input.conductor, repos: input.repos, now: input.now })
+      : []),
     ...input.pullRequests.flatMap((pr) => pullRequestNeeds(pr, input)),
     ...input.issues.flatMap((issue) => issueNeeds(issue, input)),
     ...input.clones.flatMap((clone) => cloneNeeds(clone, input.now)),
     ...input.repos.flatMap((repo) => defaultBranchNeeds(repo, input.runs)),
+    ...(input.quiet ? quietNeeds({ ...input.quiet, ...input }) : []),
   ];
   return rankNeeds(needs);
 }

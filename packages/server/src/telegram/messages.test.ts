@@ -168,6 +168,23 @@ describe('digestText', () => {
     ]);
   });
 
+  it('only counts the projects gone quiet, and names none of them', () => {
+    const tinycron = need('project-quiet', {
+      urgency: 'later',
+      repo: 'rowan-vale/tinycron',
+      title: 'tinycron has been quiet for 4 weeks',
+    });
+    const ledger = need('project-quiet', { urgency: 'later', repo: 'rowan-vale/ledger-lite' });
+    const text = digestText([tinycron, ledger], everything);
+    expect(text.split('\n').at(-1)).toBe('Also: 2 projects gone quiet.');
+    expect(text).not.toMatch(/tinycron|ledger-lite|has been quiet/);
+    expect(digestText([tinycron], everything)).toContain('Also: 1 project gone quiet.');
+    // Were one ever listed, it is named only where the repository may be.
+    expect(needLine(tinycron, wording({ named: () => false }))).toBe(
+      '• A project of yours has gone quiet · a private repository',
+    );
+  });
+
   it('leaves out the sections that are empty, and counts what a section does not list', () => {
     const many = Array.from({ length: 7 }, (_, index) =>
       need('unpushed', { repo: 'rowan-vale/tinycron', title: String(index) }),

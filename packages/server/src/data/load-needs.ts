@@ -1,16 +1,19 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type {
-  AgentSession,
-  NeedItem,
-  NeedsList,
-  Repository,
-  TrackedClone,
-  TreeAgent,
+import {
+  OPEN_MISSION_STATES,
+  type AgentSession,
+  type NeedItem,
+  type NeedsList,
+  type Repository,
+  type TrackedClone,
+  type TreeAgent,
 } from '@repo-pulse/shared';
 import { listAgentEvents } from '../claude/live-store.js';
 import { listSessions, listSessionsById } from '../claude/session-store.js';
 import { listMarks } from '../conductor/marks.js';
 import { findMissions, getTree, listAttention } from '../conductor/store.js';
+import { neglectEntry } from '../config/schema.js';
+import { readConfigView } from '../config/view.js';
 import { listItemStates } from '../db/item-state.js';
 import { readSyncState, VIEWER_KEY } from '../db/sync-state.js';
 import { listClones } from '../git/clone-store.js';
@@ -20,11 +23,13 @@ import { listIssues, listPullRequests } from '../github/work-store.js';
 import { listChecks } from '../preflight/store.js';
 import { describeSessions, isClaimed, knownRepos, RECENT_DAYS } from './agent-sessions.js';
 import { asideFinder, withoutAside } from './aside.js';
+import { loadLastActivity } from './load-activity.js';
 import { loadAside } from './load-aside.js';
 import { loadClaimingMissions, loadLiveConductor, stillWaiting } from './conductor.js';
 import { describeChecks } from './findings.js';
 import { splitHandled } from './handled.js';
 import { ASKS, type MissionNeedsInput } from './mission-needs.js';
+import type { QuietInput } from './neglect.js';
 import { buildNeeds } from './needs.js';
 
 /*
@@ -128,6 +133,32 @@ function loadConductorNeeds(
 }
 
 /**
+ * What says whether a project has gone quiet, or nothing when the settings
+ * turn that off for every project: then what the user last did is not
+ * read at all. A project set aside is raised here too, and left out with
+ * the rest of its needs wherever they are shown, so that setting it aside
+ * does not log its need as cleared. A team is only named as left open
+ * while Conductor is live: one it last listed as running may have ended
+ * since.
+ */
+function loadQuiet(db: DatabaseSync, now: Date, timeZone: string): QuietInput | null {
+  const { conductor, neglect } = readConfigView(db);
+  const watching =
+    neglect.quietDays > 0 || neglect.projects.some((entry) => (neglectEntry(entry)?.days ?? 0) > 0);
+  if (!watching) return null;
+  return {
+    activity: loadLastActivity(db, { missionsBy: 'progress' }),
+    neglect,
+    missions:
+      loadLiveConductor(db, now) === null
+        ? []
+        : findMissions(db, { states: OPEN_MISSION_STATES }).filter((mission) => !mission.gone),
+    conductorUrl: conductor.url,
+    timeZone,
+  };
+}
+
+/**
  * Everything that needs the user according to the cache, ranked, put-away
  * items included. The time zone is the user's, for the times of day in
  * what Conductor waits for. It is asked for, never guessed, so that no
@@ -146,6 +177,7 @@ export function loadNeeds(db: DatabaseSync, now: Date, timeZone: string): NeedIt
     repos,
     runs: listRuns(db),
     conductor: loadConductorNeeds(db, now, timeZone),
+    quiet: loadQuiet(db, now, timeZone),
     now,
   });
 }

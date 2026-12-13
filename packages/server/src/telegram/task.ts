@@ -43,7 +43,11 @@ export function readTelegramStatus(db: DatabaseSync, enabled: boolean): Telegram
   };
 }
 
-/** The kinds of need that are sent at once, by the settings that turn them on. */
+/**
+ * The kinds of need that are sent at once, by the settings that turn them
+ * on. A project gone quiet never is: it has been quiet for weeks, so it can
+ * wait for the morning's digest, where it is only counted.
+ */
 export function alertKinds(config: Config['telegram']): NeedKind[] {
   return [
     ...(config.alertSecrets ? (['secret'] as const) : []),

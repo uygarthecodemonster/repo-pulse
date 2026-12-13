@@ -267,6 +267,8 @@ describe('buildReview', () => {
         need('old-stall', 'mission-stalled', at('2026-03-01')),
         need('old-result', 'mission-review', at('2026-03-01')),
         need('old-cap', 'mission-capped', at('2026-03-01')),
+        // Old by its nature: a project gone quiet is not something that sat.
+        need('quiet', 'project-quiet', at('2026-01-10')),
       ],
     });
     expect(result.atRisk.map((entry) => entry.id)).toEqual(['secret', 'unpushed', 'ci']);

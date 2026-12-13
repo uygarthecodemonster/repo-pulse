@@ -29,15 +29,16 @@ const AT_RISK: readonly NeedKind[] = [
   'checks-failing',
 ];
 /**
- * What Conductor waits for is its own to keep: it is never stale or at
- * risk here, however long it waits.
+ * What Conductor waits for is its own to keep, and a project gone quiet is
+ * old by its nature: neither is stale or at risk here, however long it waits.
  */
-const CONDUCTORS: readonly NeedKind[] = [
+const NEVER_STALE: readonly NeedKind[] = [
   'mission-waiting',
   'mission-failed',
   'mission-stalled',
   'mission-review',
   'mission-capped',
+  'project-quiet',
 ];
 /** Anything else that has waited this long has sat without moving. */
 export const STALE_DAYS = 7;
@@ -162,7 +163,7 @@ export function buildReview(input: ReviewInput): WeeklyReview {
     stale: needs.filter(
       (need) =>
         !AT_RISK.includes(need.kind) &&
-        !CONDUCTORS.includes(need.kind) &&
+        !NEVER_STALE.includes(need.kind) &&
         (need.kind === 'stale-pr' || need.since <= staleBefore),
     ),
     atRisk: needs.filter((need) => AT_RISK.includes(need.kind)),

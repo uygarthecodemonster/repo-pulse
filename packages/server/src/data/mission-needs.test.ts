@@ -6,6 +6,7 @@ import {
   mission,
   treeAgent,
 } from '../conductor/conductor.test-support.js';
+import { needRef } from '../conductor/send-a-team.js';
 import { NOW } from './data.test-support.js';
 import { buildMissionNeeds, type MissionNeedsInput } from './mission-needs.js';
 import { buildNeeds } from './needs.js';
@@ -398,6 +399,33 @@ describe('a mission that stalled', () => {
       primary: { label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1` },
       more: [],
     });
+  });
+
+  it('offers to send another team to take over, when its project is a repository the cache knows', () => {
+    const repos = [
+      { id: 'tidewater/harbor-api', owner: 'tidewater', name: 'harbor-api', isArchived: false },
+    ];
+    const { more } = only({ missions: [stalled], repos });
+    expect(more).toEqual([
+      {
+        label: 'Send a team',
+        method: 'link',
+        target: `${CONDUCTOR_URL}/missions/new?${new URLSearchParams({
+          repo: 'tidewater/harbor-api',
+          task: 'Take over from the stalled mission Timezone fixes.',
+          source: 'repo-pulse',
+          ref: needRef('mission-stalled:m-1'),
+        }).toString()}`,
+      },
+    ]);
+    // A project the cache knows no repository for is not named to Conductor.
+    expect(only({ missions: [stalled], repos: [] }).more).toEqual([]);
+    expect(
+      only({ missions: [{ ...stalled, repo: 'fernhill-labs/quillmark' }], repos }).more,
+    ).toEqual([]);
+    // Nor is an archived repository, which takes no more changes.
+    const archived = repos.map((entry) => ({ ...entry, isArchived: true }));
+    expect(only({ missions: [stalled], repos: archived }).more).toEqual([]);
   });
 
   it('counts from its start when it never made progress, in hours and days', () => {

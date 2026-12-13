@@ -1,7 +1,10 @@
 import type { LiveEvent, NeedItem, NeedsList, Overview } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { NOW } from '../data/data.test-support.js';
+import { needRef } from '../conductor/send-a-team.js';
+import { daysAgo, NOW, repo } from '../data/data.test-support.js';
 import { listItemStates, setItemState } from '../db/item-state.js';
+import { saveCommits } from '../github/commit-store.js';
+import { listRepos, replaceRepos } from '../github/repo-store.js';
 import { createApp } from './app.js';
 import { appWithData, UNPUSHED } from './data.test-support.js';
 import { quietLive } from './live.test-support.js';
@@ -66,6 +69,26 @@ describe('GET /api/v1/needs/:id', () => {
     const { db, get } = appWithData();
     setItemState(db, 'conflict:PR_1', null, NOW);
     expect((await get('/api/v1/needs/conflict:PR_1')).status).toBe(200);
+  });
+
+  it('finds the need a Send a team link names by its ref, and answers with its full id', async () => {
+    const { db, get } = appWithData();
+    replaceRepos(db, [...listRepos(db), repo('rowan-vale/tinycron')]);
+    saveCommits(db, [
+      { repo: 'rowan-vale/tinycron', oid: 'c1', at: daysAgo(30), additions: 1, deletions: 0 },
+    ]);
+    const id = 'project-quiet:rowan-vale/tinycron';
+    const found = await get(`/api/v1/needs/${needRef(id)}`);
+    expect(found.status).toBe(200);
+    expect(await found.json()).toMatchObject({
+      id,
+      kind: 'project-quiet',
+      repo: 'rowan-vale/tinycron',
+    });
+    expect((await get(`/api/v1/needs/${needRef('conflict:PR_1')}`)).status).toBe(200);
+    // A ref of no need, or one that only looks like a ref, is nothing.
+    expect((await get(`/api/v1/needs/${needRef('project-quiet:nothing')}`)).status).toBe(404);
+    expect((await get(`/api/v1/needs/${needRef(id).toUpperCase()}`)).status).toBe(404);
   });
 
   it('answers 404 for an item that does not exist', async () => {

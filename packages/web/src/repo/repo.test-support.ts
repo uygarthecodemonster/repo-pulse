@@ -182,6 +182,7 @@ export function repoDetail(
     done: [],
     hidden: 0,
     aside: null,
+    sendTeam: null,
     clones: [],
     preflight: { state: 'ready', version: '0.3.0', clones: [] },
     pullRequests: [],

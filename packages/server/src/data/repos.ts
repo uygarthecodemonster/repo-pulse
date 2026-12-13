@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { RepoDetail, RepoRow } from '@repo-pulse/shared';
+import { sendTeamLink, workTask } from '../conductor/send-a-team.js';
+import { readConfigView } from '../config/view.js';
 import { listItemStates } from '../db/item-state.js';
 import { listClones } from '../git/clone-store.js';
 import { listRuns } from '../github/ci-runs.js';
@@ -55,7 +57,8 @@ export function loadRepoDetail(
 ): RepoDetail | null {
   const row = rows.find((entry) => entry.id === id);
   if (row === undefined) return null;
-  const repo = listRepos(db).find((entry) => entry.id === id);
+  const repos = listRepos(db);
+  const repo = repos.find((entry) => entry.id === id);
   const overview = loadOverview(db, { now, timeZone, repo: id });
   const runs = listRuns(db, id);
   return {
@@ -70,6 +73,7 @@ export function loadRepoDetail(
       overview.aside[0] === undefined
         ? null
         : { reason: overview.aside[0].reason, until: overview.aside[0].until },
+    sendTeam: sendTeamLink(readConfigView(db).conductor.url, repos, id, workTask(row.name)),
     clones: listClones(db).filter((clone) => cloneRepoId(clone) === id),
     preflight: loadPreflight(db, id),
     pullRequests: listPullRequests(db, { state: 'open', repo: id }),

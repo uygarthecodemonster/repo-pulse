@@ -9,6 +9,7 @@ import {
 } from '@repo-pulse/shared';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
+import { needRef, REF_PATTERN } from '../conductor/send-a-team.js';
 import { systemTimeZone } from '../data/calendar.js';
 import { loadNeeds, loadNeedsList, loadOverview } from '../data/overview.js';
 import { clearItemState, setItemState } from '../db/item-state.js';
@@ -81,9 +82,14 @@ export function addDataRoutes(
   );
 
   // An id holds a repository's name or a folder's path, so it may contain slashes.
+  // A ref, which a Send a team link carries instead of the id, finds its need
+  // too: the answer is the need, with its full id.
   app.get(`${API_BASE}/needs/:id{.+}`, (c) => {
     const id = c.req.param('id');
-    const need = loadNeeds(db, now(), timeZone).find((entry) => entry.id === id);
+    const matches = REF_PATTERN.test(id)
+      ? (entry: NeedItem) => needRef(entry.id) === id
+      : (entry: NeedItem) => entry.id === id;
+    const need = loadNeeds(db, now(), timeZone).find(matches);
     return need === undefined
       ? c.json<ApiError>({ error: 'not_found' }, 404)
       : c.json<NeedItem>(need);

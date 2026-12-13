@@ -1,4 +1,4 @@
-import type { Commit, IsoDateTime, Mission, PullRequest } from '@repo-pulse/shared';
+import type { Commit, IsoDateTime, Mission, PullRequest, TrackedClone } from '@repo-pulse/shared';
 import { folderKey, sessionPlacer, type Placing } from './agent-sessions.js';
 import { cloneRepoId } from './needs.js';
 
@@ -7,7 +7,7 @@ import { cloneRepoId } from './needs.js';
  * A push to GitHub is not that: bots and other people push too, and a
  * project the user left would look busy for every update a bot made. Nor
  * is the commit a clone with a remote has checked out, which moves with
- * every pull. Setting a project aside ends on this, and a project is
+ * every pull, unless it is not on the remote yet. Setting a project aside ends on this, and a project is
  * raised as gone quiet on it, so what anyone else does must not count.
  * One thing does, as the plan has it: a pull request the user opened is
  * dated by when it last changed, and a reviewer's comment changes it too.
@@ -68,10 +68,27 @@ export interface ActivityInput extends Placing {
 }
 
 /**
+ * Whether the commit a clone has checked out can only be the user's: the
+ * clone has no remote at all, or the commit is not on any remote yet
+ * (the branch is ahead of what it tracks, or is a branch of their own
+ * that tracks nothing). Work on a branch of their own counts so, though
+ * commits only reach the commits table once they are on the default
+ * branch. A new branch with no commits of its own yet is dated by the
+ * commit it started from: there is nothing more to know.
+ */
+function checkedOutIsOwn(
+  clone: Pick<TrackedClone, 'repoId' | 'hasRemote' | 'ahead' | 'branch' | 'unpushedBranches'>,
+): boolean {
+  if (clone.repoId === null && !clone.hasRemote) return true;
+  if ((clone.ahead ?? 0) > 0) return true;
+  return clone.branch !== null && clone.unpushedBranches.includes(clone.branch);
+}
+
+/**
  * What the user last did in each project, by its id (`owner/name`, or
  * `local:<path>` for a clone with no GitHub repository):
- * - their commits, and for a clone with no remote at all, whose commits
- *   no one else can have made, the commit it has checked out;
+ * - their commits, and the commit a clone has checked out when no one
+ *   else can have made it (see {@link checkedOutIsOwn});
  * - their agent sessions, placed by Conductor's marks where they have
  *   them, else by the folder they last worked in; with missions by
  *   start, only those with no marks, as a team's agents count then
@@ -98,9 +115,7 @@ export function lastActivity(
 
   for (const commit of input.commits) note(commit.repo, commit.at, 'commit');
   for (const clone of input.clones) {
-    if (clone.repoId === null && !clone.hasRemote) {
-      note(cloneRepoId(clone), clone.lastCommitAt, 'commit');
-    }
+    if (checkedOutIsOwn(clone)) note(cloneRepoId(clone), clone.lastCommitAt, 'commit');
   }
   const placeOf = sessionPlacer(input);
   for (const { id, cwd, lastAt } of input.sessions) {

@@ -2,6 +2,7 @@ import type { Action, DoneKind, FeedKind, MovingKind, NeedKind } from '@repo-pul
 import {
   ArrowUpFromLine,
   ArrowUpRight,
+  CalendarClock,
   Check,
   CircleCheck,
   CircleDot,
@@ -57,6 +58,8 @@ export const NEED_ICON: Record<NeedKind, LucideIcon> = {
   uncommitted: FilePenLine,
   'ci-failing': Workflow,
   'stale-pr': Hourglass,
+  // A project the user has left: a day long past on the calendar.
+  'project-quiet': CalendarClock,
 };
 
 export const MOVING_ICON: Record<MovingKind, LucideIcon> = {

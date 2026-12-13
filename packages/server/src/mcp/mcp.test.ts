@@ -10,10 +10,13 @@ import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import { fakeIo, type FakeIo } from '../cli/cli.test-support.js';
 import { attentionItem, mission, seedConductor } from '../conductor/conductor.test-support.js';
+import { repo } from '../data/data.test-support.js';
 import { databaseFile, openDatabase } from '../db/open.js';
 import { setPause } from '../db/project-pauses.js';
 import { seedDemo } from '../demo/seed.js';
 import { listClones } from '../git/clone-store.js';
+import { saveCommits } from '../github/commit-store.js';
+import { replaceRepos } from '../github/repo-store.js';
 import { writeStatus } from '../preflight/store.js';
 import { mcp } from './run.js';
 import { createMcpServer, type McpSource } from './tools.js';
@@ -138,9 +141,9 @@ describe('the MCP server', () => {
   it('needs_you lists what waits for the user, a secret first, with a next step and a link each', async () => {
     const client = await connect();
     const { data, text } = await call(client, 'needs_you');
-    expect(data).toMatchObject({ as_of: expect.any(String) as string, total: 15, now: 5 });
+    expect(data).toMatchObject({ as_of: expect.any(String) as string, total: 19, now: 5 });
     const needs = list(data['needs']);
-    expect(needs).toHaveLength(15);
+    expect(needs).toHaveLength(19);
     // What preflight found comes before an agent that waits, and names no value.
     expect(needs[0]).toMatchObject({
       urgency: 'now',
@@ -167,7 +170,7 @@ describe('the MCP server', () => {
 
     const few = await call(client, 'needs_you', { limit: 2 });
     expect(list(few.data['needs'])).toHaveLength(2);
-    expect(few.data['total']).toBe(15);
+    expect(few.data['total']).toBe(19);
 
     const here = await call(client, 'needs_you', { repo: cloned.split('/')[1] });
     expect(list(here.data['needs']).every((need) => need['repo'] === cloned)).toBe(true);
@@ -183,9 +186,19 @@ describe('the MCP server', () => {
       ],
       attention: [attentionItem('ap-1', ago(3), { expiresAt: ago(-14) })],
     });
+    replaceRepos(conductor, [repo('tidewater/harbor-api'), repo('rowan-vale/atlas-cli')]);
+    saveCommits(conductor, [
+      {
+        repo: 'rowan-vale/atlas-cli',
+        oid: 'a1',
+        at: ago(30 * 24 * 60),
+        additions: 1,
+        deletions: 0,
+      },
+    ]);
     const client = await connect({ open: () => ({ db: conductor, close: () => undefined }) });
     const { data } = await call(client, 'needs_you');
-    const [waiting, stalled] = list(data['needs']);
+    const [waiting, stalled, quiet] = list(data['needs']);
     expect(waiting).toEqual({
       urgency: 'now',
       kind: 'mission-waiting',
@@ -202,6 +215,14 @@ describe('the MCP server', () => {
       next_step: 'Open mission',
       link: 'http://127.0.0.1:3000/missions/m-2',
     });
+    // Sending a team is the user's to choose: an agent is not given the way to start one.
+    expect(quiet).toMatchObject({
+      kind: 'project-quiet',
+      title: 'atlas-cli has been quiet for 4 weeks',
+      next_step: 'Open on GitHub',
+      link: 'https://github.com/rowan-vale/atlas-cli',
+    });
+    expect(JSON.stringify(data)).not.toContain('/missions/new');
     conductor.close();
   });
 
@@ -456,7 +477,7 @@ describe('the MCP server', () => {
       week_starts: '2026-03-02',
       commits: expect.any(Number) as number,
       pull_requests_merged: expect.any(Number) as number,
-      still_needs_you: 15,
+      still_needs_you: 19,
       agent_hours: expect.any(Number) as number,
     });
     expect(list(data['by_day'])).toHaveLength(7);
@@ -574,7 +595,7 @@ describe('repo-pulse mcp', () => {
     await client.connect(clientSide);
 
     const needs = await call(client, 'needs_you', { limit: 1 });
-    expect(needs.data).toMatchObject({ total: 14, dashboard: 'http://127.0.0.1:5151/' });
+    expect(needs.data).toMatchObject({ total: 18, dashboard: 'http://127.0.0.1:5151/' });
     // The cache is opened for each call and closed again, so the file is free in between.
     expect((await call(client, 'unpushed_work')).data['total']).toBe(2);
 

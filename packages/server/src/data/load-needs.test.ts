@@ -11,8 +11,13 @@ import { defaultConfig } from '../config/schema.js';
 import { configView, writeConfigView } from '../config/view.js';
 import { setItemState } from '../db/item-state.js';
 import { openDatabase } from '../db/open.js';
+import { setPause } from '../db/project-pauses.js';
+import { saveClone } from '../git/clone-store.js';
+import { saveCommits } from '../github/commit-store.js';
+import { replaceRepos } from '../github/repo-store.js';
+import { saveWork } from '../github/work-store.js';
 import { isLive, LIVE_FOR_MS } from './conductor.js';
-import { NOW } from './data.test-support.js';
+import { clone, daysAgo, NOW, pr, repo } from './data.test-support.js';
 import { loadNeeds, loadNeedsList } from './load-needs.js';
 
 const MINUTE = 60_000;
@@ -129,5 +134,163 @@ describe('what Conductor waits for, from the cache', () => {
     expect(list.needs).toEqual([]);
     expect(list.hidden.map((entry) => entry.need.id)).toEqual(['mission-waiting:m-1']);
     db.close();
+  });
+});
+
+describe('projects gone quiet, from the cache', () => {
+  const ATLAS = 'rowan-vale/atlas-cli';
+  /** atlas-cli, last committed to a month ago with work left in its clone, and tinycron, busy. */
+  function quietCache(db = openDatabase(':memory:')) {
+    replaceRepos(db, [repo(ATLAS), repo('rowan-vale/tinycron')]);
+    saveCommits(db, [
+      { repo: ATLAS, oid: 'a1', at: daysAgo(30), additions: 3, deletions: 1 },
+      { repo: 'rowan-vale/tinycron', oid: 'b1', at: daysAgo(2), additions: 1, deletions: 0 },
+    ]);
+    saveClone(db, clone({ changed: 2 }));
+    return db;
+  }
+  const quiet = (db: ReturnType<typeof openDatabase>) =>
+    loadNeeds(db, NOW, 'UTC').filter((need) => need.kind === 'project-quiet');
+
+  it('raises the project the user left, with the settings the server left in the cache', () => {
+    const db = quietCache();
+    expect(quiet(db)).toMatchObject([
+      {
+        id: `project-quiet:${ATLAS}`,
+        title: 'atlas-cli has been quiet for 4 weeks',
+        evidence: 'Last: a commit on 7 Feb. Left open: uncommitted work.',
+        primary: { label: 'Open in editor' },
+        more: [{ label: 'Open on GitHub' }],
+      },
+    ]);
+    const config = defaultConfig();
+    config.neglect.quietDays = 0;
+    writeConfigView(db, configView(config), NOW);
+    expect(quiet(db)).toEqual([]);
+    config.neglect.projects = [`${ATLAS}=28`];
+    writeConfigView(db, configView(config), NOW);
+    expect(quiet(db).map((need) => need.id)).toEqual([`project-quiet:${ATLAS}`]);
+  });
+
+  it('offers to send a team while Conductor is on, and counts a held team as left open', () => {
+    const db = openDatabase(':memory:');
+    seedConductor(db, {
+      readAt: at(0),
+      missions: [
+        mission('m-9', at(0), {
+          repo: ATLAS,
+          state: 'held',
+          startedAt: daysAgo(40),
+          lastProgressAt: daysAgo(35),
+        }),
+      ],
+    });
+    quietCache(db);
+    const [need] = quiet(db);
+    expect(need?.primary.label).toBe('Send a team');
+    expect(need?.primary.target).toMatch(new RegExp(`^${CONDUCTOR_URL}/missions/new\\?`));
+    expect(need?.evidence).toBe(
+      'Last: a commit on 7 Feb. Left open: uncommitted work, an unfinished mission.',
+    );
+  });
+
+  it('is left out with the project when it is set aside, but still known to the need log', () => {
+    const db = quietCache();
+    setPause(
+      db,
+      { repo: ATLAS, reason: 'Waiting for a freeze', until: '2026-03-20', endsOnActivity: false },
+      NOW,
+    );
+    expect(quiet(db)).toHaveLength(1);
+    const list = loadNeedsList(db, NOW, null, 'UTC');
+    expect(list.needs.filter((need) => need.kind === 'project-quiet')).toEqual([]);
+    expect(list.hidden).toEqual([]);
+    expect(list.aside.map((entry) => entry.repo)).toEqual([ATLAS]);
+  });
+});
+
+describe('a project gone quiet over time, from the cache', () => {
+  const ATLAS = 'rowan-vale/atlas-cli';
+  const ID = `project-quiet:${ATLAS}`;
+  const DAY = 24 * 60 * 60 * 1000;
+  const later = (days: number) => new Date(NOW.getTime() + days * DAY);
+  function quietCache(readAt?: string) {
+    const db = openDatabase(':memory:');
+    if (readAt !== undefined) {
+      seedConductor(db, {
+        readAt,
+        missions: [mission('m-9', readAt, { repo: ATLAS, state: 'held', startedAt: daysAgo(40) })],
+      });
+    }
+    replaceRepos(db, [repo(ATLAS)]);
+    saveCommits(db, [{ repo: ATLAS, oid: 'a1', at: daysAgo(30), additions: 3, deletions: 1 }]);
+    saveClone(db, clone({ changed: 2 }));
+    return db;
+  }
+  const shown = (db: ReturnType<typeof openDatabase>, now: Date) =>
+    loadNeedsList(db, now, null, 'UTC').needs.filter((need) => need.kind === 'project-quiet');
+
+  it('is raised once per quiet spell: a dismiss holds until the user works there and leaves it again', () => {
+    const db = quietCache();
+    expect(shown(db, NOW).map((need) => need.id)).toEqual([ID]);
+    setItemState(db, ID, null, NOW);
+    expect(shown(db, NOW)).toEqual([]);
+    // Still quiet a week on, and still put away.
+    expect(shown(db, later(7))).toEqual([]);
+    expect(loadNeedsList(db, later(7), null, 'UTC').hidden.map((entry) => entry.need.id)).toEqual([
+      ID,
+    ]);
+    saveCommits(db, [
+      { repo: ATLAS, oid: 'a2', at: later(1).toISOString(), additions: 1, deletions: 0 },
+    ]);
+    expect(shown(db, later(5))).toEqual([]);
+    expect(shown(db, later(23))).toMatchObject([
+      { id: ID, since: later(1).toISOString(), title: 'atlas-cli has been quiet for 3 weeks' },
+    ]);
+  });
+
+  it('is not raised while the user has commits of their own there that are not pushed yet', () => {
+    const db = quietCache();
+    saveClone(
+      db,
+      clone({
+        branch: 'feat/ledger',
+        upstream: null,
+        ahead: null,
+        unpushedBranches: ['feat/ledger'],
+        lastCommitAt: daysAgo(5),
+      }),
+    );
+    expect(shown(db, NOW)).toEqual([]);
+  });
+
+  it("dates a pull request of the user's own by when it last changed, as the plan has it", () => {
+    const db = quietCache();
+    // Opened weeks ago, and changed three days ago: by a push of theirs, or a reviewer's comment.
+    const item = pr({
+      repository: { nameWithOwner: ATLAS },
+      createdAt: daysAgo(40),
+      updatedAt: daysAgo(3),
+    });
+    saveWork(db, [{ kind: 'pr', item }]);
+    expect(shown(db, NOW)).toEqual([]);
+    expect(shown(db, later(19))).toMatchObject([
+      {
+        since: daysAgo(3),
+        evidence: 'Last: a pull request on 6 Mar. Left open: a pull request, uncommitted work.',
+      },
+    ]);
+  });
+
+  it('names a team as left open only while Conductor is live', () => {
+    const live = quietCache(at(0));
+    expect(shown(live, NOW)[0]?.evidence).toBe(
+      'Last: a commit on 7 Feb. Left open: uncommitted work, an unfinished mission.',
+    );
+    // Conductor stopped answering a day ago: its team may have ended since.
+    const stale = quietCache(at(-24 * 60));
+    const [need] = shown(stale, NOW);
+    expect(need?.evidence).toBe('Last: a commit on 7 Feb. Left open: uncommitted work.');
+    expect(need?.primary.label).toBe('Send a team');
   });
 });

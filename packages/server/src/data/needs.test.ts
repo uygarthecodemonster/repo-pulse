@@ -618,6 +618,8 @@ describe('ranking', () => {
       more: [],
     });
     const ranked = rankNeeds([
+      // A project gone quiet comes after everything else that can wait, however long ago.
+      item('quiet', 'project-quiet', 'later', daysAgo(90)),
       item('stale', 'stale-pr', 'later', daysAgo(40)),
       item('conflict', 'conflict', 'soon', daysAgo(1)),
       item('review-new', 'review-requested', 'soon', daysAgo(1)),
@@ -636,6 +638,7 @@ describe('ranking', () => {
       'a-twin',
       'b-twin',
       'stale',
+      'quiet',
     ]);
   });
 });

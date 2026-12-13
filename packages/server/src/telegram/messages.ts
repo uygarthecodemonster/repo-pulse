@@ -42,6 +42,7 @@ const KIND: Record<NeedKind, string> = {
   uncommitted: 'Uncommitted work that is getting old',
   'ci-failing': 'CI is failing on the default branch',
   'stale-pr': 'A pull request of yours has gone quiet',
+  'project-quiet': 'A project of yours has gone quiet',
 };
 
 /** Each kind of need as a count, for the line that sums up the rest. */
@@ -65,6 +66,7 @@ const COUNTED: Record<NeedKind, [string, string]> = {
   uncommitted: ['clone with old uncommitted work', 'clones with old uncommitted work'],
   'ci-failing': ['default branch with failing CI', 'default branches with failing CI'],
   'stale-pr': ['stale pull request', 'stale pull requests'],
+  'project-quiet': ['project gone quiet', 'projects gone quiet'],
 };
 
 /**

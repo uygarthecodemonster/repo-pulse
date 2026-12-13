@@ -76,6 +76,11 @@ export interface RepoDetail {
   hidden: number;
   /** Why and until when the user set it aside, or null when they did not. */
   aside: Pick<ProjectAside, 'reason' | 'until'> | null;
+  /**
+   * The link to Conductor's page for a new mission here, or null when
+   * Conductor is off or this is not a repository on GitHub.
+   */
+  sendTeam: string | null;
   /** The clones of this repository on this machine. */
   clones: readonly TrackedClone[];
   /** Whether preflight is there, and what it found in the uncommitted work of those clones. */

@@ -24,7 +24,8 @@ export interface Action {
 /**
  * The kinds of thing that can need the user, in their default order of rank.
  * The `mission-` kinds are what Conductor's teams wait for: they are answered
- * in Conductor, and only raised while what it said is live.
+ * in Conductor, and only raised while what it said is live. A project that
+ * has gone quiet comes last: nothing in it is broken, it is only left.
  */
 export const NEED_KINDS = [
   'secret',
@@ -43,6 +44,7 @@ export const NEED_KINDS = [
   'uncommitted',
   'ci-failing',
   'stale-pr',
+  'project-quiet',
 ] as const;
 export type NeedKind = (typeof NEED_KINDS)[number];
 

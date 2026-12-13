@@ -9,6 +9,12 @@ import type {
   TreeAgent,
 } from '@repo-pulse/shared';
 import { linkOr, PAGES } from '../conductor/links.js';
+import {
+  SEND_A_TEAM,
+  sendTeamLink,
+  stalledTask,
+  type TeamRepos,
+} from '../conductor/send-a-team.js';
 import type { StoredMission } from '../conductor/store.js';
 import { stillWaiting } from './conductor.js';
 import { clockMoment, clockTime, duration, reachedBudgets, reasonWords } from './mission-words.js';
@@ -42,6 +48,8 @@ export interface MissionNeedsInput {
   now: Date;
   /** The user's time zone, for the times of day in the words. */
   timeZone: string;
+  /** The repositories the cache knows, so a stalled team's project can be named to send another. */
+  repos?: TeamRepos;
 }
 
 /** The kinds of mission need, one per mission: when a mission has reasons for several, the first wins. */
@@ -326,13 +334,25 @@ function reviewNeed(item: AttentionItem | null, about: Context): NeedItem | null
   };
 }
 
-/** A running team that made no progress for a while. Since when is its last progress, so it is raised once per stall. */
+/**
+ * A running team that made no progress for a while. Since when is its last
+ * progress, so it is raised once per stall. Another team can be sent to
+ * take over, when its project is a repository on GitHub that the cache knows.
+ */
 function stalledNeed(about: Context): NeedItem | null {
   const { mission, now } = about;
   if (mission === null) return null;
   const since = mission.lastProgressAt ?? mission.startedAt;
+  const id = `mission-stalled:${mission.id}`;
+  const team = sendTeamLink(
+    about.conductorUrl,
+    about.repos ?? [],
+    mission.repo,
+    stalledTask(mission.name),
+    id,
+  );
   return {
-    id: `mission-stalled:${mission.id}`,
+    id,
     kind: 'mission-stalled',
     urgency: 'soon',
     repo: mission.repo,
@@ -341,6 +361,6 @@ function stalledNeed(about: Context): NeedItem | null {
     risk: 'It goes no further until someone looks at it in Conductor.',
     since,
     primary: link('Open mission', mission.link),
-    more: [],
+    more: team === null ? [] : [link(SEND_A_TEAM, team)],
   };
 }
