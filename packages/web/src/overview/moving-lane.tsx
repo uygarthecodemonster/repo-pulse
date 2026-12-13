@@ -36,7 +36,10 @@ export function movingSummary(moving: readonly MovingItem[]): string {
 
 function Row({ item, fresh, now }: { item: MovingItem; fresh: boolean; now: Date }) {
   const live = isLive(item);
-  const percent = item.progress === null ? null : Math.round(item.progress * 100);
+  // A team's row draws no bar: its line already says how far along it is in words,
+  // and the bar beside "Show team" left its name too little room to be read.
+  const percent =
+    item.progress === null || item.team !== null ? null : Math.round(item.progress * 100);
   return (
     <li
       className={cn(

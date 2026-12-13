@@ -386,7 +386,9 @@ describe('the overview', () => {
     expect(
       within(flight).getByRole('link', { name: 'Show team of Search index' }).getAttribute('href'),
     ).toBe('/agents#mission-m-1');
-    expect(within(flight).getByRole('img', { name: 'About 43 percent done' })).toBeDefined();
+    // Its line says how far along it is; a bar beside "Show team" would squeeze its name.
+    expect(within(flight).getByText('3 of 7 agents done')).toBeDefined();
+    expect(within(flight).queryByRole('img', { name: /percent done/ })).toBeNull();
     // Only the running team turns: a held one goes nowhere.
     const [running, held] = within(flight).getAllByRole('listitem');
     expect(running?.querySelector('.bg-run-bg')).not.toBeNull();

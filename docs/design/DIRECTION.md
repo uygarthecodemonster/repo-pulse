@@ -479,7 +479,7 @@ Conductor is a separate project that launches and manages teams of agents across
 | A stalled mission | Needs you, **soon** | A row. Evidence: time since the last progress. Action: "Open mission", and "Send a team" in its menu |
 | A mission held at its budget | Needs you, **soon** | A row. Evidence: what was used against which limit. Action: "Open mission" |
 | A result ready to review | Needs you, **soon** | A row, like a review requested. Evidence: files changed and whether checks passed. Action: "Review result" |
-| A running mission | Moving, with the work in flight | One row per mission, not per agent: the turning ring, agents done of total as its bar, spend against its limit, time since the last progress, and "Show team" |
+| A running mission | Moving, with the work in flight | One row per mission, not per agent: the turning ring, agents done of total in words, spend against its limit, time since the last progress, and "Show team" |
 | A mission paused in Conductor, or everything on hold | Moving, last | A row with the word and no ring |
 | A finished mission, accepted or merged | Done this week | A row, and one mark in the week's picture, drawn apart from commits like a merge is |
 | A project gone quiet | Needs you, **can wait** | A row with the grey outline. Evidence: how long it has been quiet and what was left open. Actions: "Send a team" when Conductor is set, else "Open in editor" or "Open on GitHub"; "Set aside this project…" in the more menu, as on other needs |

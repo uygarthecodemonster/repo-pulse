@@ -97,7 +97,10 @@ export interface MovingItem {
   /** How far along a running job is, from 0 to 1, when that is known. */
   progress: number | null;
   url: string | null;
-  /** Where the team at work on it is shown on the Agents page, for a mission; null for anything else. */
+  /**
+   * Where the team at work on it is shown on the Agents page, for a mission; null for anything else.
+   * A row with a team draws no progress bar, so its detail must say how far along it is in words.
+   */
   team: string | null;
 }
 

@@ -148,6 +148,33 @@ test.describe('Conductor in the demo', () => {
     await expect(team).toBeInViewport();
   });
 
+  // A phone, two lanes at 768, the narrowest three lanes at 1100, the README's
+  // window at 1280, and two wider desktops.
+  for (const width of [390, 768, 1100, 1280, 1440, 1920]) {
+    test(`a running mission's name in Moving is read in full, ${String(width)} wide`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, '/');
+      const title = { name: 'Search index', exact: true } as const;
+      const row = page
+        .getByRole('region', { name: 'Moving' })
+        .getByRole('listitem')
+        .filter({ has: page.getByRole('link', title) });
+      const name = row.getByRole('link', title);
+      await expect(name).toBeVisible();
+      // Its line says how far along it is in words, so no bar takes room from its name.
+      await expect(row).toContainText('3 of 5 agents done');
+      await expect(row.getByRole('img', { name: /percent done/ })).toHaveCount(0);
+      // The name sits in a line that cuts off what does not fit: that line must hold all of it.
+      const cut = await name.evaluate((element) => {
+        const line = element.closest('p');
+        return line === null ? null : line.scrollWidth - line.clientWidth;
+      });
+      expect(cut).toBe(0);
+    });
+  }
+
   test('a finished mission is a brick of its own in Done, and opens its result in Conductor', async ({
     page,
     request,
