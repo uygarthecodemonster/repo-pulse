@@ -97,7 +97,7 @@ You need **Node 22.13 or newer**, [pnpm](https://pnpm.io), **git**, and the
 [GitHub CLI](https://cli.github.com) signed in (`gh auth login`).
 
 ```sh
-git clone <the address of this repository> repo-pulse
+git clone https://github.com/uygarthecodemonster/repo-pulse repo-pulse
 cd repo-pulse
 pnpm install
 pnpm build
@@ -189,7 +189,7 @@ All of it is in [docs/claude-code.md](docs/claude-code.md).
 
 ## With git-preflight
 
-git-preflight is a separate tool, by the same author, that checks changes
+[git-preflight](https://github.com/uygarthecodemonster/git-preflight) is a separate tool, by the same author, that checks changes
 before they are committed: secrets, large files, merge markers and the like.
 The two work together, and neither depends on the other.
 
