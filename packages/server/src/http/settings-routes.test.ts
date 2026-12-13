@@ -22,6 +22,8 @@ describe('GET /api/v1/settings', () => {
       onHold: false,
       killed: false,
       foreignMarks: 0,
+      foreignManifests: 0,
+      manifestContract: null,
     },
     store: 'linux',
     dataDir: '/home/rowan/.local/share/repo-pulse',

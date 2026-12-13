@@ -266,6 +266,10 @@ export interface ConductorStatus {
   killed: boolean;
   /** Sessions whose markers name another contract, ignored (contract §6). */
   foreignMarks: number;
+  /** Swarm files that speak another contract, ignored (contract §6), as last read while Conductor was not connected. */
+  foreignManifests: number;
+  /** The contract those swarm files speak, when they all speak the same one. */
+  manifestContract: number | null;
 }
 
 /** `GET /api/v1/conductor`: how it stands, and what it last said of itself. */

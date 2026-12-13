@@ -1,5 +1,5 @@
 import type { ConductorStatus, CredentialStore } from '@repo-pulse/shared';
-import { CONDUCTOR_WORDS, conductorMeaning } from '../lib/conductor';
+import { CONDUCTOR_WORDS, conductorMeaning, swarmFileWords } from '../lib/conductor';
 import { useNow } from '../lib/now';
 import { ageWords, plural } from '../lib/time';
 import { ActionButton } from '../ui/action-button';
@@ -43,6 +43,9 @@ export function ConductorState({
         <p className="text-sm text-muted">
           Ignored {plural(conductor.foreignMarks, 'session')} marked with another contract.
         </p>
+      )}
+      {conductor.foreignManifests > 0 && (
+        <p className="text-sm text-muted">{swarmFileWords(conductor)}</p>
       )}
       {command !== null && (
         <div className="mt-2">

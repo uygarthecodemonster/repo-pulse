@@ -13,7 +13,7 @@ import {
   type FakeConductorState,
 } from './fake.js';
 import { fakeConductorState } from './fixture.js';
-import type { Manifest, ReadManifest } from './manifest.js';
+import type { Manifest, ManifestRead, ReadManifest } from './manifest.js';
 import { takeMarks } from './marks.js';
 import type { TokenReader } from './secret.js';
 import { readConductorStatus, readStoredMeta, SKIPPED_KEY } from './status.js';
@@ -25,7 +25,13 @@ import {
   saveMissions,
   saveTree,
 } from './store.js';
-import { createConductorTask, MARKED_DAYS, PRUNE_EVERY_MS, TREES_PER_ROUND } from './task.js';
+import {
+  createConductorTask,
+  MANIFESTS_PER_ROUND,
+  MARKED_DAYS,
+  PRUNE_EVERY_MS,
+  TREES_PER_ROUND,
+} from './task.js';
 
 const NOW = new Date('2026-12-12T14:00:00.000Z');
 const TOKEN = 'made-up-read-token-0123';
@@ -110,6 +116,8 @@ describe('the Conductor task', () => {
       onHold: false,
       killed: false,
       foreignMarks: 0,
+      foreignManifests: 0,
+      manifestContract: null,
     });
     expect(listMissions(db)).toHaveLength(7);
     expect(listAttention(db)).toHaveLength(5);
@@ -275,9 +283,9 @@ describe('the Conductor task', () => {
 
     const tree = getTree(db, 'm-4c1e');
     // Older than what was read from Conductor: not taken.
-    manifests.set('m-4c1e', { agents: [], readAt: '2026-12-12T13:00:00.000Z' });
+    manifests.set('m-4c1e', { kind: 'ok', agents: [], readAt: '2026-12-12T13:00:00.000Z' });
     // Newer: taken, and said.
-    manifests.set('m-6a90', { agents: [], readAt: '2026-12-12T14:05:00.000Z' });
+    manifests.set('m-6a90', { kind: 'ok', agents: [], readAt: '2026-12-12T14:05:00.000Z' });
     pass();
     expect(await run()).toEqual(['conductor']);
     expect(status().state).toBe('not-running');
@@ -310,7 +318,7 @@ describe('the Conductor task', () => {
       home: '/home/rowan/.conductor',
       readManifest: (_home, id) => {
         asked.push(id);
-        return Promise.resolve({ agents: [], readAt: '2026-12-12T13:00:00.000Z' });
+        return Promise.resolve({ kind: 'ok', agents: [], readAt: '2026-12-12T13:00:00.000Z' });
       },
     });
     expect(await run()).toEqual(['conductor']);
@@ -336,13 +344,112 @@ describe('the Conductor task', () => {
     const fake = await conductor();
     const { db, run, pass, at } = task(fake.url, {
       home: '/home/rowan/.conductor',
-      readManifest: () => Promise.resolve({ agents: [], readAt: '2099-01-01T00:00:00.000Z' }),
+      readManifest: () =>
+        Promise.resolve({ kind: 'ok', agents: [], readAt: '2099-01-01T00:00:00.000Z' }),
     });
     await run();
     await fake.close();
     pass();
     await run();
     expect(getTree(db, 'm-4c1e')).toMatchObject({ source: 'manifest', readAt: at() });
+  });
+
+  it('passes over a manifest that speaks another contract, and says how many do', async () => {
+    const manifests = new Map<string, ManifestRead>([
+      ['m-4c1e', { kind: 'mismatch', contract: 2 }],
+      ['m-5d20', { kind: 'mismatch', contract: 2 }],
+      ['m-6a90', { kind: 'ok', agents: [], readAt: '2026-12-12T14:05:00.000Z' }],
+    ]);
+    const fake = await conductor();
+    const { db, run, pass, status } = task(fake.url, {
+      home: '/home/rowan/.conductor',
+      readManifest: (_home, id) => Promise.resolve(manifests.get(id) ?? null),
+    });
+    await run();
+    const tree = getTree(db, 'm-4c1e');
+    await fake.close();
+    pass();
+    expect(await run()).toEqual(['conductor']);
+    expect(getTree(db, 'm-4c1e')).toEqual(tree);
+    expect(getTree(db, 'm-5d20')?.source).not.toBe('manifest');
+    expect(getTree(db, 'm-6a90')).toMatchObject({ source: 'manifest' });
+    expect(status()).toMatchObject({
+      state: 'not-running',
+      foreignManifests: 2,
+      manifestContract: 2,
+    });
+    // The same again is no news.
+    pass();
+    expect(await run()).toEqual([]);
+
+    // Files that speak different contracts are counted, without naming one.
+    manifests.set('m-5d20', { kind: 'mismatch', contract: 3 });
+    pass();
+    expect(await run()).toEqual(['conductor']);
+    expect(status()).toMatchObject({ foreignManifests: 2, manifestContract: null });
+
+    // One put right is no longer counted.
+    manifests.set('m-4c1e', { kind: 'ok', agents: [], readAt: '2026-12-12T14:06:00.000Z' });
+    pass();
+    await run();
+    expect(status()).toMatchObject({ foreignManifests: 1, manifestContract: 3 });
+  });
+
+  it('says no swarm file speaks another contract once Conductor is connected again', async () => {
+    const fake = await conductor();
+    const { run, pass, status } = task(fake.url, {
+      home: '/home/rowan/.conductor',
+      readManifest: () => Promise.resolve({ kind: 'mismatch', contract: 2 }),
+    });
+    await run();
+    fake.answer('no-api');
+    pass();
+    await run();
+    expect(status()).toMatchObject({ state: 'no-api', foreignManifests: 5, manifestContract: 2 });
+    fake.answer('normal');
+    pass();
+    expect(await run()).toEqual(['conductor']);
+    expect(status()).toMatchObject({
+      state: 'connected',
+      foreignManifests: 0,
+      manifestContract: null,
+    });
+  });
+
+  it('says how many swarm files speak another contract once each has had its turn', async () => {
+    const db = openDatabase(':memory:');
+    // With the open missions, more than one round reads.
+    const missions = Array.from({ length: MANIFESTS_PER_ROUND }, (_, n) => `m-later-${n}`);
+    for (const [n, mission] of missions.entries()) {
+      takeMarks(
+        db,
+        {
+          event: 'active',
+          session: `s-${n}`,
+          cwd: `/home/rowan/.conductor/worktrees/harbor-api/${mission}/lead`,
+        },
+        '/home/rowan/.conductor',
+        NOW,
+      );
+    }
+    const fake = await conductor();
+    const { run, pass, status } = task(fake.url, {
+      db,
+      home: '/home/rowan/.conductor',
+      readManifest: () => Promise.resolve({ kind: 'mismatch', contract: 2 }),
+    });
+    await run();
+    await fake.close();
+    // A round reads only some of them: a part is not said, so the count does not climb.
+    pass();
+    await run();
+    expect(status()).toMatchObject({ state: 'not-running', foreignManifests: 0 });
+    pass();
+    expect(await run()).toEqual(['conductor']);
+    expect(status()).toMatchObject({
+      foreignManifests: openIds.length + missions.length,
+      manifestContract: 2,
+    });
   });
 
   it('passes over a manifest that cannot be read, without a word about Conductor', async () => {

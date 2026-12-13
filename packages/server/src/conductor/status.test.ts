@@ -3,10 +3,13 @@ import { openDatabase } from '../db/open.js';
 import { writeSyncState } from '../db/sync-state.js';
 import {
   conductorSyncStatus,
+  FOREIGN_MANIFESTS_KEY,
   FOREIGN_MARKS_KEY,
   readConductorStatus,
+  readForeignManifests,
   readStoredMeta,
   STATUS_KEY,
+  writeForeignManifests,
   writeStoredMeta,
   writeStoredStatus,
   type StoredStatus,
@@ -38,6 +41,8 @@ describe('readConductorStatus', () => {
       onHold: false,
       killed: false,
       foreignMarks: 0,
+      foreignManifests: 0,
+      manifestContract: null,
     });
     expect(conductorSyncStatus(db, '')).toBeNull();
   });
@@ -58,7 +63,12 @@ describe('readConductorStatus', () => {
     const db = openDatabase(':memory:');
     writeStoredStatus(db, stored, NOW);
     writeSyncState(db, FOREIGN_MARKS_KEY, 3, NOW);
-    expect(readConductorStatus(db, ORIGIN)).toEqual({ ...stored, foreignMarks: 3 });
+    expect(readConductorStatus(db, ORIGIN)).toEqual({
+      ...stored,
+      foreignMarks: 3,
+      foreignManifests: 0,
+      manifestContract: null,
+    });
     expect(conductorSyncStatus(db, ORIGIN)).toEqual({
       state: 'mismatch',
       readAt: '2026-12-12T13:59:00.000Z',
@@ -66,11 +76,51 @@ describe('readConductorStatus', () => {
     });
   });
 
+  it('gives the swarm files that speak another contract, except while Conductor is off', () => {
+    const db = openDatabase(':memory:');
+    writeStoredStatus(db, stored, NOW);
+    const header = conductorSyncStatus(db, ORIGIN);
+    expect(writeForeignManifests(db, { files: 2, contract: 2 }, NOW)).toBe(true);
+    // Said in Settings only: the header stays as it was.
+    expect(conductorSyncStatus(db, ORIGIN)).toEqual(header);
+    expect(readConductorStatus(db, ORIGIN)).toMatchObject({
+      foreignManifests: 2,
+      manifestContract: 2,
+    });
+    expect(readConductorStatus(db, 'http://127.0.0.1:3001')).toMatchObject({
+      state: 'connecting',
+      foreignManifests: 2,
+    });
+    // Nothing is read while it is off: what was found before says nothing now.
+    expect(readConductorStatus(db, '')).toMatchObject({
+      foreignManifests: 0,
+      manifestContract: null,
+    });
+  });
+
   it('does not take a status it cannot read as one', () => {
     const db = openDatabase(':memory:');
     writeSyncState(db, STATUS_KEY, { ...stored, state: 'on-fire' }, NOW);
     writeSyncState(db, FOREIGN_MARKS_KEY, -1, NOW);
-    expect(readConductorStatus(db, ORIGIN)).toMatchObject({ state: 'connecting', foreignMarks: 0 });
+    writeSyncState(db, FOREIGN_MANIFESTS_KEY, { files: -1, contract: 2 }, NOW);
+    expect(readConductorStatus(db, ORIGIN)).toMatchObject({
+      state: 'connecting',
+      foreignMarks: 0,
+      foreignManifests: 0,
+      manifestContract: null,
+    });
+  });
+});
+
+describe('the swarm files that speak another contract', () => {
+  it('are none until written, and are written only when they changed', () => {
+    const db = openDatabase(':memory:');
+    expect(readForeignManifests(db)).toEqual({ files: 0, contract: null });
+    expect(writeForeignManifests(db, { files: 0, contract: null }, NOW)).toBe(false);
+    expect(writeForeignManifests(db, { files: 3, contract: null }, NOW)).toBe(true);
+    expect(writeForeignManifests(db, { files: 3, contract: null }, NOW)).toBe(false);
+    expect(writeForeignManifests(db, { files: 3, contract: 2 }, NOW)).toBe(true);
+    expect(readForeignManifests(db)).toEqual({ files: 3, contract: 2 });
   });
 });
 

@@ -33,16 +33,25 @@ const FLAGS =
 
 /** The last known tree of a mission, as its manifest has it. */
 export interface Manifest {
+  kind: 'ok';
   agents: TreeAgent[];
   /** When the manifest was last written. */
   readAt: IsoDateTime;
 }
 
-export type ReadManifest = (
-  home: string,
-  missionId: string,
-  base: string,
-) => Promise<Manifest | null>;
+/**
+ * A manifest that speaks another version of the contract. It is not read,
+ * but it is said (contract §6), so the contract it speaks is kept.
+ */
+export interface ManifestMismatch {
+  kind: 'mismatch';
+  contract: number;
+}
+
+/** What came of reading a manifest: its tree, another contract, or nothing that can be used. */
+export type ManifestRead = Manifest | ManifestMismatch | null;
+
+export type ReadManifest = (home: string, missionId: string, base: string) => Promise<ManifestRead>;
 
 const isPlainFile = (info: Stats | BigIntStats) => info.isFile() && !info.isSymbolicLink();
 
@@ -58,7 +67,7 @@ async function readBytes(handle: FileHandle): Promise<Buffer> {
   return buffer.subarray(0, size);
 }
 
-async function readNow(home: string, missionId: string, base: string): Promise<Manifest | null> {
+async function readNow(home: string, missionId: string, base: string): Promise<ManifestRead> {
   const file = path.join(home, 'missions', missionId, 'swarm.json');
   // A link could lead anywhere, and something that is not a file could block or never end.
   if (!isPlainFile(await lstat(file))) return null;
@@ -70,23 +79,29 @@ async function readNow(home: string, missionId: string, base: string): Promise<M
     if (bytes.length > MANIFEST_MAX) return null;
     const body: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     const parsed = parseManifest(body, base, missionId);
-    return parsed.kind === 'ok' ? { agents: parsed.value, readAt: info.mtime.toISOString() } : null;
+    // An agent can write any number there: only a version that could be one is said.
+    if (parsed.kind === 'mismatch') {
+      return parsed.contract > 0 ? { kind: 'mismatch', contract: parsed.contract } : null;
+    }
+    if (parsed.kind === 'unexpected') return null;
+    return { kind: 'ok', agents: parsed.value, readAt: info.mtime.toISOString() };
   } finally {
     await handle.close();
   }
 }
 
 /**
- * The tree in a mission's manifest under Conductor's home, or null when
- * there is none or it cannot be read as one. Links in it are taken as
- * links on `base`, the configured Conductor. Never throws.
+ * The tree in a mission's manifest under Conductor's home, the contract it
+ * speaks when that is not ours, or null when there is none or it cannot be
+ * read as one. Links in it are taken as links on `base`, the configured
+ * Conductor. Never throws.
  */
 export async function readManifest(
   home: string,
   missionId: string,
   base: string,
   timeoutMs: number = MANIFEST_TIMEOUT_MS,
-): Promise<Manifest | null> {
+): Promise<ManifestRead> {
   if (home === '' || !ID.test(missionId)) return null;
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<null>((resolve) => {

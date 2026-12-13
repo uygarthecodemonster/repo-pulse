@@ -9,8 +9,10 @@ import { MISSING_RECHECK_MS, type TokenReader } from './secret.js';
 import {
   readStoredStatus,
   SKIPPED_KEY,
+  writeForeignManifests,
   writeStoredMeta,
   writeStoredStatus,
+  type ForeignManifests,
   type StoredStatus,
 } from './status.js';
 import {
@@ -70,6 +72,14 @@ function failedState(result: ReadResult): ConductorState {
     case 'unexpected':
       return 'unexpected';
   }
+}
+
+/** How many swarm files speak another contract, and which one, when they all speak the same. */
+function foreignManifestsOf(contracts: Iterable<number>): ForeignManifests {
+  const spoken = [...contracts];
+  const [first] = spoken;
+  const same = first !== undefined && spoken.every((contract) => contract === first);
+  return { files: spoken.length, contract: same ? first : null };
 }
 
 /** A status without its time of reading, to tell whether it changed in a way a page shows. */
@@ -148,20 +158,41 @@ export function createConductorTask({
   /** When each mission's manifest and tree were last asked for, so that every open mission gets its turn. */
   const manifestTurns = new Turns();
   const treeTurns = new Turns();
+  /**
+   * The missions whose manifest speaks another contract, and the contract
+   * it speaks, as last read. Kept from round to round, since a round reads
+   * only some of the manifests.
+   */
+  const foreignManifests = new Map<string, number>();
+  /** The missions whose manifest has had its turn since the count was cleared. */
+  const heard = new Set<string>();
 
-  /** Reads the manifests of open missions, the ones looked at longest ago first. Returns true when a team changed. */
-  const readManifests = async (): Promise<boolean> => {
-    if (home === null || home === '') return false;
+  /**
+   * Reads the manifests of open missions, the ones looked at longest ago
+   * first. Says whether a team changed, and whether every manifest has had
+   * its turn since the count was cleared: until then the count is only part
+   * of it, and would climb from round to round.
+   */
+  const readManifests = async (): Promise<{ changed: boolean; heardAll: boolean }> => {
+    if (home === null || home === '') return { changed: false, heardAll: true };
     let changed = false;
     const at = now().toISOString();
     // The open missions in the cache, and those its sessions were marked with lately: Conductor may never have been read.
     const missions = [
       ...new Set([...openMissionIds(db), ...markedMissions(db, ago(now(), MARKED_DAYS))]),
     ];
+    for (const id of foreignManifests.keys()) {
+      if (!missions.includes(id)) foreignManifests.delete(id);
+    }
+    for (const id of heard) if (!missions.includes(id)) heard.delete(id);
     for (const id of manifestTurns.next(missions, MANIFESTS_PER_ROUND)) {
       // A manifest that cannot be read is no news about Conductor: it is passed over.
       const manifest = await readManifest(home, id, url).catch(() => null);
-      if (manifest === null) continue;
+      heard.add(id);
+      // One that speaks another contract is passed over too, but said, as contract §6 asks.
+      if (manifest?.kind === 'mismatch') foreignManifests.set(id, manifest.contract);
+      else foreignManifests.delete(id);
+      if (manifest?.kind !== 'ok') continue;
       // Agents can set a file's time, so one in the future counts as written now.
       const readAt = manifest.readAt > at ? at : manifest.readAt;
       const known = getTree(db, id);
@@ -171,7 +202,7 @@ export function createConductorTask({
         changed = true;
       }
     }
-    return changed;
+    return { changed, heardAll: missions.every((id) => heard.has(id)) };
   };
 
   /** One read, or a stop when it did not go well. Null when it was too soon. */
@@ -217,6 +248,7 @@ export function createConductorTask({
       killed: known?.killed ?? false,
     };
     let skipped = 0;
+    let heardAll = true;
 
     try {
       const metaRead = await read('/meta');
@@ -273,11 +305,22 @@ export function createConductorTask({
       if (!(error instanceof Stop)) throw error;
       status.state = error.state;
       status.theirContract = error.theirContract;
-      if (await readManifests()) changed = true;
+      const manifests = await readManifests();
+      if (manifests.changed) changed = true;
+      heardAll = manifests.heardAll;
     }
 
     if (readSyncState(db, SKIPPED_KEY) !== skipped && status.state === 'connected') {
       writeSyncState(db, SKIPPED_KEY, skipped, at);
+    }
+    // While Conductor is connected no manifest is read, so none is said to speak another contract.
+    if (status.state === 'connected') {
+      foreignManifests.clear();
+      heard.clear();
+    }
+    // Otherwise what was said before stands until every manifest has had its turn, as after a restart.
+    if (heardAll && writeForeignManifests(db, foreignManifestsOf(foreignManifests.values()), at)) {
+      changed = true;
     }
     writeStoredStatus(db, status, at);
     if (known === null || shape(known) !== shape(status)) changed = true;

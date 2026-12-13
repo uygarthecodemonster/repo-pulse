@@ -7,7 +7,7 @@ import {
 } from '@repo-pulse/shared';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CONDUCTOR_WORDS, conductorMeaning, contractWords } from '../lib/conductor';
+import { CONDUCTOR_WORDS, conductorMeaning, contractWords, swarmFileWords } from '../lib/conductor';
 import { fakeServer, renderPage, screen, within } from '../test/render';
 import {
   CONDUCTOR_STORE_COMMAND,
@@ -45,6 +45,8 @@ const SETTINGS: Settings = {
     onHold: false,
     killed: false,
     foreignMarks: 0,
+    foreignManifests: 0,
+    manifestContract: null,
   },
   store: 'linux',
   dataDir: '/home/rowan/.local/share/repo-pulse',
@@ -280,6 +282,7 @@ describe('the settings page', () => {
     expect(conductorFact().getByText(/^Nothing answers at its address/)).toBeDefined();
     expect(conductorFact().getByText(/from the credential store of this system/)).toBeDefined();
     expect(conductorFact().queryByText(/another contract/)).toBeNull();
+    expect(conductorFact().queryByText(/swarm file/)).toBeNull();
     down.unmount();
 
     fakeServer({
@@ -340,6 +343,29 @@ describe('the settings page', () => {
     expect(
       conductorFact().getByText(/^repo-pulse speaks contract 1; this Conductor speaks 2\./),
     ).toBeDefined();
+  });
+
+  it('says calmly how many swarm files speak another contract, and which', async () => {
+    fakeServer({
+      '/api/v1/settings': withConductor({
+        state: 'not-running',
+        foreignManifests: 2,
+        manifestContract: 2,
+      }),
+    });
+    renderPage(<SettingsPage />);
+    await screen.findByRole('table');
+    expect(conductorFact().getByText('Not connected')).toBeDefined();
+    const line = conductorFact().getByText(
+      '2 swarm files speak contract 2; repo-pulse speaks 1. They are ignored.',
+    );
+    // Said as a fact, not as a warning: muted, with no glyph of its own.
+    expect(line.className).toBe('text-sm text-muted');
+    expect(line.querySelector('svg')).toBeNull();
+    // The one glyph is the state's, and it is not a warning's.
+    const fact = screen.getByText('Conductor', { selector: 'dt' }).closest('div');
+    const glyphs = [...(fact?.querySelectorAll('svg') ?? [])];
+    expect(glyphs.map((glyph) => glyph.getAttribute('class'))).toEqual(['text-none']);
   });
 
   it('leads from a missing read token to the command for the credential store of the server', async () => {
@@ -476,6 +502,15 @@ describe('the words for a setting', () => {
     );
     expect(contractWords(null)).toBe(
       'repo-pulse speaks contract 1; this Conductor speaks another.',
+    );
+    expect(swarmFileWords({ foreignManifests: 1, manifestContract: 2 })).toBe(
+      '1 swarm file speaks contract 2; repo-pulse speaks 1. It is ignored.',
+    );
+    expect(swarmFileWords({ foreignManifests: 3, manifestContract: null })).toBe(
+      '3 swarm files speak other contracts; repo-pulse speaks 1. They are ignored.',
+    );
+    expect(swarmFileWords({ foreignManifests: 1, manifestContract: null })).toBe(
+      '1 swarm file speaks another contract; repo-pulse speaks 1. It is ignored.',
     );
     expect(conductorMeaning({ state: 'rejected', theirContract: null })).toBe(
       CONDUCTOR_WORDS.rejected.detail,

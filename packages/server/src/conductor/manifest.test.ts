@@ -68,11 +68,20 @@ describe('readManifest', () => {
   it("reads a mission's last known tree, as of when the file was written", async () => {
     await write('m-good', JSON.stringify(manifest('m-good')));
     const read = await readManifest(home, 'm-good', BASE);
-    expect(read?.readAt).toBe(WRITTEN.toISOString());
-    expect(read?.agents.map(({ id, parent, state, link }) => [id, parent, state, link])).toEqual([
+    if (read?.kind !== 'ok') throw new Error('the manifest was not read');
+    expect(read.readAt).toBe(WRITTEN.toISOString());
+    expect(read.agents.map(({ id, parent, state, link }) => [id, parent, state, link])).toEqual([
       ['a-lead', null, 'working', `${BASE}/missions/m-good/agents/a-lead`],
       ['a-worker', 'a-lead', 'approval', `${BASE}/missions/m-good/agents/a-worker`],
     ]);
+  });
+
+  it('says which contract a manifest speaks when it is not ours, and reads nothing of it', async () => {
+    await write('m-later', JSON.stringify(manifest('m-later', { contract: 2 })));
+    expect(await readManifest(home, 'm-later', BASE)).toEqual({ kind: 'mismatch', contract: 2 });
+    // No version is 0: such a file is one that cannot be used, and is not said.
+    await write('m-zero', JSON.stringify(manifest('m-zero', { contract: 0 })));
+    expect(await readManifest(home, 'm-zero', BASE)).toBeNull();
   });
 
   it('reads nothing where there is no manifest, or no home', async () => {

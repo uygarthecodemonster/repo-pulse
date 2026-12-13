@@ -184,8 +184,12 @@ place shows an error about Conductor.
 | Not understood     | "Conductor's answer was not understood"  | An answer that is not one of Conductor's, or a redirect               |
 
 On a mismatch, Settings names both versions: "repo-pulse speaks contract 1;
-this Conductor speaks 2." It also says when sessions marked with another
-contract were left out.
+this Conductor speaks 2."
+
+Whatever the state, Settings also says when sessions marked with another
+contract were left out, and how many swarm files speak another contract
+("2 swarm files speak contract 2; repo-pulse speaks 1. They are ignored.").
+None of this is said anywhere else, or as an error.
 
 ## Live, and last known
 
@@ -232,6 +236,10 @@ A swarm file can be written by an agent, so it is read with care:
 - at most 12 files on one round
 - only for open missions in the cache, or missions named by a session's
   marks in the last 7 days
+- only when it speaks contract 1. One that speaks another is left out and
+  counted. Settings says how many there are once every file has had its
+  turn, which can take a few rounds, as after a restart. The count goes
+  when Conductor is connected again or turned off
 
 If a swarm file is older than the newest hook event of its team, its agents
 show as "Unknown": the file cannot say what they do now.

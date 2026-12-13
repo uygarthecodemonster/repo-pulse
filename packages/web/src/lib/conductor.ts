@@ -1,5 +1,6 @@
 import { CONDUCTOR_CONTRACT, type ConductorState, type ConductorStatus } from '@repo-pulse/shared';
 import type { GlyphKind } from '../ui/glyph';
+import { plural } from './time';
 
 /*
  * How repo-pulse stands with Conductor, in words. They are said in one
@@ -90,6 +91,22 @@ export function contractWords(theirs: number | null): string {
   }
   const update = theirs > CONDUCTOR_CONTRACT ? 'Update repo-pulse.' : 'Update Conductor.';
   return `repo-pulse speaks contract ${CONDUCTOR_CONTRACT}; this Conductor speaks ${theirs}. ${update}`;
+}
+
+/**
+ * Swarm files that speak another contract, which are not read: "2 swarm
+ * files speak contract 2; repo-pulse speaks 1. They are ignored." A calm
+ * fact, like the sessions marked with another contract: Conductor itself
+ * may well speak ours.
+ */
+export function swarmFileWords({
+  foreignManifests: files,
+  manifestContract: theirs,
+}: Pick<ConductorStatus, 'foreignManifests' | 'manifestContract'>): string {
+  const one = files === 1;
+  const spoken =
+    theirs === null ? (one ? 'another contract' : 'other contracts') : `contract ${theirs}`;
+  return `${plural(files, 'swarm file')} ${one ? 'speaks' : 'speak'} ${spoken}; repo-pulse speaks ${CONDUCTOR_CONTRACT}. ${one ? 'It is' : 'They are'} ignored.`;
 }
 
 /** What a state means, with the contracts named on a mismatch. */
