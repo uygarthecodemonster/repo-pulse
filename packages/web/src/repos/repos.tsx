@@ -69,7 +69,7 @@ function Row({ row, selected, now }: { row: RepoRow; selected: boolean; now: Dat
       data-selected={selected}
       className="border-b border-line-subtle hover:bg-hover data-[selected=true]:bg-selected"
     >
-      <td className={cell(COLUMNS[0], 'w-[26%] max-w-0 max-sm:w-full')}>
+      <td className={cell(COLUMNS[0], 'w-[31%] max-w-0 max-sm:w-full')}>
         <span className="flex items-center gap-2">
           <NeedsPill count={row.needs} urgency={row.urgency} />
           <Link to={repoPath(row.id)} className="min-w-0 font-semibold hover:underline">
@@ -77,7 +77,7 @@ function Row({ row, selected, now }: { row: RepoRow; selected: boolean; now: Dat
           </Link>
         </span>
       </td>
-      <td className={cell(COLUMNS[1], 'w-[20%] max-w-0 max-sm:w-auto max-sm:max-w-none')}>
+      <td className={cell(COLUMNS[1], 'w-[18%] max-w-0 max-sm:w-auto max-sm:max-w-none')}>
         <HealthMark health={row.health} />
       </td>
       <td className={cell(COLUMNS[2])}>
@@ -88,7 +88,7 @@ function Row({ row, selected, now }: { row: RepoRow; selected: boolean; now: Dat
       <td className={cell(COLUMNS[5])}>
         <CiMark ci={row.ci} />
       </td>
-      <td className={cell(COLUMNS[6], 'max-w-0 w-[18%]')}>
+      <td className={cell(COLUMNS[6], 'max-w-0 w-[15%]')}>
         {row.local !== null && (
           <span className="block truncate text-sm" title={row.local.path}>
             <span className="mono">{row.local.branch ?? 'detached'}</span>
