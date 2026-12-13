@@ -7,7 +7,10 @@ const CI = process.env['CI'] !== undefined;
 /**
  * The end-to-end tests run a real browser against `repo-pulse demo`: the
  * built server and the built page, on invented data. Nothing is read from a
- * repository or from GitHub, so they run the same on any machine.
+ * repository or from GitHub, so they run the same on any machine. One test
+ * (`e2e/conductor.spec.ts`) also starts the built server itself, so that it
+ * can stop the Conductor that server reads; it too reads no folder, no
+ * GitHub, no Claude Code session and no token.
  *
  * Build first: `pnpm build`, then `pnpm e2e`.
  */

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
 /** The views, as the navigation names them, with the heading each one opens on. */
@@ -28,3 +29,29 @@ export const pathOf = (page: Page) => {
   const url = new URL(page.url());
   return url.pathname + url.search;
 };
+
+/**
+ * What axe finds wrong against WCAG 2.1 A and AA, as short lines that say
+ * where and why: the whole page, or only the part `include` names.
+ */
+export async function violations(
+  page: Page,
+  { include, overlay = false }: { include?: string; overlay?: boolean } = {},
+): Promise<string[]> {
+  const axe = new AxeBuilder({ page }).withTags([
+    'wcag2a',
+    'wcag2aa',
+    'wcag21a',
+    'wcag21aa',
+    'best-practice',
+  ]);
+  if (include !== undefined) axe.include(include);
+  // A menu or a dialog lies on top of the page and is no part of its landmarks, which is the one thing this rule asks of it.
+  if (overlay) axe.disableRules(['region']);
+  const results = await axe.analyze();
+  return results.violations.flatMap((violation) =>
+    violation.nodes.map(
+      (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary ?? ''}`,
+    ),
+  );
+}

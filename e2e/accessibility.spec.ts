@@ -1,6 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { open } from './support.js';
+import { expect, test } from '@playwright/test';
+import { open, violations } from './support.js';
 
 /** Every page of the demo, a repository's page among them. */
 const PAGES = [
@@ -13,25 +12,6 @@ const PAGES = [
   ['the weekly review', '/review'],
   ['the settings', '/settings'],
 ] as const;
-
-/** What axe finds wrong against WCAG 2.1 A and AA, as short lines that say where. */
-async function violations(page: Page, { overlay = false } = {}): Promise<string[]> {
-  const axe = new AxeBuilder({ page }).withTags([
-    'wcag2a',
-    'wcag2aa',
-    'wcag21a',
-    'wcag21aa',
-    'best-practice',
-  ]);
-  // A menu lies on top of the page and is no part of its landmarks, which is the one thing this rule asks of it.
-  if (overlay) axe.disableRules(['region']);
-  const results = await axe.analyze();
-  return results.violations.flatMap((violation) =>
-    violation.nodes.map(
-      (node) => `${violation.id}: ${node.target.join(' ')} — ${node.failureSummary ?? ''}`,
-    ),
-  );
-}
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`accessibility, ${scheme}`, () => {
