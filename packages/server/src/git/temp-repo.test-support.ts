@@ -63,6 +63,8 @@ export class TempRepos {
   }
 
   remove(): void {
-    rmSync(this.root, { recursive: true, force: true, maxRetries: 3 });
+    // On Windows a folder cannot be removed while a git started by a server under test still runs
+    // in it, and closing the server does not wait for that git. Up to about five seconds of retries.
+    rmSync(this.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
