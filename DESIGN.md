@@ -166,21 +166,25 @@ repositories with activity in the last 30 days, at most 40 of them.
 
 What that comes to:
 
-| Task           | Requests per run                                        | Runs an hour | Worst case an hour                  |
+| Task           | Requests per run                                        | Runs an hour | An hour, at most                    |
 | -------------- | ------------------------------------------------------- | ------------ | ----------------------------------- |
 | `repositories` | 1 GraphQL per 50 repositories, per owner                | 12           | about 50 points                     |
-| `needs`        | 6 GraphQL searches, and lookups in batches of 50        | 60           | about 450 points                    |
+| `needs`        | 6 GraphQL searches, and lookups in batches of 50        | 60           | about 550 points                    |
 | `needs`        | 1 REST per active repository (CI runs)                  | 60           | 2,400 requests if every one changed |
-| `activity`     | 5 GraphQL searches                                      | 12           | about 60 points                     |
+| `activity`     | 5 GraphQL searches                                      | 12           | about 100 points                    |
 | `activity`     | 1 REST per active repository (events)                   | 12           | 480 requests if every one changed   |
 | `statistics`   | Searches, and 1 GraphQL per repository with new commits | 1            | about 100 points                    |
 
-So the worst case is about 650 of 5,000 GraphQL points, and 2,880 of 5,000
-REST requests if all 40 active repositories had a new CI run every minute
-of the hour. In practice almost every REST answer is a free `304`. On the
-account this was developed on (26 repositories), a first full sync cost 22
-points and 26 requests, and an hour of running costs a few hundred points
-and a few dozen requests.
+So an hour costs about 800 of the 5,000 GraphQL points, a sixth of the
+budget, whatever happens in the repositories. REST could cost 2,880 of
+5,000 requests if all 40 active repositories had a new CI run every minute
+of the hour; in practice almost every REST answer is a free `304`.
+
+Measured on the account this was developed on (27 repositories, 9 of them
+active): a first full sync cost 22 points and 26 requests, and the first
+pass over a year of commits 80 points more. After that each `needs` pass
+cost 9 points, the whole came to about 15 points a minute, and in twelve
+minutes not one REST request was counted.
 
 The budget is tracked, not assumed:
 
