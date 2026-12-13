@@ -324,6 +324,12 @@ function agentsOfSessions(
   }));
 }
 
+/** When Conductor denies the first of these asks left unanswered, or null when it denies none. */
+function firstExpiry(asks: readonly AttentionItem[]): IsoDateTime | null {
+  const expiries = asks.flatMap((ask) => (ask.expiresAt === null ? [] : [ask.expiresAt]));
+  return expiries.sort()[0] ?? null;
+}
+
 /** Whether a mission is under way and still listed by Conductor. */
 const isOpen = (mission: StoredMission) =>
   !mission.gone && OPEN_MISSION_STATES.includes(mission.state);
@@ -340,6 +346,7 @@ function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
     tree !== null ? agentsOfTree(parts, tree.agents, live) : agentsOfSessions(parts, claimed, url);
   const name = mission?.name ?? `Mission ${id}`;
   const [oldest] = asks;
+  const newest = asks.at(-1);
   // A mission Conductor no longer lists may be in any state now.
   const state = mission === null ? null : mission.gone ? 'unknown' : mission.state;
   return {
@@ -352,13 +359,15 @@ function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
     progress: mission?.progress ?? null,
     needsOperator: mission?.needsOperator ?? 0,
     waiting:
-      oldest === undefined
+      oldest === undefined || newest === undefined
         ? null
         : {
             count: asks.length,
             link: oldest.link,
             title: waitingTitle(asks, name),
-            since: oldest.since,
+            // The newest, as the need on the overview has it, so both say the same age.
+            since: newest.since,
+            expiresAt: firstExpiry(asks),
           },
     link: mission?.link ?? (url === null ? null : linkOr(null, url, PAGES.mission(id))),
     source,

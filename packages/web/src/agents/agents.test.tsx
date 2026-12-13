@@ -350,7 +350,7 @@ describe('Conductor’s teams on the Agents view', () => {
     }).parentElement;
     if (card === null) throw new Error('the card is missing');
     expect(
-      within(card).getByText('Conductor asked 4 minutes ago. It is answered in Conductor.'),
+      within(card).getByText('Conductor last asked 4 minutes ago. It is answered in Conductor.'),
     ).toBeDefined();
     expect(within(card).getByText('The team waits until you answer.')).toBeDefined();
     expect(
@@ -361,6 +361,16 @@ describe('Conductor’s teams on the Agents view', () => {
     expect(
       within(card).getByRole('link', { name: 'Show team of Payments retry' }).getAttribute('href'),
     ).toBe('#mission-m-1');
+  });
+
+  it('says when Conductor denies what a team asks if nobody answers', async () => {
+    const one = swarm();
+    if (one.waiting === null) throw new Error('the team does not wait');
+    server(teams({ swarms: [{ ...one, waiting: { ...one.waiting, expiresAt: ago(-14) } }] }));
+    renderPage(<AgentsPage />);
+    const waiting = await region('Waiting for you');
+    expect(within(waiting).getByText('Denied at 15:14 if unanswered.')).toBeDefined();
+    expect(within(waiting).queryByText('The team waits until you answer.')).toBeNull();
   });
 
   it('shows each team with how it stands, its budgets, and its agents as an outline', async () => {

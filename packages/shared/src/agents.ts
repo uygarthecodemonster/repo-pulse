@@ -189,8 +189,19 @@ export interface Swarm {
   progress: Mission['progress'];
   /** How many of its items wait for the operator, as Conductor counts them. */
   needsOperator: number;
-  /** Approvals and questions waiting, while Conductor is live: how many, where to answer the oldest, and since when. */
-  waiting: { count: number; link: string; title: string; since: IsoDateTime } | null;
+  /**
+   * Approvals and questions waiting, while Conductor is live: how many,
+   * where to answer the oldest, when the newest came in, as the need for
+   * them on the overview says, and when Conductor denies the first one
+   * that would be denied unanswered, or null when none would be.
+   */
+  waiting: {
+    count: number;
+    link: string;
+    title: string;
+    since: IsoDateTime;
+    expiresAt: IsoDateTime | null;
+  } | null;
   /** The mission's page in Conductor. */
   link: string | null;
   source: SwarmSource;

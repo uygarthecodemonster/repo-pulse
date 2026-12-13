@@ -10,7 +10,7 @@ import {
   type SwarmAgentState,
   unclaimedSessions,
 } from '@repo-pulse/shared';
-import { ageWords, plural } from '../lib/time';
+import { ageWords, forWords, plural } from '../lib/time';
 import type { GlyphKind } from '../ui/glyph';
 import { activeWords } from './logic';
 
@@ -179,10 +179,39 @@ export function clockWords(at: string, now: Date): string {
   return `${day} ${time}`;
 }
 
-/** A moment to come, on the user's clock: "at 16:00" today, else "on 14 Mar at 16:00". */
+/**
+ * A moment to come, on the user's clock: "at 16:00" today, "tomorrow at
+ * 00:05", else "on 14 Mar at 16:00". The day words are the server's, so a
+ * deadline just past midnight reads the same on a card as on its need.
+ */
 function laterWords(at: string, now: Date): string {
+  const date = new Date(at);
   const words = clockWords(at, now);
-  return sameDay(new Date(at), now) ? `at ${words}` : `on ${words.replace(/ (\S+)$/, ' at $1')}`;
+  if (sameDay(date, now)) return `at ${words}`;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (sameDay(date, tomorrow)) return `tomorrow at ${words.replace(/^.* /, '')}`;
+  return `on ${words.replace(/ (\S+)$/, ' at $1')}`;
+}
+
+/**
+ * What the card of a team that waits says of its asks: when the newest
+ * came in, as the need on the overview counts it, and what happens if
+ * nobody answers. Conductor denies an approval that has a deadline; the
+ * rest wait as long as it takes.
+ */
+export function waitingWords(
+  waiting: NonNullable<Swarm['waiting']>,
+  now: Date,
+): { asked: string; risk: string } {
+  const who = waiting.count === 1 ? 'Conductor asked' : 'Conductor last asked';
+  return {
+    asked: `${who} ${forWords(waiting.since, now)} ago. It is answered in Conductor.`,
+    risk:
+      waiting.expiresAt === null
+        ? 'The team waits until you answer.'
+        : `Denied ${laterWords(waiting.expiresAt, now)} if unanswered.`,
+  };
 }
 
 /** A share of a window as a whole percent. Conductor may give it from 0 to 1 or from 0 to 100. */

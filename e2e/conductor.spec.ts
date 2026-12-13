@@ -255,9 +255,15 @@ test.describe('Conductor in the demo', () => {
     ]);
 
     // What the team asks of the user waits with the sessions that wait, and is answered in Conductor.
-    const answer = page
-      .getByRole('region', { name: 'Waiting for you' })
-      .getByRole('link', { name: 'Answer in Conductor for Payments retry' });
+    const waiting = page.getByRole('region', { name: 'Waiting for you' });
+    // Dated by the newest ask, as its need is, and with the approval's deadline on the browser's clock.
+    await expect(
+      waiting.getByText(/^Conductor last asked \d+ minutes ago\. It is answered in Conductor\.$/),
+    ).toBeVisible();
+    await expect(
+      waiting.getByText(/^Denied (tomorrow |on \S+ \S+ )?at \d{2}:\d{2} if unanswered\.$/),
+    ).toBeVisible();
+    const answer = waiting.getByRole('link', { name: 'Answer in Conductor for Payments retry' });
     await expect(answer).toHaveAttribute('href', `${origin}/attention/qu-042`);
     await checkStandInPage(await follow(answer), 'Waiting for you', [['Item', 'qu-042']]);
   });

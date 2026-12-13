@@ -285,7 +285,9 @@ describe('buildSwarms', () => {
       count: 2,
       link: `${CONDUCTOR_URL}/attention/i-1`,
       title: '1 approval and 1 question waiting in Payments retry',
-      since: minutesAgo(9),
+      // The newest ask's time, as the need on the overview has it.
+      since: minutesAgo(4),
+      expiresAt: null,
     });
 
     // Read ten minutes ago, the approvals may long be answered: nobody is said to wait.
@@ -297,6 +299,27 @@ describe('buildSwarms', () => {
       spec: 'idle: Waiting on its team',
       worker: 'idle: Waiting on its team',
       broken: 'idle: Failed',
+    });
+  });
+
+  it('dates what a team asks by the newest ask, and says when Conductor denies the first one', () => {
+    const [team] = build({
+      conductor: conductor({
+        missions: [mission('m-1', READ, { name: 'Payments retry' })],
+        attention: [
+          attentionItem('i-1', minutesAgo(6), { expiresAt: minutesAgo(-20) }),
+          attentionItem('i-2', minutesAgo(3), { expiresAt: minutesAgo(-14) }),
+          attentionItem('i-3', minutesAgo(5), { kind: 'question' }),
+        ],
+      }),
+    });
+    expect(team?.waiting).toEqual({
+      count: 3,
+      // Answered oldest first, so the link stays the oldest one's.
+      link: `${CONDUCTOR_URL}/attention/i-1`,
+      title: '2 approvals and 1 question waiting in Payments retry',
+      since: minutesAgo(3),
+      expiresAt: minutesAgo(-14),
     });
   });
 

@@ -175,6 +175,7 @@ export function swarm(changes: Partial<Swarm> = {}): Swarm {
       link: `${CONDUCTOR}/attention/i-1`,
       title: '3 approvals waiting in Payments retry',
       since: ago(4),
+      expiresAt: null,
     },
     link: `${CONDUCTOR}/missions/m-1`,
     source: 'conductor',

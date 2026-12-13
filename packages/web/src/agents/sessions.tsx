@@ -15,7 +15,7 @@ import { Disc } from '../ui/disc';
 import { Glyph } from '../ui/glyph';
 import { Icon } from '../ui/icons';
 import { activeWords, restSummary, STATE, tokenWords } from './logic';
-import { teamAnchor } from './team-logic';
+import { teamAnchor, waitingWords } from './team-logic';
 
 /** The command that makes a waiting session show up the moment it stops. */
 export const INSTALL_HOOKS = 'repo-pulse claude install-hooks';
@@ -114,6 +114,7 @@ function TeamCard({
   fresh: boolean;
   now: Date;
 }) {
+  const words = waitingWords(waiting, now);
   return (
     <li
       className={cn(
@@ -129,10 +130,8 @@ function TeamCard({
           <Age at={waiting.since} now={now} />
         </p>
         <h3 className="text-md font-semibold">{waiting.title}</h3>
-        <p className="mt-0.5 text-sm text-muted">
-          Conductor asked {forWords(waiting.since, now)} ago. It is answered in Conductor.
-        </p>
-        <p className="text-sm font-medium text-fail-fg">The team waits until you answer.</p>
+        <p className="mt-0.5 text-sm text-muted">{words.asked}</p>
+        <p className="text-sm font-medium text-fail-fg">{words.risk}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <ActionButton
             action={{ label: 'Answer in Conductor', method: 'link', target: waiting.link }}

@@ -19,6 +19,7 @@ import {
   teamState,
   waitingSessions,
   waitingTeams,
+  waitingWords,
 } from './team-logic';
 
 const words = (state: ReturnType<typeof teamState>) => `${state.glyph}: ${state.word}`;
@@ -148,6 +149,26 @@ describe('the words of Conductor’s teams', () => {
     );
     expect(conductorLine(conductor({ budgets: [], usage: [] }), NOW)).toBe(
       'Conductor is connected, and said nothing of its budgets.',
+    );
+  });
+
+  it('says when a team last asked, and what happens if nobody answers, on the user’s clock', () => {
+    const waiting = { count: 1, link: 'x', title: 't', since: ago(3), expiresAt: null };
+    expect(waitingWords(waiting, NOW)).toEqual({
+      asked: 'Conductor asked 3 minutes ago. It is answered in Conductor.',
+      risk: 'The team waits until you answer.',
+    });
+    // Conductor denies an approval with a deadline; the card says when, as the need does.
+    expect(waitingWords({ ...waiting, count: 2, expiresAt: ago(-14) }, NOW)).toEqual({
+      asked: 'Conductor last asked 3 minutes ago. It is answered in Conductor.',
+      risk: 'Denied at 15:14 if unanswered.',
+    });
+    // Past midnight it is tomorrow, as the need says it; later than that, a date.
+    expect(waitingWords({ ...waiting, expiresAt: '2026-03-14T08:00:00.000Z' }, NOW).risk).toBe(
+      'Denied tomorrow at 09:00 if unanswered.',
+    );
+    expect(waitingWords({ ...waiting, expiresAt: '2026-03-15T08:00:00.000Z' }, NOW).risk).toBe(
+      'Denied on 15 Mar at 09:00 if unanswered.',
     );
   });
 
