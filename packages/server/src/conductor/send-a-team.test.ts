@@ -79,6 +79,66 @@ describe('sendTeamLink', () => {
     ).toBeNull();
   });
 
+  it('percent-encodes every value as the contract writes it, with a space as %20 and never +', () => {
+    const repos = [
+      { id: 'northwind/ledger-api', owner: 'northwind', name: 'ledger-api', isArchived: false },
+    ];
+    const link = sendTeamLink(
+      'http://127.0.0.1:3000',
+      repos,
+      'northwind/ledger-api',
+      'Fix the failing check on main',
+    );
+    expect(link).toBe(
+      'http://127.0.0.1:3000/missions/new?repo=northwind%2Fledger-api&task=Fix%20the%20failing%20check%20on%20main&source=repo-pulse',
+    );
+    expect(link).not.toContain('+');
+  });
+
+  it('writes a + in the task as %2B and other text as UTF-8, so each value reads back whole', () => {
+    const task = 'Work on C++ bindings: café, 東京 & 50% done?';
+    const link = sendTeamLink(CONDUCTOR_URL, REPOS, 'tidewater/harbor-api', task, 'need:1');
+    if (link === null) throw new Error('expected a link');
+    expect(link).not.toContain('+');
+    const raw = new URL(link).search.slice(1).split('&');
+    expect(raw).toEqual([
+      'repo=Tidewater%2FHarbor-API',
+      'task=Work%20on%20C%2B%2B%20bindings%3A%20caf%C3%A9%2C%20%E6%9D%B1%E4%BA%AC%20%26%2050%25%20done%3F',
+      'source=repo-pulse',
+      `ref=${needRef('need:1')}`,
+    ]);
+    // Read as Conductor reads it, one value at a time with decodeURIComponent.
+    const values = Object.fromEntries(
+      raw.map((pair): [string, string] => {
+        const [name = '', value = ''] = pair.split('=');
+        return [decodeURIComponent(name), decodeURIComponent(value)];
+      }),
+    );
+    expect(values).toEqual({
+      repo: 'Tidewater/Harbor-API',
+      task,
+      source: 'repo-pulse',
+      ref: needRef('need:1'),
+    });
+    // A form decoder, which reads + as a space, reads the same text.
+    expect(fields(link)['task']).toBe(task);
+  });
+
+  it('writes half a character, which encodeURIComponent cannot, as U+FFFD instead of failing', () => {
+    const link = sendTeamLink(
+      CONDUCTOR_URL,
+      REPOS,
+      'tidewater/harbor-api',
+      stalledTask('A\uD800B and C\uDC00D'),
+      'need:1',
+    );
+    expect(link).toContain('A%EF%BF%BDB%20and%20C%EF%BF%BDD');
+    expect(link).not.toContain('+');
+    // A whole character made of two halves is kept as it is.
+    const whole = sendTeamLink(CONDUCTOR_URL, REPOS, 'tidewater/harbor-api', 'Ship 😀');
+    expect(whole).toContain('task=Ship%20%F0%9F%98%80');
+  });
+
   it('keeps the task to its length, and never cuts a character in half', () => {
     const long = `${'a'.repeat(TASK_MAX - 1)}😀 and more`;
     const { task } = fields(sendTeamLink(CONDUCTOR_URL, REPOS, 'tidewater/harbor-api', long));

@@ -175,14 +175,16 @@ describe('startFakeConductor', () => {
 
   it('shows what a link to a new mission carries, as text', async () => {
     const fake = await conductor();
-    const query = new URLSearchParams({
+    const query = Object.entries({
+      formation: 'ignored',
       repo: 'tidewater/harbor-api',
       task: 'Pick up <b>harbor-api</b> again & "soon"',
       source: 'repo-pulse',
       ref: 'n0123456789abcde',
-      formation: 'ignored',
-    });
-    const answer = await ask(fake.url, `/missions/new?${query.toString()}`);
+    })
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+      .join('&');
+    const answer = await ask(fake.url, `/missions/new?${query}&ref=second`);
     expect(answer.body).toContain('<h1>New mission</h1>');
     expect(answer.body).toContain('<dd>tidewater/harbor-api</dd>');
     expect(answer.body).toContain(
@@ -191,6 +193,20 @@ describe('startFakeConductor', () => {
     expect(answer.body).toContain('<dd>n0123456789abcde</dd>');
     expect(answer.body).not.toContain('<b>');
     expect(answer.body).not.toContain('ignored');
+    expect(answer.body).not.toContain('second');
+  });
+
+  it('reads each value as the contract writes it, so a + stays a +', async () => {
+    const fake = await conductor();
+    const answer = await ask(
+      fake.url,
+      '/missions/new?repo=tidewater%2Fharbor-api&task=Work+on%20C%2B%2B&source&ref=100%',
+    );
+    expect(answer.body).toContain('<dd>tidewater/harbor-api</dd>');
+    expect(answer.body).toContain('<dd>Work+on C++</dd>');
+    expect(answer.body).toContain('<dt>source</dt><dd></dd>');
+    // Text that is not valid percent-encoding is shown as it came.
+    expect(answer.body).toContain('<dt>ref</dt><dd>100%</dd>');
   });
 
   it('can pretend to have no status API, to redirect, or to answer far too much', async () => {

@@ -298,7 +298,7 @@ a task filled in. **It starts nothing.** You choose and confirm in
 Conductor, or close the page.
 
 ```
-http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Pick+up+harbor-api+again%3A+it+has+been+quiet+for+5+weeks.&source=repo-pulse&ref=n3f9c2a1b7d4e605
+http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Pick%20up%20harbor-api%20again%3A%20it%20has%20been%20quiet%20for%205%20weeks.&source=repo-pulse&ref=n3f9c2a1b7d4e605
 ```
 
 - `repo` is the repository's `owner/name`, spelled as GitHub spells it.
@@ -309,6 +309,8 @@ http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Pick+up+harb
 - `ref` is `n` and 15 hex digits made from the need's id, because an id can
   hold a folder's path. `GET /api/v1/needs/<ref>` gives that need back with
   its full id, so Conductor can check where the link came from.
+- Every value is percent-encoded UTF-8, a space as `%20` and a `+` as
+  `%2B`, so Conductor can decode each one on its own.
 
 It is offered on a project gone quiet (its first action), on a stalled
 mission (under more) and in the header of a repository's page. It is

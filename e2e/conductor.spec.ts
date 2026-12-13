@@ -41,6 +41,8 @@ async function checkStandInPage(tab: Page, kind: string, details: [string, strin
 
 /** What a Send a team link asks Conductor for, read from its address. */
 function askedFor(href: string | null, origin: string) {
+  // Every value is percent-encoded, a space as %20: a + would reach a Conductor that decodes each value as a +.
+  expect(href).not.toContain('+');
   const url = new URL(href ?? '');
   expect(url.origin).toBe(origin);
   expect(url.pathname).toBe('/missions/new');
@@ -315,7 +317,10 @@ test.describe('Conductor in the demo', () => {
       source: 'repo-pulse',
       ref: "n'0'",
     };
-    await page.goto(`${origin}/missions/new?${new URLSearchParams(asked).toString()}`);
+    const query = Object.entries(asked)
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+      .join('&');
+    await page.goto(`${origin}/missions/new?${query}`);
     await expect(page.locator('dd')).toHaveText(Object.values(asked));
     await expect(page.locator('dd *')).toHaveCount(0);
   });

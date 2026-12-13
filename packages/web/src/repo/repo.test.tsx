@@ -128,7 +128,7 @@ describe('a repository’s page', () => {
 
   it('offers to send a team while Conductor is on, in a new tab of Conductor’s', async () => {
     const sendTeam =
-      'http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Work+on+harbor-api.&source=repo-pulse';
+      'http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Work%20on%20harbor-api.&source=repo-pulse';
     server({ ...FULL, sendTeam });
     page();
     const link = await screen.findByRole('link', { name: 'Send a team' });

@@ -113,6 +113,31 @@ function page(kind: string, details: [string, string][]): string {
   ].join('\n');
 }
 
+/**
+ * A value of the query read as the contract writes it (§3): percent-encoded
+ * UTF-8, each value decoded on its own. A `+` stays a `+`, as it would for a
+ * Conductor that decodes each value on its own, so a link that wrote a
+ * space as `+` shows it here. The first value of a name counts; text
+ * that is not valid percent-encoding is shown as it came.
+ */
+function queryValue(search: string, name: string): string {
+  for (const pair of search.replace(/^\?/, '').split('&')) {
+    const at = pair.indexOf('=');
+    const [key, value] = at === -1 ? [pair, ''] : [pair.slice(0, at), pair.slice(at + 1)];
+    if (decoded(key) === name) return decoded(value);
+  }
+  return '';
+}
+
+/** Percent-encoded text decoded, or as it came when it is not valid. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 /** The kind of page and what it shows for one of the addresses Conductor links to (contract §3, §5.3), or null. */
 function pageFor(url: URL): string | null {
   const path = url.pathname;
@@ -121,7 +146,7 @@ function pageFor(url: URL): string | null {
     const fields = ['repo', 'task', 'source', 'ref'] as const;
     return page(
       'New mission',
-      fields.map((name) => [name, url.searchParams.get(name) ?? '']),
+      fields.map((name) => [name, queryValue(url.search, name)]),
     );
   }
   const patterns: [RegExp, string, string[]][] = [

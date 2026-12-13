@@ -54,12 +54,34 @@ export function sendTeamLink(
     return null;
   }
   const url = new URL('/missions/new', conductorUrl);
-  url.searchParams.set('repo', `${known.owner}/${known.name}`);
-  // Cut without leaving half a character behind.
-  url.searchParams.set('task', task.slice(0, TASK_MAX).replace(/[\uD800-\uDBFF]$/, ''));
-  url.searchParams.set('source', 'repo-pulse');
-  if (needId !== null) url.searchParams.set('ref', needRef(needId));
+  url.search = linkQuery([
+    ['repo', `${known.owner}/${known.name}`],
+    // Cut without leaving half a character behind.
+    ['task', task.slice(0, TASK_MAX).replace(/[\uD800-\uDBFF]$/, '')],
+    ['source', 'repo-pulse'],
+    ...(needId === null ? [] : [['ref', needRef(needId)] as const]),
+  ]);
   return url.toString();
+}
+
+/**
+ * Half of a character whose other half is missing. A mission's name comes
+ * from Conductor's JSON, which can carry one, and encodeURIComponent throws
+ * on it; it becomes U+FFFD, as URLSearchParams would write it.
+ */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/**
+ * A query with every value percent-encoded as UTF-8, a space as `%20`, as
+ * the contract asks (§3). URLSearchParams writes a space as `+`, which only
+ * a form decoder reads back as a space: a Conductor that decodes each value
+ * on its own would show "Work+on+harbor-api.". A `+` in the text itself is
+ * written `%2B`, so it is never mistaken for a space either way.
+ */
+function linkQuery(fields: readonly (readonly [string, string])[]): string {
+  const encode = (text: string): string =>
+    encodeURIComponent(text.replace(LONE_SURROGATE, '\uFFFD'));
+  return fields.map(([name, value]) => `${encode(name)}=${encode(value)}`).join('&');
 }
 
 /** The task for a repository the user opens on its page. */

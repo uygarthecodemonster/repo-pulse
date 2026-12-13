@@ -410,12 +410,7 @@ describe('a mission that stalled', () => {
       {
         label: 'Send a team',
         method: 'link',
-        target: `${CONDUCTOR_URL}/missions/new?${new URLSearchParams({
-          repo: 'tidewater/harbor-api',
-          task: 'Take over from the stalled mission Timezone fixes.',
-          source: 'repo-pulse',
-          ref: needRef('mission-stalled:m-1'),
-        }).toString()}`,
+        target: `${CONDUCTOR_URL}/missions/new?repo=tidewater%2Fharbor-api&task=Take%20over%20from%20the%20stalled%20mission%20Timezone%20fixes.&source=repo-pulse&ref=${needRef('mission-stalled:m-1')}`,
       },
     ]);
     // A project the cache knows no repository for is not named to Conductor.
