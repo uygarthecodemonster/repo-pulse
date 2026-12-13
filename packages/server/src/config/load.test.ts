@@ -61,6 +61,22 @@ describe('expandHome', () => {
   });
 });
 
+describe('the Telegram token', () => {
+  it('is no setting: a file that holds one is refused, and the refusal does not repeat it', () => {
+    const load = () =>
+      loadConfig(linux('[telegram]\nenabled = true\ntoken = "123456:made-up-value"\nchat = "42"'));
+    expect(load).toThrow('telegram.token: unknown setting');
+    expect(load).toThrow('telegram.chat: unknown setting');
+    let message = '';
+    try {
+      load();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toContain('made-up-value');
+  });
+});
+
 describe('loadConfig', () => {
   it('works with no file at all', () => {
     const { config, sources, file } = loadConfig(linux());
@@ -72,6 +88,18 @@ describe('loadConfig', () => {
     expect(config.claude).toEqual({ enabled: true, dir: '/home/sam/.claude', titles: false });
     // No path: preflight is looked for on the PATH.
     expect(config.preflight).toEqual({ enabled: true, path: '' });
+    // Nothing is sent anywhere, and nothing private would be named, until the user says so.
+    expect(config.telegram).toEqual({
+      enabled: false,
+      digest: true,
+      digestTime: '08:00',
+      alertSecrets: false,
+      alertFailingCi: false,
+      alertAgents: false,
+      weeklyReview: false,
+      weeklyTime: '18:00',
+      namePrivate: false,
+    });
     expect(new Set(Object.values(sources))).toEqual(new Set(['default']));
   });
 
@@ -115,6 +143,17 @@ describe('loadConfig', () => {
         [preflight]
         enabled = false
         path = "~/tools/preflight"
+
+        [telegram]
+        enabled = true
+        digest = false
+        digest_time = "07:30"
+        alert_secrets = true
+        alert_failing_ci = true
+        alert_agents = true
+        weekly_review = true
+        weekly_time = "20:00"
+        name_private = true
       `),
     );
     expect(config).toEqual({
@@ -129,6 +168,17 @@ describe('loadConfig', () => {
       notifications: { desktop: true, reviewRequests: false, failingCi: false, comments: false },
       claude: { enabled: false, dir: '/home/sam/agents/claude', titles: true },
       preflight: { enabled: false, path: '/home/sam/tools/preflight' },
+      telegram: {
+        enabled: true,
+        digest: false,
+        digestTime: '07:30',
+        alertSecrets: true,
+        alertFailingCi: true,
+        alertAgents: true,
+        weeklyReview: true,
+        weeklyTime: '20:00',
+        namePrivate: true,
+      },
     });
     expect(new Set(Object.values(sources))).toEqual(new Set(['file']));
   });
@@ -201,6 +251,12 @@ describe('loadConfig', () => {
 
     expect(loadConfig(linux(null, { CLAUDE_CONFIG_DIR: '' })).config.claude.dir).toBe(
       '/home/sam/.claude',
+    );
+    expect(() => loadConfig(linux('[telegram]\ndigest_time = "8am"'))).toThrow(
+      'telegram.digest_time: expected a time of day such as "08:00"',
+    );
+    expect(() => loadConfig(linux('[telegram]\nweekly_time = "24:00"'))).toThrow(
+      'telegram.weekly_time: expected a time of day such as "08:00"',
     );
     expect(() => loadConfig(linux('[preflight]\npath = "bin/preflight"'))).toThrow(
       'preflight.path: "bin/preflight" must be an absolute path or start with ~',

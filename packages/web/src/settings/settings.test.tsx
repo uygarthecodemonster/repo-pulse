@@ -134,10 +134,10 @@ describe('the words for a setting', () => {
   });
 
   it('put a setting this page does not know under its own heading, without a description', () => {
-    expect(sectionsOf([{ key: 'telegram.enabled', value: false, source: 'default' }])).toEqual([
+    expect(sectionsOf([{ key: 'someday.enabled', value: false, source: 'default' }])).toEqual([
       {
         name: 'Other',
-        settings: [{ key: 'telegram.enabled', value: false, source: 'default', about: '' }],
+        settings: [{ key: 'someday.enabled', value: false, source: 'default', about: '' }],
       },
     ]);
   });

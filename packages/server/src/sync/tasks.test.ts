@@ -168,6 +168,17 @@ describe('createSyncTasks', () => {
     }
   });
 
+  it('has a task for Telegram only when that is turned on', () => {
+    const db = openDatabase(':memory:');
+    const config = defaultConfig();
+    const session = new GitHubSession(() => Promise.resolve(null));
+    const names = () => createSyncTasks({ db, config, session, now }).map((task) => task.name);
+    expect(names()).not.toContain('telegram');
+    config.telegram.enabled = true;
+    // Last: a message says what this round found.
+    expect(names().at(-1)).toBe('telegram');
+  });
+
   it('leaves Claude Code alone when that is turned off', () => {
     const { tasks } = setup(world(), {}, { enabled: false, dir: 'nowhere', titles: false });
     expect(tasks.map((task) => task.name)).not.toContain('agents');

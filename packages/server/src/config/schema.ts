@@ -5,6 +5,9 @@ const port = z.number().int().min(1024).max(65535);
 const seconds = (min: number) => z.number().int().min(min).max(86_400);
 const ownerOrRepo = z.string().regex(/^[\w.-]+(\/[\w.-]+)?$/, 'expected "owner" or "owner/name"');
 const repo = z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'expected "owner/name"');
+const timeOfDay = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected a time of day such as "08:00"');
 
 /**
  * The shape of `config.toml`. Every setting is optional, and a setting that is
@@ -55,6 +58,20 @@ export const fileSchema = z.strictObject({
       path: z.string().optional(),
     })
     .optional(),
+  // There is no setting for the bot's token or for the chat, on purpose: a file is no place for them.
+  telegram: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+      digest: z.boolean().optional(),
+      digest_time: timeOfDay.optional(),
+      alert_secrets: z.boolean().optional(),
+      alert_failing_ci: z.boolean().optional(),
+      alert_agents: z.boolean().optional(),
+      weekly_review: z.boolean().optional(),
+      weekly_time: timeOfDay.optional(),
+      name_private: z.boolean().optional(),
+    })
+    .optional(),
 });
 export type ConfigFile = z.infer<typeof fileSchema>;
 
@@ -81,6 +98,17 @@ export function defaultConfig(): Config {
     notifications: { desktop: false, reviewRequests: true, failingCi: true, comments: true },
     claude: { enabled: true, dir: '~/.claude', titles: false },
     preflight: { enabled: true, path: '' },
+    telegram: {
+      enabled: false,
+      digest: true,
+      digestTime: '08:00',
+      alertSecrets: false,
+      alertFailingCi: false,
+      alertAgents: false,
+      weeklyReview: false,
+      weeklyTime: '18:00',
+      namePrivate: false,
+    },
   };
 }
 
@@ -105,4 +133,13 @@ export const SETTINGS: Record<string, (config: Config, value?: unknown) => void>
   'claude.titles': (c, v) => void (c.claude.titles = v as boolean),
   'preflight.enabled': (c, v) => void (c.preflight.enabled = v as boolean),
   'preflight.path': (c, v) => void (c.preflight.path = v as string),
+  'telegram.enabled': (c, v) => void (c.telegram.enabled = v as boolean),
+  'telegram.digest': (c, v) => void (c.telegram.digest = v as boolean),
+  'telegram.digest_time': (c, v) => void (c.telegram.digestTime = v as string),
+  'telegram.alert_secrets': (c, v) => void (c.telegram.alertSecrets = v as boolean),
+  'telegram.alert_failing_ci': (c, v) => void (c.telegram.alertFailingCi = v as boolean),
+  'telegram.alert_agents': (c, v) => void (c.telegram.alertAgents = v as boolean),
+  'telegram.weekly_review': (c, v) => void (c.telegram.weeklyReview = v as boolean),
+  'telegram.weekly_time': (c, v) => void (c.telegram.weeklyTime = v as string),
+  'telegram.name_private': (c, v) => void (c.telegram.namePrivate = v as boolean),
 };

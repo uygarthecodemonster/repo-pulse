@@ -22,6 +22,15 @@ const READ: Record<string, (config: Config) => SettingValue> = {
   'claude.titles': (c) => c.claude.titles,
   'preflight.enabled': (c) => c.preflight.enabled,
   'preflight.path': (c) => c.preflight.path,
+  'telegram.enabled': (c) => c.telegram.enabled,
+  'telegram.digest': (c) => c.telegram.digest,
+  'telegram.digest_time': (c) => c.telegram.digestTime,
+  'telegram.alert_secrets': (c) => c.telegram.alertSecrets,
+  'telegram.alert_failing_ci': (c) => c.telegram.alertFailingCi,
+  'telegram.alert_agents': (c) => c.telegram.alertAgents,
+  'telegram.weekly_review': (c) => c.telegram.weeklyReview,
+  'telegram.weekly_time': (c) => c.telegram.weeklyTime,
+  'telegram.name_private': (c) => c.telegram.namePrivate,
 };
 
 /**

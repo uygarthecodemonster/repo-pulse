@@ -45,6 +45,31 @@ export interface Config {
     /** The program to run. Empty means `preflight`, wherever the PATH finds it. */
     path: string;
   };
+  /**
+   * Messages to the user's own Telegram bot. They only ever go out. The
+   * bot's token and the chat are not settings: they come from the
+   * environment or from the credential store of the operating system.
+   */
+  telegram: {
+    /** Nothing is sent until the user turns this on. */
+    enabled: boolean;
+    /** Whether the morning digest is sent. */
+    digest: boolean;
+    /** When, as `HH:MM` on the clock of this machine. */
+    digestTime: string;
+    /** Send at once: a secret found in uncommitted work. */
+    alertSecrets: boolean;
+    /** Send at once: CI failing on a branch or a pull request of the user. */
+    alertFailingCi: boolean;
+    /** Send at once: an agent that waits for the user. */
+    alertAgents: boolean;
+    /** Whether the weekly review is sent on Sunday. */
+    weeklyReview: boolean;
+    /** When on Sunday, as `HH:MM`. */
+    weeklyTime: string;
+    /** Whether repositories that are not public are named. Off: they are counted, never named. */
+    namePrivate: boolean;
+  };
 }
 
 /** Where a setting's value came from. */

@@ -9,11 +9,13 @@ import { removeEventsBefore } from '../github/events.js';
 import { listRepos } from '../github/repo-store.js';
 import type { GitHubSession } from '../github/session.js';
 import { syncCiRuns } from '../github/sync-ci.js';
+import { systemTimeZone } from '../data/calendar.js';
 import { syncCommits } from '../github/sync-commits.js';
 import { syncEvents } from '../github/sync-events.js';
 import { syncRepos } from '../github/sync-repos.js';
 import { syncEndedWork, syncOpenWork } from '../github/sync-work.js';
 import { listPullRequests, removeWorkClosedBefore } from '../github/work-store.js';
+import { createTelegramTask, TELEGRAM_SECONDS } from '../telegram/task.js';
 import type { SyncTask } from './scheduler.js';
 
 export interface SyncTaskOptions {
@@ -21,6 +23,7 @@ export interface SyncTaskOptions {
   config: Config;
   session: GitHubSession;
   now?: () => Date;
+  timeZone?: string;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -78,6 +81,7 @@ export function createSyncTasks({
   config,
   session,
   now = () => new Date(),
+  timeZone = systemTimeZone(),
 }: SyncTaskOptions): SyncTask[] {
   const ago = (days: number) => new Date(now().getTime() - days * DAY);
   const seconds = (value: number) => value * 1000;
@@ -93,6 +97,22 @@ export function createSyncTasks({
           run: async () => {
             const result = await scanSessions(db, config.claude);
             return result.read > 0 ? ['agents'] : [];
+          },
+        },
+      ]
+    : [];
+
+  const sendDue = createTelegramTask({ db, config: config.telegram, now, timeZone });
+  // Last, so that a message says what this round found. Without the setting there is no such task at all.
+  const telegram: SyncTask[] = config.telegram.enabled
+    ? [
+        {
+          name: 'telegram',
+          intervalMs: seconds(TELEGRAM_SECONDS),
+          github: false,
+          run: async () => {
+            await sendDue();
+            return [];
           },
         },
       ]
@@ -180,5 +200,6 @@ export function createSyncTasks({
           return ended.changed.length > 0 || commits.added > 0 ? ['stats'] : [];
         }),
     },
+    ...telegram,
   ];
 }

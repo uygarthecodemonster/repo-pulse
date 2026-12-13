@@ -31,6 +31,15 @@ describe('listSettings', () => {
       'claude.titles': true,
       'preflight.enabled': false,
       'preflight.path': '/opt/preflight/bin/preflight',
+      'telegram.enabled': true,
+      'telegram.digest': false,
+      'telegram.digest_time': '07:15',
+      'telegram.alert_secrets': true,
+      'telegram.alert_failing_ci': true,
+      'telegram.alert_agents': true,
+      'telegram.weekly_review': true,
+      'telegram.weekly_time': '19:45',
+      'telegram.name_private': true,
     };
     expect(Object.keys(samples)).toEqual(Object.keys(SETTINGS));
     const config = defaultConfig();

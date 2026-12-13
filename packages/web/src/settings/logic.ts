@@ -22,6 +22,15 @@ const ABOUT: Record<string, string> = {
   'claude.titles': 'Show the titles of sessions',
   'preflight.enabled': 'Check uncommitted work with git-preflight',
   'preflight.path': 'The preflight program to run, when it is not on the PATH',
+  'telegram.enabled': 'Send messages to your own Telegram bot',
+  'telegram.digest': 'Send a digest every morning',
+  'telegram.digest_time': 'When the morning digest is sent',
+  'telegram.alert_secrets': 'Send at once when a secret is found in uncommitted work',
+  'telegram.alert_failing_ci': 'Send at once when CI fails on a branch of yours',
+  'telegram.alert_agents': 'Send at once when an agent waits for you',
+  'telegram.weekly_review': 'Send the weekly review on Sunday',
+  'telegram.weekly_time': 'When on Sunday the weekly review is sent',
+  'telegram.name_private': 'Name private repositories in messages',
 };
 
 const SECTION: Record<string, string> = {
@@ -32,6 +41,7 @@ const SECTION: Record<string, string> = {
   notifications: 'Notifications',
   claude: 'Claude Code',
   preflight: 'preflight',
+  telegram: 'Telegram',
 };
 
 export interface SettingSection {

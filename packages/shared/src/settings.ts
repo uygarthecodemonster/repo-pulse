@@ -17,6 +17,20 @@ export interface Setting {
  */
 export type TokenFrom = 'gh' | 'environment' | 'none' | 'demo';
 
+/**
+ * How Telegram stands: turned off, not looked at yet, ready to send, the
+ * token or the chat not found, not accepted by Telegram, or Telegram not
+ * reached at the last try.
+ */
+export type TelegramState =
+  'off' | 'waiting' | 'ready' | 'no-credentials' | 'rejected' | 'unreachable';
+
+export interface TelegramStatus {
+  state: TelegramState;
+  /** When a message last got through. */
+  lastSentAt: string | null;
+}
+
 /** `GET /api/v1/settings`: the configuration in effect. It can be read here and changed only in the file. */
 export interface Settings {
   settings: Setting[];
