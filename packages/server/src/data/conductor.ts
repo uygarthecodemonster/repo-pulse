@@ -1,12 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type {
-  AttentionItem,
-  ConductorOverview,
-  ConductorStatus,
-  IsoDateTime,
+import {
+  OPEN_MISSION_STATES,
+  type AttentionItem,
+  type ConductorOverview,
+  type ConductorStatus,
+  type IsoDateTime,
 } from '@repo-pulse/shared';
 import { readStoredMeta, readConductorStatus } from '../conductor/status.js';
-import { listAttention } from '../conductor/store.js';
+import { findMissions, listAttention } from '../conductor/store.js';
 import { readConfigView } from '../config/view.js';
 
 /** How long after the last good read what Conductor said is still taken as how things are. */
@@ -45,6 +46,21 @@ export function loadLiveConductor(db: DatabaseSync, now: Date): LiveConductor | 
   const status = readConductorStatus(db, url);
   if (!isLive(status, now)) return null;
   return { url, onHold: status.onHold, killed: status.killed, readAt: status.readAt };
+}
+
+/**
+ * The missions whose marked sessions are their team's to show: the open
+ * ones Conductor still lists, while it is live. None otherwise, so that a
+ * team's agent that waits is never lost while nobody reads what Conductor
+ * says of it.
+ */
+export function loadClaimingMissions(db: DatabaseSync, now: Date): ReadonlySet<string> {
+  if (loadLiveConductor(db, now) === null) return new Set();
+  return new Set(
+    findMissions(db, { states: OPEN_MISSION_STATES })
+      .filter((mission) => !mission.gone)
+      .map((mission) => mission.id),
+  );
 }
 
 /** The items that still wait at `now`: an approval past its time has been denied by Conductor already. */

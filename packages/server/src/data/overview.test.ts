@@ -3,6 +3,7 @@ import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import { CONDUCTOR_URL, mission, seedConductor } from '../conductor/conductor.test-support.js';
+import { takeMarks } from '../conductor/marks.js';
 import { setItemState } from '../db/item-state.js';
 import { openDatabase } from '../db/open.js';
 import { writeSyncState } from '../db/sync-state.js';
@@ -13,6 +14,8 @@ import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork } from '../github/work-store.js';
 import { clone, daysAgo, issue, NOW, pr, repo, run, VIEWER } from './data.test-support.js';
+import { MAX_SESSIONS } from './agent-sessions.js';
+import { loadAgents } from './load-agents.js';
 import { recordNeeds } from './need-log.js';
 import { cachedViewer, loadNeeds, loadOverview } from './overview.js';
 
@@ -144,6 +147,125 @@ describe('loadOverview', () => {
       state: 'now',
       needs: 1,
     });
+  });
+
+  it('leaves the sessions of a team Conductor is live for to the team', () => {
+    const minutesAgo = (minutes: number) =>
+      new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const seeded = (readAt: string) => {
+      const db = openDatabase(':memory:');
+      saveClone(db, clone({ path: '/work/atlas-cli' }));
+      for (const [id, lastAt, mission] of [
+        ['asking', minutesAgo(10), 'm-1'],
+        ['busy', minutesAgo(1), 'm-1'],
+        ['elsewhere', minutesAgo(1), 'm-unknown'],
+      ] as const) {
+        saveSession(db, {
+          file: `/claude/projects/x/${id}.jsonl`,
+          id,
+          size: 1,
+          modifiedMs: 1,
+          readTo: 1,
+          withTitles: false,
+          tally: {
+            ...emptyTally(),
+            cwd: '/work/atlas-cli/src',
+            startedAt: minutesAgo(60),
+            lastAt,
+            last: 'tool-use',
+            tools: { Bash: 2 },
+            spans: [{ from: minutesAgo(60), to: lastAt, cwd: '/work/atlas-cli/src' }],
+          },
+        });
+        const mark = { contract: 1, mission, agent: null, parent: null, depth: null, name: null };
+        takeMarks(
+          db,
+          { event: 'active', session: id, cwd: null, conductor: { ...mark, project: null } },
+          '',
+          new Date(lastAt),
+        );
+      }
+      saveAgentEvent(
+        db,
+        { event: 'waiting', session: 'asking', cwd: '/work/atlas-cli/src' },
+        new Date(minutesAgo(9)),
+      );
+      seedConductor(db, {
+        readAt,
+        missions: [mission('m-1', readAt, { repo: 'rowan-vale/atlas-cli' })],
+      });
+      return loadOverview(db, options);
+    };
+
+    // Live, the team's own items say what it does; a session of a mission it does not know is any agent.
+    const live = seeded(NOW.toISOString());
+    expect(live.needs.map((need) => need.id)).toEqual([]);
+    expect(live.moving.map((item) => item.id).sort()).toEqual([
+      'agent-working:elsewhere',
+      'mission-running:m-1',
+    ]);
+    // Not live, nothing says what the team waits for: its sessions speak for themselves.
+    const stale = seeded(minutesAgo(10));
+    expect(stale.needs.map((need) => need.id)).toEqual(['agent-waiting:asking']);
+    expect(stale.moving.map((item) => item.id).sort()).toEqual([
+      'agent-working:busy',
+      'agent-working:elsewhere',
+    ]);
+  });
+
+  it('never lets a team’s sessions take the place of the user’s own', () => {
+    const minutesAgo = (minutes: number) =>
+      new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    const db = openDatabase(':memory:');
+    saveClone(db, clone({ path: '/work/atlas-cli' }));
+    const team = Array.from({ length: MAX_SESSIONS + 1 }, (_, index) => `team-${String(index)}`);
+    for (const id of [...team, 'own', 'asking']) {
+      const lastAt = minutesAgo(id === 'own' ? 2 : 1);
+      saveSession(db, {
+        file: `/claude/projects/x/${id}.jsonl`,
+        id,
+        size: 1,
+        modifiedMs: 1,
+        readTo: 1,
+        withTitles: false,
+        tally: {
+          ...emptyTally(),
+          cwd: '/work/atlas-cli',
+          startedAt: minutesAgo(60),
+          lastAt,
+          last: 'tool-use',
+          spans: [{ from: minutesAgo(60), to: lastAt, cwd: '/work/atlas-cli' }],
+        },
+      });
+      if (id === 'own') continue;
+      const mark = { contract: 1, mission: 'm-1', agent: null, parent: null, depth: null };
+      takeMarks(
+        db,
+        {
+          event: 'active',
+          session: id,
+          cwd: null,
+          conductor: { ...mark, name: null, project: null },
+        },
+        '',
+        new Date(lastAt),
+      );
+    }
+    saveAgentEvent(db, { event: 'waiting', session: 'asking', cwd: null }, new Date(minutesAgo(1)));
+    const readAt = NOW.toISOString();
+    seedConductor(db, {
+      readAt,
+      missions: [mission('m-1', readAt, { repo: 'rowan-vale/atlas-cli' })],
+    });
+
+    const overview = loadOverview(db, options);
+    expect(overview.needs.map((need) => need.id)).toEqual([]);
+    expect(overview.moving.map((item) => item.id).sort()).toEqual([
+      'agent-working:own',
+      'mission-running:m-1',
+    ]);
+    // The Agents view, and the tools that read it, say the same.
+    expect(loadAgents(db, NOW, 'UTC').sessions.map((session) => session.id)).toEqual(['own']);
   });
 
   it('hides what the user put away, without letting it reappear as moving', () => {

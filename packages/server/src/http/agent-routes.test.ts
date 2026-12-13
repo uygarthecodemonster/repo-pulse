@@ -1,6 +1,8 @@
 import type { Agents, LiveEvent } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import { listAgentEvents } from '../claude/live-store.js';
+import { listMarks } from '../conductor/marks.js';
+import { readConductorStatus } from '../conductor/status.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import { NOW } from '../data/data.test-support.js';
@@ -11,6 +13,17 @@ import { appWithData, LOCAL } from './data.test-support.js';
 import { quietLive } from './live.test-support.js';
 
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+const HOME = 'C:\\Users\\rowan\\.conductor';
+/** Conductor's marks on one of its agents, as the hook sends them. Invented values. */
+const MARK = {
+  contract: 1,
+  mission: 'm-7f3a',
+  agent: 'a-0c41',
+  parent: 'a-09be',
+  depth: 3,
+  name: 'adapter-refunds',
+  project: 'fernhill-labs/ledger-api',
+};
 
 describe('GET /api/v1/agents', () => {
   it('answers with the sessions in the cache, in the repositories they belong to', async () => {
@@ -109,6 +122,14 @@ describe('GET /api/v1/agents', () => {
       { event: 'waiting', session: 'one', cwd: 'x'.repeat(1001) },
       { event: 'waiting', session: 'one', cwd: null, message: 'what the agent asked' },
       { event: 'waiting', session: 'one', cwd: null, prompt: 'text' },
+      { event: 'waiting', session: 'one', cwd: null, conductor: 'm-1' },
+      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, goal: 'text' } },
+      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, contract: '1' } },
+      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, mission: 'm 1' } },
+      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, depth: 11 } },
+      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, name: 'Lead' } },
+      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, project: 'x' } },
+      { event: 'waiting', session: 'one', cwd: null, conductor: { mission: 'm-1' } },
     ]) {
       expect((await post('/api/v1/agent-events', body)).status, JSON.stringify(body)).toBe(400);
     }
@@ -116,6 +137,51 @@ describe('GET /api/v1/agents', () => {
     expect(
       (await post('/api/v1/agent-events', { event: 'started', session: 'one', cwd: null })).status,
     ).toBe(204);
+  });
+
+  it('keeps Conductor’s marks, and places the session in the project they name', async () => {
+    const { db, get, post } = appWithData({ conductorHome: HOME });
+    const response = await post('/api/v1/agent-events', {
+      event: 'active',
+      session: 'marked',
+      cwd: `${HOME}/worktrees/atlas-cli/m-7f3a/adapter-refunds`,
+      conductor: { ...MARK, project: 'Rowan-Vale/atlas-cli' },
+    });
+    expect(response.status).toBe(204);
+    expect(listMarks(db).get('marked')).toMatchObject({ source: 'hook', slug: 'atlas-cli' });
+    // A session the hook did not mark, in one of Conductor's worktrees: the path says its team.
+    await post('/api/v1/agent-events', {
+      event: 'active',
+      session: 'pathed',
+      cwd: `${HOME}\\worktrees\\harbor-web\\m-9b20\\lead`,
+    });
+    // Another contract's marks are not kept, and are counted for the settings.
+    await post('/api/v1/agent-events', {
+      event: 'active',
+      session: 'foreign',
+      cwd: `${HOME}/worktrees/harbor-web/m-9b20/helper`,
+      conductor: { ...MARK, contract: 2 },
+    });
+    expect(readConductorStatus(db, '').foreignMarks).toBe(1);
+
+    const agents = (await (await get('/api/v1/agents')).json()) as Agents;
+    const byId = new Map(agents.sessions.map((session) => [session.id, session]));
+    expect(byId.get('marked')).toMatchObject({
+      repo: 'rowan-vale/atlas-cli',
+      name: 'atlas-cli',
+      mission: {
+        id: 'm-7f3a',
+        agent: 'a-0c41',
+        parent: 'a-09be',
+        name: 'adapter-refunds',
+        depth: 3,
+      },
+    });
+    expect(byId.get('pathed')).toMatchObject({
+      repo: 'tidewater/harbor-web',
+      mission: { id: 'm-9b20', agent: null, name: 'lead' },
+    });
+    expect(byId.get('foreign')).toMatchObject({ repo: null, mission: null });
   });
 
   it('says when reading sessions is turned off', async () => {

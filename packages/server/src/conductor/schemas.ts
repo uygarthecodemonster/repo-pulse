@@ -2,6 +2,9 @@ import {
   ATTENTION_KINDS,
   CONDUCTOR_BUDGETS,
   CONDUCTOR_CONTRACT,
+  CONDUCTOR_DEPTH_MAX,
+  CONDUCTOR_ID,
+  CONDUCTOR_PROJECT,
   MISSION_STATES,
   RESULT_OUTCOMES,
   TREE_AGENT_STATES,
@@ -41,15 +44,14 @@ import { NAME_MAX, OTHER_MAX, text, TITLE_MAX } from './text.js';
 export const LIMITS = { missions: 500, attention: 200, agents: 200, usage: 20 } as const;
 
 /** The deepest an agent can sit in a team. */
-export const DEPTH_MAX = 10;
+export const DEPTH_MAX = CONDUCTOR_DEPTH_MAX;
 
 /** The largest number kept. Anything bigger is a mistake on the other side, and is cut to this. */
 const NUMBER_MAX = 1e12;
 
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const ID = CONDUCTOR_ID;
 const CODE = /^[a-z0-9_-]{1,40}$/;
-/** `owner/name`, where neither part is `.` or `..`: it later becomes part of an address. */
-const PROJECT = /^(?!\.{1,2}\/)[\w.-]{1,100}\/(?!\.{1,2}$)[\w.-]{1,100}$/;
+const PROJECT = CONDUCTOR_PROJECT;
 
 const id = z.string().regex(ID);
 const code = z.string().regex(CODE);

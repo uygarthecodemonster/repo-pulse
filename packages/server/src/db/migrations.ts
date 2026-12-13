@@ -276,4 +276,30 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
     `,
   },
+  {
+    version: 13,
+    name: 'which Conductor team a session works for',
+    sql: `
+      -- Conductor's marks on a session: the mission, the agent and its
+      -- place in the team, from the hook (source 'hook', the latest valid
+      -- marks win) or, for a session no hook marked, from the worktree it
+      -- works in (source 'folder', with no agent id or parent). slug is the
+      -- project's short name the worktree's path gives. Ids, names and
+      -- numbers only.
+      CREATE TABLE agent_marks (
+        session TEXT PRIMARY KEY,
+        source  TEXT NOT NULL CHECK (source IN ('hook', 'folder')),
+        mission TEXT NOT NULL,
+        agent   TEXT,
+        parent  TEXT,
+        depth   INTEGER,
+        name    TEXT,
+        project TEXT,
+        slug    TEXT,
+        at      TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX agent_marks_by_mission ON agent_marks (mission, at);
+    `,
+  },
 ];

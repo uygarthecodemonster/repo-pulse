@@ -3,6 +3,7 @@ import type { ConductorState, Topic } from '@repo-pulse/shared';
 import { readSyncState, writeSyncState } from '../db/sync-state.js';
 import { createConductorClient, type Fetch, type ReadResult } from './client.js';
 import { readManifest as readManifestFile, type ReadManifest } from './manifest.js';
+import { markedMissions } from './marks.js';
 import { parseAttention, parseMeta, parseMissions, parseTree, LIMITS } from './schemas.js';
 import { MISSING_RECHECK_MS, type TokenReader } from './secret.js';
 import {
@@ -32,6 +33,11 @@ export const TREES_PER_ROUND = 4;
 export const MANIFESTS_PER_ROUND = 12;
 /** How often what is too old to keep is dropped: on the first round, then once a day. */
 export const PRUNE_EVERY_MS = 24 * 60 * 60 * 1000;
+/** The manifests of missions that sessions were marked with this many days back are read too. */
+export const MARKED_DAYS = 7;
+
+const DAY = 24 * 60 * 60 * 1000;
+const ago = (now: Date, days: number) => new Date(now.getTime() - days * DAY);
 
 export interface ConductorTaskOptions {
   db: DatabaseSync;
@@ -148,7 +154,11 @@ export function createConductorTask({
     if (home === null || home === '') return false;
     let changed = false;
     const at = now().toISOString();
-    for (const id of manifestTurns.next(openMissionIds(db), MANIFESTS_PER_ROUND)) {
+    // The open missions in the cache, and those its sessions were marked with lately: Conductor may never have been read.
+    const missions = [
+      ...new Set([...openMissionIds(db), ...markedMissions(db, ago(now(), MARKED_DAYS))]),
+    ];
+    for (const id of manifestTurns.next(missions, MANIFESTS_PER_ROUND)) {
       // A manifest that cannot be read is no news about Conductor: it is passed over.
       const manifest = await readManifest(home, id, url).catch(() => null);
       if (manifest === null) continue;

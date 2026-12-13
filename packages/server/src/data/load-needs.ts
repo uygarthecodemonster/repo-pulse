@@ -3,11 +3,13 @@ import type {
   AgentSession,
   NeedItem,
   NeedsList,
+  Repository,
   TrackedClone,
   TreeAgent,
 } from '@repo-pulse/shared';
 import { listAgentEvents } from '../claude/live-store.js';
 import { listSessions, listSessionsById } from '../claude/session-store.js';
+import { listMarks } from '../conductor/marks.js';
 import { findMissions, getTree, listAttention } from '../conductor/store.js';
 import { listItemStates } from '../db/item-state.js';
 import { readSyncState, VIEWER_KEY } from '../db/sync-state.js';
@@ -16,8 +18,8 @@ import { listRuns } from '../github/ci-runs.js';
 import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { listChecks } from '../preflight/store.js';
-import { describeSessions, RECENT_DAYS } from './agent-sessions.js';
-import { loadLiveConductor, stillWaiting } from './conductor.js';
+import { describeSessions, isClaimed, knownRepos, RECENT_DAYS } from './agent-sessions.js';
+import { loadClaimingMissions, loadLiveConductor, stillWaiting } from './conductor.js';
 import { describeChecks } from './findings.js';
 import { splitHandled } from './handled.js';
 import { ASKS, type MissionNeedsInput } from './mission-needs.js';
@@ -37,16 +39,25 @@ export function cachedViewer(db: DatabaseSync): string | null {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The agent sessions of the last days, as they are shown. */
+/**
+ * The agent sessions of the last days that wait and work on their own, as
+ * they are shown. The sessions of a team Conductor is live for are its
+ * team's: what they do is said there.
+ */
 export function loadAgentSessions(
   db: DatabaseSync,
   now: Date,
   clones: readonly TrackedClone[] = listClones(db),
+  repos: readonly Repository[] = listRepos(db),
 ): AgentSession[] {
+  const claiming = loadClaimingMissions(db, now);
   return describeSessions({
     sessions: listSessions(db, new Date(now.getTime() - RECENT_DAYS * DAY)),
     live: listAgentEvents(db),
     clones,
+    repos: knownRepos(repos, clones),
+    marks: listMarks(db),
+    keep: (session) => !isClaimed(session, claiming),
     now,
   });
 }
@@ -54,20 +65,29 @@ export function loadAgentSessions(
 /**
  * The agent sessions that wait for the user. Only a hook can say that a
  * session waits, so only the sessions a hook spoke of are read, and most
- * of the time that is none.
+ * of the time that is none. A session of a team Conductor is live for is
+ * left to Conductor's attention list, the one place that says what the
+ * team waits for.
  */
 function loadWaitingAgents(
   db: DatabaseSync,
   now: Date,
   clones: readonly TrackedClone[],
+  repos: readonly Repository[],
 ): AgentSession[] {
   const live = listAgentEvents(db).filter((event) => event.event === 'waiting');
   if (live.length === 0) return [];
-  const sessions = listSessionsById(
-    db,
-    live.map((event) => event.session),
-  );
-  return describeSessions({ sessions, live, clones, now });
+  const ids = live.map((event) => event.session);
+  const claiming = loadClaimingMissions(db, now);
+  return describeSessions({
+    sessions: listSessionsById(db, ids),
+    live,
+    clones,
+    repos: knownRepos(repos, clones),
+    marks: listMarks(db, ids),
+    keep: (session) => !isClaimed(session, claiming),
+    now,
+  });
 }
 
 /**
@@ -113,14 +133,15 @@ function loadConductorNeeds(
  */
 export function loadNeeds(db: DatabaseSync, now: Date, timeZone: string): NeedItem[] {
   const clones = listClones(db);
+  const repos = listRepos(db);
   return buildNeeds({
     viewer: cachedViewer(db),
     pullRequests: listPullRequests(db, { state: 'open' }),
     issues: listIssues(db, { state: 'open' }),
     clones,
-    agents: loadWaitingAgents(db, now, clones),
+    agents: loadWaitingAgents(db, now, clones, repos),
     findings: describeChecks(listChecks(db), clones),
-    repos: listRepos(db),
+    repos,
     runs: listRuns(db),
     conductor: loadConductorNeeds(db, now, timeZone),
     now,

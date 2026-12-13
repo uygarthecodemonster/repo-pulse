@@ -28,6 +28,8 @@ export interface DataSource {
   agents?: boolean;
   /** Told when a hook in an agent said something. */
   onAgentEvent?: () => void;
+  /** Conductor's home, whose worktrees say which team a session works for. */
+  conductorHome?: string;
 }
 
 /** The cache and the clock, as every group of routes gets them. */
@@ -46,6 +48,7 @@ export function addDataRoutes(
     timeZone = systemTimeZone(),
     agents = true,
     onAgentEvent,
+    conductorHome = '',
   }: DataSource,
 ): void {
   const source = { db, now, timeZone };
@@ -55,6 +58,7 @@ export function addDataRoutes(
   addConductorRoutes(app, source);
   addAgentRoutes(app, source, {
     enabled: agents,
+    conductorHome,
     onEvent: () => {
       // A session that waits is something that needs the user.
       changed?.(['agents', 'needs']);

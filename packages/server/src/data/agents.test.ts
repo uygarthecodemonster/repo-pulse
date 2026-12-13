@@ -10,7 +10,9 @@ import {
   sessionState,
   type AgentsInput,
 } from './agents.js';
-import { clone, NOW } from './data.test-support.js';
+import type { SessionMark } from '../conductor/marks.js';
+import { isClaimed, knownRepos, sessionPlacer } from './agent-sessions.js';
+import { agent, clone, NOW, repo } from './data.test-support.js';
 
 const MINUTE = 60_000;
 /** Minutes before the moment the tests happen at: Monday 9 March 2026, 10:00 UTC. */
@@ -181,6 +183,7 @@ describe('buildAgents', () => {
         title: null,
         resume: 'claude --resume one',
         editor: 'vscode://file//work/harbor-web/src',
+        mission: null,
       },
     ]);
     expect(agents).toMatchObject({ enabled: true, unrecognised: 0 });
@@ -366,5 +369,115 @@ describe('buildAgents', () => {
         },
       ],
     });
+  });
+});
+
+const WORKTREE = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
+
+/** Conductor's marks on a session, as the cache keeps them. Invented values. */
+function mark(session: string, changes: Partial<SessionMark> = {}): SessionMark {
+  return {
+    session,
+    source: 'hook',
+    mission: 'm-7f3a',
+    agent: 'a-1',
+    parent: null,
+    depth: 1,
+    name: 'lead',
+    project: 'tidewater/harbor-web',
+    slug: 'harbor-web',
+    at: ago(5),
+    ...changes,
+  };
+}
+
+describe('placing Conductor’s sessions', () => {
+  const repos = knownRepos(
+    [repo('tidewater/harbor-web'), repo('fernhill-labs/notes'), repo('rowan-vale/notes')],
+    [HARBOR, NOTES, clone({ path: '/work/lantern', repoId: 'rowan-vale/lantern' })],
+  );
+
+  it('knows each repository once, from GitHub and from clones', () => {
+    expect(repos.map((known) => known.id)).toEqual([
+      'tidewater/harbor-web',
+      'fernhill-labs/notes',
+      'rowan-vale/notes',
+      'rowan-vale/lantern',
+    ]);
+    expect(repos.at(-1)).toEqual({ id: 'rowan-vale/lantern', name: 'lantern' });
+  });
+
+  it('places a marked session by its project, then by its worktree’s name, then by its folder', () => {
+    const marks = new Map([
+      ['by-project', mark('by-project', { project: 'TideWater/Harbor-Web', slug: null })],
+      ['by-slug', mark('by-slug', { project: 'tidewater/elsewhere', slug: 'Lantern' })],
+      ['two-named', mark('two-named', { project: null, slug: 'notes' })],
+      ['nothing', mark('nothing', { project: null, slug: null })],
+    ]);
+    const placeOf = sessionPlacer({ clones: [HARBOR, NOTES], repos, marks });
+    expect(placeOf('by-project', WORKTREE)).toEqual({
+      repo: 'tidewater/harbor-web',
+      name: 'harbor-web',
+    });
+    expect(placeOf('by-slug', WORKTREE)).toEqual({ repo: 'rowan-vale/lantern', name: 'lantern' });
+    // Two repositories share the name: the folder decides, as for any session.
+    expect(placeOf('two-named', '/work/notes/src')).toEqual({
+      repo: 'local:/work/notes',
+      name: 'notes',
+    });
+    expect(placeOf('nothing', WORKTREE)).toEqual({ repo: null, name: 'lead' });
+    // A session without marks is placed by its folder.
+    expect(placeOf('plain', '/work/harbor-web')).toEqual({
+      repo: 'tidewater/harbor-web',
+      name: 'harbor-web',
+    });
+  });
+
+  it('counts a team’s session for its project on the timeline, and says its mission', () => {
+    const agents = build({
+      sessions: [session('m', { spans: [{ from: ago(60), to: ago(30), cwd: WORKTREE }] })],
+      repos,
+      marks: new Map([['m', mark('m', { parent: 'a-0', depth: 2 })]]),
+    });
+    expect(agents.timeline.rows.map((row) => row.repo)).toEqual(['tidewater/harbor-web']);
+    expect(agents.sessions).toMatchObject([
+      {
+        id: 'm',
+        repo: 'tidewater/harbor-web',
+        mission: { id: 'm-7f3a', agent: 'a-1', parent: 'a-0', name: 'lead', depth: 2 },
+      },
+    ]);
+  });
+
+  it('lists no session its team claims, and never lets a team’s sessions take the place of the user’s', () => {
+    const team = Array.from({ length: MAX_SESSIONS + 5 }, (_, index) =>
+      session(`t${String(index)}`, { lastAt: ago(1), last: 'tool-use' }),
+    );
+    const sessions = [
+      ...team,
+      session('claimed', { lastAt: ago(1), last: 'tool-use' }),
+      session('own', { lastAt: ago(2), last: 'tool-use' }),
+    ];
+    const marks = new Map([
+      ...team.map(({ id }) => [id, mark(id, { mission: 'm-9b20' })] as const),
+      ['claimed', mark('claimed')],
+    ]);
+    const agents = build({ sessions, repos, marks, claiming: new Set(['m-7f3a']) });
+    const ids = agents.sessions.map((entry) => entry.id);
+    expect(ids).toContain('own');
+    expect(ids).not.toContain('claimed');
+    expect(ids.filter((id) => id.startsWith('t'))).toHaveLength(MAX_SESSIONS);
+    // Working, the user's own session comes after the team's newer ones, as any session would.
+    expect(ids.at(-1)).toBe('own');
+  });
+
+  it('takes a session as its team’s only while its mission claims it', () => {
+    const marked = agent({
+      mission: { id: 'm-7f3a', agent: null, parent: null, name: null, depth: null },
+    });
+    expect(isClaimed(marked, new Set(['m-7f3a']))).toBe(true);
+    expect(isClaimed(marked, new Set(['m-9b20']))).toBe(false);
+    expect(isClaimed(marked, new Set())).toBe(false);
+    expect(isClaimed(agent(), new Set(['m-7f3a']))).toBe(false);
   });
 });

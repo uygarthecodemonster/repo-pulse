@@ -11,6 +11,27 @@ import type { IsoDateTime } from './time.js';
 export const AGENT_EVENTS = ['started', 'active', 'waiting', 'stopped'] as const;
 export type AgentEventKind = (typeof AGENT_EVENTS)[number];
 
+/**
+ * What Conductor marks each session it starts with (contract §4.1), as the
+ * hook found it in the session's environment: ids, a short name, a depth and
+ * a project, each null when it was missing or not as the contract says.
+ */
+export interface AgentMark {
+  /** The version of the contract the marks follow. Only marks of the one repo-pulse speaks are kept. */
+  contract: number;
+  mission: string | null;
+  /** This agent's id. */
+  agent: string | null;
+  /** The id of the agent that started it, null for the lead. */
+  parent: string | null;
+  /** Its level in the team, from 1 for the lead. */
+  depth: number | null;
+  /** Its short name, unique within the mission. */
+  name: string | null;
+  /** The project, `owner/name`. */
+  project: string | null;
+}
+
 /** The body of `POST /api/v1/agent-events`. It holds no text from the session. */
 export interface AgentEvent {
   event: AgentEventKind;
@@ -18,6 +39,24 @@ export interface AgentEvent {
   session: string;
   /** The folder the session works in. */
   cwd: string | null;
+  /**
+   * Conductor's marks, when the session is one of its agents. Absent for any
+   * other session; null when the marks were there but their contract
+   * version was not readable, which is taken as a contract not spoken.
+   */
+  conductor?: AgentMark | null | undefined;
+}
+
+/** The Conductor team a session works for, as its marks say. */
+export interface SessionMission {
+  /** The mission's id. */
+  id: string;
+  /** The agent's id, when the session's own marks said it. */
+  agent: string | null;
+  parent: string | null;
+  /** The agent's short name. */
+  name: string | null;
+  depth: number | null;
 }
 
 /**
@@ -59,6 +98,8 @@ export interface AgentSession {
   resume: string;
   /** The address that opens its folder in the editor, or null when its folder is not known. */
   editor: string | null;
+  /** The Conductor team it works for, or null for a session of the user's own. */
+  mission: SessionMission | null;
 }
 
 /** One week of agent work. */

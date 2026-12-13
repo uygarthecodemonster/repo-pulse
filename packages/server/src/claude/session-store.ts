@@ -58,6 +58,24 @@ export function listSessions(db: DatabaseSync, since: Date): StoredSession[] {
     });
 }
 
+/**
+ * The folder each session active at or after a time was last in, without
+ * the rest of its tally, for a pass over many sessions that only needs
+ * where they worked.
+ */
+export function listSessionFolders(
+  db: DatabaseSync,
+  since: Date,
+): { id: string; cwd: string | null; lastAt: string | null }[] {
+  return db
+    .prepare(
+      `SELECT id, CASE WHEN json_valid(tally) THEN json_extract(tally, '$.cwd') END AS cwd, last_at
+       FROM agent_sessions WHERE last_at >= ? ORDER BY last_at DESC, file`,
+    )
+    .all(since.toISOString())
+    .map((row) => ({ id: String(row['id']), cwd: text(row, 'cwd'), lastAt: text(row, 'last_at') }));
+}
+
 /** The sessions with these ids, for when only a few are asked about. */
 export function listSessionsById(db: DatabaseSync, ids: readonly string[]): StoredSession[] {
   const one = db.prepare('SELECT * FROM agent_sessions WHERE id = ? ORDER BY last_at DESC LIMIT 1');

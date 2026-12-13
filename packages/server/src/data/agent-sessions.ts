@@ -1,7 +1,14 @@
-import type { AgentSession, AgentState, TrackedClone } from '@repo-pulse/shared';
+import type {
+  AgentSession,
+  AgentState,
+  Repository,
+  SessionMission,
+  TrackedClone,
+} from '@repo-pulse/shared';
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
 import { activeMs, emptyTally, totalTokens, type Tally } from '../claude/tally.js';
+import { missionOfMark, type SessionMark } from '../conductor/marks.js';
 import { cloneRepoId, editorLink } from './needs.js';
 
 /*
@@ -18,7 +25,7 @@ const DAY = 24 * HOUR;
 export const WORKING_WINDOW_MS = 3 * MINUTE;
 /** The sessions list and the timeline cover this many days. */
 export const RECENT_DAYS = 7;
-/** At most this many sessions are listed. */
+/** At most this many sessions are listed: the Agents view lists as many of Conductor's teams' apart. */
 export const MAX_SESSIONS = 60;
 /** A session that asked for the user this long ago and was never heard of again is no longer taken to be waiting. */
 export const WAITING_EXPIRES_MS = 12 * HOUR;
@@ -115,6 +122,73 @@ export function placeFinder(clones: readonly TrackedClone[]): (folder: string | 
   };
 }
 
+/** A repository a session can be placed in by Conductor's marks: one the user has, on GitHub or as a clone. */
+export interface KnownRepo {
+  id: string;
+  name: string;
+}
+
+/** The repositories the cache knows, by id, each once. */
+export function knownRepos(
+  repos: readonly Pick<Repository, 'id' | 'name'>[],
+  clones: readonly TrackedClone[],
+): KnownRepo[] {
+  const known = new Map<string, KnownRepo>();
+  for (const { id, name } of repos) known.set(id, { id, name });
+  for (const { repoId } of clones) {
+    if (repoId !== null && !known.has(repoId)) {
+      known.set(repoId, { id: repoId, name: repoId.split('/').at(-1) ?? repoId });
+    }
+  }
+  return [...known.values()];
+}
+
+/**
+ * Where Conductor's marks place a session, or null when they do not say:
+ * the project the hook was told, when it is a repository the user has;
+ * else the one repository whose name is the short name of the worktree's
+ * project, when only one has it. Conductor's worktrees are no clones of
+ * the user's, so without this its sessions would count for no project.
+ */
+function markedPlace(mark: SessionMark, repos: readonly KnownRepo[]): Place | null {
+  const project = mark.project?.toLowerCase();
+  const byProject = repos.find((repo) => repo.id === project);
+  if (byProject !== undefined) return { repo: byProject.id, name: byProject.name };
+  const slug = mark.slug?.toLowerCase();
+  if (slug === undefined) return null;
+  const named = repos.filter((repo) => repo.name.toLowerCase() === slug);
+  return named.length === 1 && named[0] ? { repo: named[0].id, name: named[0].name } : null;
+}
+
+export interface Placing {
+  clones: readonly TrackedClone[];
+  /** The repositories the cache knows, for sessions that Conductor's marks place. */
+  repos?: readonly KnownRepo[];
+  /** Conductor's marks, by session. */
+  marks?: ReadonlyMap<string, SessionMark>;
+}
+
+/**
+ * Places a session's work: in the repository Conductor's marks name, when
+ * the session has them and they name one the user has, else by the folder
+ * it worked in.
+ */
+export function sessionPlacer({
+  clones,
+  repos = [],
+  marks = new Map(),
+}: Placing): (session: string, folder: string | null) => Place {
+  const placeOf = placeFinder(clones);
+  const marked = new Map<string, Place | null>();
+  return (session, folder) => {
+    const mark = marks.get(session);
+    if (mark === undefined) return placeOf(folder);
+    let place = marked.get(session);
+    if (place === undefined) marked.set(session, (place = markedPlace(mark, repos)));
+    return place ?? placeOf(folder);
+  };
+}
+
 const STATE_ORDER: Record<AgentState, number> = {
   waiting: 0,
   working: 1,
@@ -123,11 +197,17 @@ const STATE_ORDER: Record<AgentState, number> = {
   done: 2,
 };
 
+/** The order sessions are shown in: the ones waiting for the user first, then the ones at work, then the rest by time. */
+export function sessionOrder(a: AgentSession, b: AgentSession): number {
+  return STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.lastAt.localeCompare(a.lastAt);
+}
+
 function describeSession(
   session: StoredSession,
   place: Place,
   now: Date,
   live: AgentLive | null,
+  mission: SessionMission | null,
 ): AgentSession | null {
   const { tally } = session;
   if (tally.startedAt === null || tally.lastAt === null) return null;
@@ -157,6 +237,7 @@ function describeSession(
     title: tally.title,
     resume: `claude --resume ${session.id}`,
     editor: tally.cwd === null || tally.cwd === '' ? null : editorLink(tally.cwd),
+    mission,
   };
 }
 
@@ -172,12 +253,16 @@ function sessionOfEvent(event: AgentLive): StoredSession {
   };
 }
 
-export interface SessionsInput {
+export interface SessionsInput extends Placing {
   /** The sessions read from transcripts. */
   sessions: readonly StoredSession[];
   /** What hooks last said, a session each. */
   live?: readonly AgentLive[];
-  clones: readonly TrackedClone[];
+  /**
+   * Which sessions are shown at all. They are chosen before the list is
+   * cut, so that sessions left out never take the place of ones shown.
+   */
+  keep?: (session: AgentSession) => boolean;
   now: Date;
 }
 
@@ -194,19 +279,44 @@ export function allSessions({ sessions, live = [] }: Pick<SessionsInput, 'sessio
 export function describeSessions({
   sessions,
   live = [],
-  clones,
+  keep = () => true,
   now,
+  ...placing
 }: SessionsInput): AgentSession[] {
-  const placeOf = placeFinder(clones);
+  const placeOf = sessionPlacer(placing);
+  const { marks = new Map<string, SessionMark>() } = placing;
   const recentFrom = now.getTime() - RECENT_DAYS * DAY;
   const liveOf = new Map(live.map((event) => [event.session, event]));
   return allSessions({ sessions, live })
     .filter((session) => Date.parse(session.tally.lastAt ?? '') >= recentFrom)
-    .flatMap(
-      (session) =>
-        describeSession(session, placeOf(session.tally.cwd), now, liveOf.get(session.id) ?? null) ??
-        [],
-    )
-    .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.lastAt.localeCompare(a.lastAt))
+    .flatMap((session) => {
+      const mark = marks.get(session.id);
+      return (
+        describeSession(
+          session,
+          placeOf(session.id, session.tally.cwd),
+          now,
+          liveOf.get(session.id) ?? null,
+          mark === undefined ? null : missionOfMark(mark),
+        ) ?? []
+      );
+    })
+    .filter(keep)
+    .sort(sessionOrder)
     .slice(0, MAX_SESSIONS);
+}
+
+/**
+ * Whether a session is its team's to show: it is marked as one of
+ * Conductor's agents and its mission is among `claiming`, the missions
+ * that are open while Conductor is live. Then Conductor's attention list is
+ * the one place that says the team waits for the user, and the session
+ * raises nothing of its own. Any other session, marked ones included while
+ * Conductor is off or not live, waits and works like any agent.
+ */
+export function isClaimed(
+  session: Pick<AgentSession, 'mission'>,
+  claiming: ReadonlySet<string>,
+): boolean {
+  return session.mission !== null && claiming.has(session.mission.id);
 }

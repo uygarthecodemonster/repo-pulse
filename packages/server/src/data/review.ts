@@ -7,11 +7,10 @@ import {
   type ReviewProject,
   type ReviewWeek,
   type Stats,
-  type TrackedClone,
   type WeeklyReview,
 } from '@repo-pulse/shared';
 import type { StoredSession } from '../claude/session-store.js';
-import { placeFinder } from './agent-sessions.js';
+import { sessionPlacer, type Placing } from './agent-sessions.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
 import { buildDone, buildWeek, type DoneInput } from './done.js';
 
@@ -43,11 +42,10 @@ const CONDUCTORS: readonly NeedKind[] = [
 /** Anything else that has waited this long has sat without moving. */
 export const STALE_DAYS = 7;
 
-export interface ReviewInput extends Omit<DoneInput, 'week'> {
+export interface ReviewInput extends Omit<DoneInput, 'week'>, Placing {
   /** The user's commits, from the first of the compared weeks on. */
   commits: readonly Commit[];
   sessions: readonly StoredSession[];
-  clones: readonly TrackedClone[];
   /** What needs the user now, ranked, without what they put away. */
   needs: readonly NeedItem[];
   activeWeeks: Stats['activeWeeks'];
@@ -66,7 +64,7 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
  * nothing here counts days in a row.
  */
 export function buildReview(input: ReviewInput): WeeklyReview {
-  const { commits, sessions, clones, needs, activeWeeks, now, timeZone } = input;
+  const { commits, sessions, needs, activeWeeks, now, timeZone } = input;
   const weeksBack = Math.min(REVIEW_WEEKS_BACK, Math.max(0, Math.trunc(input.weeksBack ?? 0)));
   const week = addDays(mondayOf(localDay(now, timeZone)), -7 * weeksBack);
   const mondayOfTime = (at: string | number) => mondayOf(localDay(new Date(at), timeZone));
@@ -106,8 +104,9 @@ export function buildReview(input: ReviewInput): WeeklyReview {
   }
   for (const item of merged) projectOf(item.repo).merged++;
 
-  const placeOf = placeFinder(clones);
-  for (const { tally } of sessions) {
+  // Conductor's sessions count for the project their team works on.
+  const placeOf = sessionPlacer(input);
+  for (const { id, tally } of sessions) {
     for (const span of tally.spans) {
       const monday = mondayOfTime(span.from);
       const entry = weeks.get(monday);
@@ -115,7 +114,7 @@ export function buildReview(input: ReviewInput): WeeklyReview {
       const hours = (Date.parse(span.to) - Date.parse(span.from)) / HOUR;
       entry.agentHours += hours;
       if (monday !== week) continue;
-      const place = placeOf(span.cwd);
+      const place = placeOf(id, span.cwd);
       projectOf(place.repo ?? `local:${span.cwd ?? place.name}`).agentHours += hours;
     }
   }

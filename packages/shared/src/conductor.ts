@@ -11,6 +11,15 @@ import type { IsoDateTime } from './time.js';
 /** The version of the agreement between the two programs that repo-pulse speaks. */
 export const CONDUCTOR_CONTRACT = 1;
 
+/** An id Conductor gives a mission, an agent or an item. */
+export const CONDUCTOR_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A project, `owner/name`, where neither part is `.` or `..`: it later becomes part of an address. */
+export const CONDUCTOR_PROJECT = /^(?!\.{1,2}\/)[\w.-]{1,100}\/(?!\.{1,2}$)[\w.-]{1,100}$/;
+/** An agent's short name, unique within its mission (contract §4.1). */
+export const CONDUCTOR_AGENT_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** The deepest an agent can sit in a team. */
+export const CONDUCTOR_DEPTH_MAX = 10;
+
 /**
  * The state of a mission (one team working on one task). `completed` means
  * the operator accepted or closed its result. A state that this version of

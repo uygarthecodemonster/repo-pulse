@@ -46,7 +46,7 @@ export function loadOverview(
   const all = loadNeeds(db, now, timeZone);
   const { shown, hidden } = splitHandled(all, listItemStates(db), now);
   // Built from every need, so that a snoozed item does not reappear as moving.
-  const agents = loadAgentSessions(db, now, clones);
+  const agents = loadAgentSessions(db, now, clones, repos);
   // Conductor's teams move only while what it said is live; what they finished is history.
   const live = loadLiveConductor(db, now);
   const open =

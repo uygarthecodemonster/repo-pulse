@@ -6,7 +6,7 @@ import { saveClone } from '../git/clone-store.js';
 import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork } from '../github/work-store.js';
-import { createApp } from './app.js';
+import { createApp, type AppOptions } from './app.js';
 import { quietLive } from './live.test-support.js';
 
 export const LOCAL = { host: '127.0.0.1:4242' };
@@ -17,7 +17,7 @@ export const UNPUSHED = 'unpushed:C:\\code\\atlas-cli';
  * An application over a small cache: one pull request with conflicts in
  * `tidewater/harbor-web`, and unpushed work in a clone of `rowan-vale/atlas-cli`.
  */
-export function appWithData(): {
+export function appWithData({ conductorHome }: Pick<AppOptions, 'conductorHome'> = {}): {
   db: DatabaseSync;
   live: ReturnType<typeof quietLive>;
   get: (path: string) => Promise<Response>;
@@ -37,6 +37,7 @@ export function appWithData(): {
     live,
     now: () => NOW,
     timeZone: 'UTC',
+    ...(conductorHome !== undefined && { conductorHome }),
   });
   return {
     db,

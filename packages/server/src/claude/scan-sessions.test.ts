@@ -14,6 +14,7 @@ import { scanSessions, transcriptFiles } from './scan-sessions.js';
 import {
   countUnrecognised,
   getSession,
+  listSessionFolders,
   listSessions,
   removeSessionsBefore,
   saveSession,
@@ -169,6 +170,25 @@ describe('the session store', () => {
     saveSession(db, stored('/a/two.jsonl', 'two', at(30)));
     expect(removeSessionsBefore(db, new Date(at(10)))).toBe(1);
     expect(listSessions(db, EVER).map((session) => session.id)).toEqual(['two']);
+  });
+
+  it('lists where sessions worked, without the rest of their tally', () => {
+    const db = openDatabase(':memory:');
+    saveSession(db, {
+      ...stored('/a/one.jsonl', 'one', at(9)),
+      tally: { ...emptyTally(), lastAt: at(9), cwd: '/work/harbor-web' },
+    });
+    saveSession(db, stored('/a/two.jsonl', 'two', at(5)));
+    saveSession(db, stored('/a/old.jsonl', 'old', at(0)));
+    db.prepare(
+      `INSERT INTO agent_sessions (file, id, size, modified_ms, read_to, with_titles, last_at, tally)
+       VALUES ('/a/x.jsonl', 'x', 1, 1, 1, 0, ?, 'not json')`,
+    ).run(at(7));
+    expect(listSessionFolders(db, new Date(at(1)))).toEqual([
+      { id: 'one', cwd: '/work/harbor-web', lastAt: at(9) },
+      { id: 'x', cwd: null, lastAt: at(7) },
+      { id: 'two', cwd: null, lastAt: at(5) },
+    ]);
   });
 
   it('reads a row it cannot understand as an empty session', () => {

@@ -2,7 +2,9 @@ import path from 'node:path';
 import type { Config } from '@repo-pulse/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { at, ClaudeDir, prompt } from '../claude/claude.test-support.js';
-import { listSessions } from '../claude/session-store.js';
+import { listSessions, saveSession } from '../claude/session-store.js';
+import { emptyTally } from '../claude/tally.js';
+import { listMarks, takeMarks } from '../conductor/marks.js';
 import { readConductorStatus } from '../conductor/status.js';
 import { defaultConfig } from '../config/schema.js';
 import { openDatabase } from '../db/open.js';
@@ -23,6 +25,7 @@ import { activeRepos, createSyncTasks, MAX_ACTIVE_REPOS } from './tasks.js';
 
 const NOW = new Date('2026-03-09T10:00:00.000Z');
 const now = () => NOW;
+const DAY = 24 * 60 * 60 * 1000;
 const repos = new TempRepos();
 const empty = path.join(repos.root, 'projects');
 afterAll(() => repos.remove());
@@ -168,6 +171,70 @@ describe('createSyncTasks', () => {
     }
   });
 
+  it('marks the sessions that work in Conductor’s worktrees with their team', async () => {
+    const claude = new ClaudeDir();
+    try {
+      const db = openDatabase(':memory:');
+      const config = defaultConfig();
+      config.scan.roots = [empty];
+      config.claude = { enabled: true, dir: claude.root, titles: false };
+      config.conductor.home = '/home/rowan/.conductor';
+      const session = new GitHubSession(() => Promise.resolve(null));
+      const agents = createSyncTasks({ db, config, session, now }).find(
+        (task) => task.name === 'agents',
+      );
+      const cwd = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
+      claude.write([prompt({ at: at(0), cwd })]);
+      claude.write([prompt({ at: at(0), session: 'own' })], 'own', '-work-harbor-web-own');
+      expect(await agents?.run()).toEqual(['agents']);
+      expect([...listMarks(db).values()]).toEqual([
+        expect.objectContaining({ source: 'folder', mission: 'm-7f3a', name: 'lead' }),
+      ]);
+    } finally {
+      claude.remove();
+    }
+  });
+
+  it('marks the sessions kept from before on its first round, and only the recent ones after', async () => {
+    const claude = new ClaudeDir();
+    try {
+      const db = openDatabase(':memory:');
+      const config = defaultConfig();
+      config.scan.roots = [empty];
+      config.claude = { enabled: true, dir: claude.root, titles: false };
+      config.conductor.home = '/home/rowan/.conductor';
+      const session = new GitHubSession(() => Promise.resolve(null));
+      const agents = createSyncTasks({ db, config, session, now }).find(
+        (task) => task.name === 'agents',
+      );
+      const old = (id: string, days: number) => {
+        const lastAt = new Date(NOW.getTime() - days * DAY).toISOString();
+        saveSession(db, {
+          file: `/claude/projects/x/${id}.jsonl`,
+          id,
+          size: 1,
+          modifiedMs: 1,
+          readTo: 1,
+          withTitles: false,
+          tally: {
+            ...emptyTally(),
+            lastAt,
+            cwd: `/home/rowan/.conductor/worktrees/harbor-web/m-${id}/lead`,
+          },
+        });
+      };
+      old('0a01', 30);
+      expect(await agents?.run()).toEqual(['agents']);
+      expect([...listMarks(db).keys()]).toEqual(['0a01']);
+      expect(await agents?.run()).toEqual([]);
+      old('0a02', 30);
+      expect(await agents?.run()).toEqual([]);
+      expect([...listMarks(db).keys()]).toEqual(['0a01']);
+    } finally {
+      claude.remove();
+    }
+  });
+
   it('has a task for Telegram only when that is turned on', () => {
     const db = openDatabase(':memory:');
     const config = defaultConfig();
@@ -290,7 +357,22 @@ describe('createSyncTasks', () => {
       },
     ]);
 
+    const mark = { contract: 1, mission: 'm-1', agent: null, parent: null, depth: null };
+    takeMarks(
+      db,
+      {
+        event: 'active',
+        session: 'old',
+        cwd: null,
+        conductor: { ...mark, name: null, project: null },
+      },
+      '',
+      new Date('2025-01-01T00:00:00.000Z'),
+    );
+
     expect(await run('statistics')).toEqual(['stats']);
+    // The marks of a session forgotten long ago go with it.
+    expect(listMarks(db).size).toBe(0);
     const searches = fake.calls.filter((call) => call.query.includes('WorkSearch'));
     expect(searches[0]?.variables['q']).toContain('>=2025-12-09');
     expect(listCommits(db, new Date(0)).map((commit) => commit.oid)).toEqual([

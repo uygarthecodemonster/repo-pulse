@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
 import type { AgentEvent } from '@repo-pulse/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import { eventOf, portOf, post, readAll, runHook } from './hook.js';
+import { eventOf, markOf, portOf, post, readAll, runHook } from './hook.js';
 
 const SESSION = '11111111-2222-4333-8444-555555555555';
 /** What Claude Code hands every hook, with texts that must not travel. */
@@ -107,6 +107,103 @@ describe('eventOf', () => {
   });
 });
 
+/** What Conductor leaves in the environment of a session it starts (contract §4.1). Invented values. */
+const MARKED = {
+  CONDUCTOR_CONTRACT: '1',
+  CONDUCTOR_MISSION_ID: 'm-7f3a',
+  CONDUCTOR_AGENT_ID: 'a-0c41',
+  CONDUCTOR_PARENT_ID: 'a-09be',
+  CONDUCTOR_DEPTH: '3',
+  CONDUCTOR_AGENT_NAME: 'adapter-refunds',
+  CONDUCTOR_PROJECT: 'fernhill-labs/ledger-api',
+  CONDUCTOR_AGENT_PORT: '5173',
+};
+
+describe('markOf', () => {
+  it('reads every mark Conductor leaves, and nothing else', () => {
+    expect(markOf(MARKED)).toEqual({
+      contract: 1,
+      mission: 'm-7f3a',
+      agent: 'a-0c41',
+      parent: 'a-09be',
+      depth: 3,
+      name: 'adapter-refunds',
+      project: 'fernhill-labs/ledger-api',
+    });
+  });
+
+  it('takes a session as Conductor’s only by its mission and contract together', () => {
+    expect(markOf({})).toBeUndefined();
+    // Another program sets this in its own workspaces.
+    expect(markOf({ CONDUCTOR_PORT: '3000' })).toBeUndefined();
+    expect(markOf({ CONDUCTOR_MISSION_ID: 'm-7f3a' })).toBeUndefined();
+    expect(markOf({ CONDUCTOR_CONTRACT: '1' })).toBeUndefined();
+    expect(markOf({ CONDUCTOR_CONTRACT: '', CONDUCTOR_MISSION_ID: 'm-7f3a' })).toBeUndefined();
+    expect(markOf({ CONDUCTOR_CONTRACT: '1', CONDUCTOR_MISSION_ID: 'm-7f3a' })).toEqual({
+      contract: 1,
+      mission: 'm-7f3a',
+      agent: null,
+      parent: null,
+      depth: null,
+      name: null,
+      project: null,
+    });
+  });
+
+  it('keeps another contract’s version, and refuses one that is not a number', () => {
+    expect(markOf({ ...MARKED, CONDUCTOR_CONTRACT: '2' })?.contract).toBe(2);
+    for (const contract of ['one', '1.0', '-1', '1234567', ' 1']) {
+      expect(markOf({ ...MARKED, CONDUCTOR_CONTRACT: contract }), contract).toBeNull();
+    }
+  });
+
+  it('reads a mark that is not as the contract says as none', () => {
+    expect(
+      markOf({
+        CONDUCTOR_CONTRACT: '1',
+        CONDUCTOR_MISSION_ID: 'm 7f3a; rm -rf',
+        CONDUCTOR_AGENT_ID: 'a'.repeat(65),
+        // Empty for the lead.
+        CONDUCTOR_PARENT_ID: '',
+        CONDUCTOR_DEPTH: '11',
+        CONDUCTOR_AGENT_NAME: 'Adapter Refunds',
+        CONDUCTOR_PROJECT: '../ledger-api',
+      }),
+    ).toEqual({
+      contract: 1,
+      mission: null,
+      agent: null,
+      parent: null,
+      depth: null,
+      name: null,
+      project: null,
+    });
+    for (const depth of ['0', 'x', '1.5', '']) {
+      expect(markOf({ ...MARKED, CONDUCTOR_DEPTH: depth })?.depth, depth).toBeNull();
+    }
+    expect(markOf({ ...MARKED, CONDUCTOR_DEPTH: '10' })?.depth).toBe(10);
+  });
+});
+
+describe('eventOf with Conductor’s marks', () => {
+  it('carries the marks on every event, and none on a session without them', () => {
+    const stop = { ...common, hook_event_name: 'Stop' };
+    expect(eventOf(stop, MARKED)?.conductor).toMatchObject({ mission: 'm-7f3a' });
+    expect(eventOf({ ...common, hook_event_name: 'PostToolUse' }, MARKED)).toMatchObject({
+      event: 'active',
+      conductor: { contract: 1, mission: 'm-7f3a' },
+    });
+    expect(eventOf(stop, {})).toEqual({
+      event: 'stopped',
+      session: SESSION,
+      cwd: '/work/harbor-web',
+    });
+    expect(eventOf(stop, { ...MARKED, CONDUCTOR_CONTRACT: 'x' })?.conductor).toBeNull();
+    // Nothing to tell, marks or not.
+    expect(eventOf({ ...common, hook_event_name: 'PreCompact' }, MARKED)).toBeNull();
+  });
+});
+
 describe('runHook', () => {
   const stop = JSON.stringify({
     ...common,
@@ -116,13 +213,34 @@ describe('runHook', () => {
 
   it('sends the event to the local server', async () => {
     const server = await listen((response) => response.writeHead(204).end());
-    expect(await runHook({ input: () => Promise.resolve(stop), port: server.port })).toBe(true);
+    expect(await runHook({ input: () => Promise.resolve(stop), port: server.port, env: {} })).toBe(
+      true,
+    );
     expect(server.received).toEqual([
       {
         path: '/api/v1/agent-events',
         body: JSON.stringify({ event: 'stopped', session: SESSION, cwd: '/work/harbor-web' }),
       },
     ]);
+  });
+
+  it('sends Conductor’s marks from the session’s environment along', async () => {
+    const server = await listen((response) => response.writeHead(204).end());
+    const env = { ...MARKED, CONDUCTOR_GOAL: 'SECRET GOAL' };
+    expect(await runHook({ input: () => Promise.resolve(stop), port: server.port, env })).toBe(
+      true,
+    );
+    const body = JSON.parse(server.received[0]?.body ?? '{}') as AgentEvent;
+    expect(body.conductor).toEqual({
+      contract: 1,
+      mission: 'm-7f3a',
+      agent: 'a-0c41',
+      parent: 'a-09be',
+      depth: 3,
+      name: 'adapter-refunds',
+      project: 'fernhill-labs/ledger-api',
+    });
+    expect(server.received[0]?.body).not.toContain('SECRET');
   });
 
   it('gives up quietly when repo-pulse is not running', async () => {

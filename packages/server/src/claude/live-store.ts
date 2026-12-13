@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { AGENT_EVENTS, type AgentEvent, type AgentEventKind } from '@repo-pulse/shared';
 import { text } from '../db/rows.js';
 
-/** The latest thing a hook said about a session. */
-export interface AgentLive extends AgentEvent {
+/** The latest thing a hook said about a session. Conductor's marks are kept apart, in `agent_marks`. */
+export interface AgentLive extends Omit<AgentEvent, 'conductor'> {
   at: string;
 }
 
@@ -22,7 +22,7 @@ export function saveAgentEvent(db: DatabaseSync, event: AgentEvent, now: Date): 
   db.prepare('DELETE FROM agent_live WHERE at < ?').run(
     new Date(now.getTime() - LIVE_DAYS * DAY).toISOString(),
   );
-  return { ...event, at: now.toISOString() };
+  return { event: event.event, session: event.session, cwd: event.cwd, at: now.toISOString() };
 }
 
 export function listAgentEvents(db: DatabaseSync): AgentLive[] {

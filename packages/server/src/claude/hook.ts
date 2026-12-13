@@ -1,5 +1,12 @@
 import http from 'node:http';
-import type { AgentEvent } from '@repo-pulse/shared';
+import {
+  CONDUCTOR_AGENT_NAME,
+  CONDUCTOR_DEPTH_MAX,
+  CONDUCTOR_ID,
+  CONDUCTOR_PROJECT,
+  type AgentEvent,
+  type AgentMark,
+} from '@repo-pulse/shared';
 
 /**
  * The notifications that mean an agent stopped in the middle of its work
@@ -15,13 +22,52 @@ const ASKING = new Set([
 
 const SESSION = /^[\w.-]{1,100}$/;
 
+/** The environment of the session the hook runs in, which it inherits. */
+export type HookEnv = Readonly<Partial<Record<string, string>>>;
+
+/** A value of the environment when it is as `pattern` says, else null. */
+function given(env: HookEnv, name: string, pattern: RegExp): string | null {
+  const value = env[name];
+  return value !== undefined && pattern.test(value) ? value : null;
+}
+
+/**
+ * Conductor's marks on a session (contract §4.1), from its environment.
+ * Only a mission id together with a contract version says a session is
+ * Conductor's: another program sets `CONDUCTOR_PORT` in its own workspaces,
+ * so the prefix alone means nothing. Undefined when the session is not
+ * marked; null when the contract version is not a number. Each mark that is
+ * not as the contract says is null, so nothing else from the environment
+ * can travel with it.
+ */
+export function markOf(env: HookEnv): AgentMark | null | undefined {
+  const contract = env['CONDUCTOR_CONTRACT'];
+  const mission = env['CONDUCTOR_MISSION_ID'];
+  if (contract === undefined || contract === '' || mission === undefined || mission === '') {
+    return undefined;
+  }
+  if (!/^\d{1,6}$/.test(contract)) return null;
+  const depth = Number(given(env, 'CONDUCTOR_DEPTH', /^\d{1,2}$/) ?? Number.NaN);
+  return {
+    contract: Number(contract),
+    mission: given(env, 'CONDUCTOR_MISSION_ID', CONDUCTOR_ID),
+    agent: given(env, 'CONDUCTOR_AGENT_ID', CONDUCTOR_ID),
+    // Empty for the lead, which has no parent.
+    parent: given(env, 'CONDUCTOR_PARENT_ID', CONDUCTOR_ID),
+    depth: depth >= 1 && depth <= CONDUCTOR_DEPTH_MAX ? depth : null,
+    name: given(env, 'CONDUCTOR_AGENT_NAME', CONDUCTOR_AGENT_NAME),
+    project: given(env, 'CONDUCTOR_PROJECT', CONDUCTOR_PROJECT),
+  };
+}
+
 /**
  * Turns what Claude Code hands a hook into the event repo-pulse is told,
  * or null when there is nothing to tell. Only the kind of event, the
- * session's id and its folder go on: the prompt, the command, the tool's
+ * session's id and its folder go on, with Conductor's marks when the
+ * session's environment has them: the prompt, the command, the tool's
  * output and the notification's text all stay here.
  */
-export function eventOf(input: unknown): AgentEvent | null {
+export function eventOf(input: unknown, env: HookEnv = {}): AgentEvent | null {
   if (typeof input !== 'object' || input === null) return null;
   const hook = input as Record<string, unknown>;
   const session = hook['session_id'];
@@ -29,7 +75,10 @@ export function eventOf(input: unknown): AgentEvent | null {
   const cwd =
     typeof hook['cwd'] === 'string' && hook['cwd'] !== '' ? hook['cwd'].slice(0, 1000) : null;
   const event = kindOf(hook);
-  return event === null ? null : { event, session, cwd };
+  if (event === null) return null;
+  // Every event carries the marks: the server keeps the latest, and an event without them is any other session's.
+  const conductor = markOf(env);
+  return conductor === undefined ? { event, session, cwd } : { event, session, cwd, conductor };
 }
 
 function kindOf(hook: Record<string, unknown>): AgentEvent['event'] | null {
@@ -87,6 +136,8 @@ export interface HookIo {
   /** How long the server gets to answer. */
   timeoutMs?: number;
   send?: typeof post;
+  /** The session's environment, where Conductor leaves its marks. */
+  env?: HookEnv;
 }
 
 /**
@@ -99,11 +150,12 @@ export async function runHook({
   port,
   timeoutMs = 300,
   send = post,
+  env = process.env,
 }: HookIo): Promise<boolean> {
   try {
     const text = await input();
     if (text === null) return false;
-    const event = eventOf(JSON.parse(text));
+    const event = eventOf(JSON.parse(text), env);
     return event === null ? false : await send(port, event, timeoutMs);
   } catch {
     return false;

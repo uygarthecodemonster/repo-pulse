@@ -31,6 +31,7 @@ export function session(changes: Partial<AgentSession> = {}): AgentSession {
     title: null,
     resume: `claude --resume ${id}`,
     editor: 'vscode://file//home/rowan/code/harbor-api',
+    mission: null,
     ...changes,
   };
 }

@@ -137,6 +137,33 @@ describe('buildReview', () => {
     });
   });
 
+  it('counts the hours of Conductor’s agents for the project their team works on', () => {
+    const worktree = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
+    const team = session(worktree, [[at('2026-03-10', 9), at('2026-03-10', 11)]]);
+    const result = review({
+      sessions: [team],
+      repos: [{ id: HARBOR, name: 'harbor-web' }],
+      marks: new Map([
+        [
+          team.id,
+          {
+            session: team.id,
+            source: 'folder',
+            mission: 'm-7f3a',
+            agent: null,
+            parent: null,
+            depth: null,
+            name: 'lead',
+            project: null,
+            slug: 'harbor-web',
+            at: at('2026-03-10', 11),
+          },
+        ],
+      ]),
+    });
+    expect(result.projects).toEqual([{ repo: HARBOR, commits: 0, agentHours: 2, merged: 0 }]);
+  });
+
   it('looks back at an earlier week, and leaves out what came after it', () => {
     const input = {
       commits: [commit(ATLAS, at('2026-03-10')), commit(ATLAS, at('2026-03-05'))],

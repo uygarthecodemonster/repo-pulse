@@ -1,7 +1,7 @@
 import { constants, type BigIntStats, type Stats } from 'node:fs';
 import { lstat, open, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
-import type { IsoDateTime, TreeAgent } from '@repo-pulse/shared';
+import { CONDUCTOR_ID, type IsoDateTime, type TreeAgent } from '@repo-pulse/shared';
 import { parseManifest } from './schemas.js';
 
 /*
@@ -19,7 +19,7 @@ export const MANIFEST_MAX = 1024 * 1024;
 /** How long reading one manifest may take. A file that blocks (a pipe, say) is given up. */
 export const MANIFEST_TIMEOUT_MS = 2000;
 
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const ID = CONDUCTOR_ID;
 
 /**
  * Open without following a link and without waiting on a pipe, where the

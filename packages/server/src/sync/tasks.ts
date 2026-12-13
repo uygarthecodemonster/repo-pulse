@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Config, Topic } from '@repo-pulse/shared';
 import { scanSessions } from '../claude/scan-sessions.js';
-import { removeSessionsBefore } from '../claude/session-store.js';
+import { listSessionFolders, removeSessionsBefore } from '../claude/session-store.js';
+import { markSessionFolders, removeMarksBefore } from '../conductor/marks.js';
 import type { Fetch } from '../conductor/client.js';
 import type { ReadManifest } from '../conductor/manifest.js';
 import { conductorTokenReader, type TokenReader } from '../conductor/secret.js';
@@ -13,6 +14,7 @@ import { removeEventsBefore } from '../github/events.js';
 import { listRepos } from '../github/repo-store.js';
 import type { GitHubSession } from '../github/session.js';
 import { syncCiRuns } from '../github/sync-ci.js';
+import { RECENT_DAYS } from '../data/agent-sessions.js';
 import { systemTimeZone } from '../data/calendar.js';
 import { syncCommits } from '../github/sync-commits.js';
 import { syncEvents } from '../github/sync-events.js';
@@ -95,6 +97,10 @@ export function createSyncTasks({
 
   const checkPreflight = createClonesChecker({ db, config: config.preflight, now });
 
+  // The first round looks at every session kept, so that the sessions read
+  // before worktrees were looked at are marked too; later rounds look only
+  // at the recent ones, as only those change.
+  let markedAll = false;
   const agents: SyncTask[] = config.claude.enabled
     ? [
         {
@@ -103,7 +109,16 @@ export function createSyncTasks({
           github: false,
           run: async () => {
             const result = await scanSessions(db, config.claude);
-            return result.read > 0 ? ['agents'] : [];
+            if (result.read === 0 && markedAll) return [];
+            // A session in one of Conductor's worktrees works for its team, whether or not a hook said so.
+            const since = ago(markedAll ? RECENT_DAYS : WINDOWS.sessionDays);
+            markedAll = true;
+            const marked = markSessionFolders(
+              db,
+              config.conductor.home,
+              listSessionFolders(db, since),
+            );
+            return result.read > 0 || marked > 0 ? ['agents'] : [];
           },
         },
       ]
@@ -228,6 +243,7 @@ export function createSyncTasks({
           removeWorkClosedBefore(db, ago(WINDOWS.endedDays));
           removeEventsBefore(db, ago(WINDOWS.feedDays));
           removeSessionsBefore(db, ago(WINDOWS.sessionDays));
+          removeMarksBefore(db, ago(WINDOWS.sessionDays));
           removeRunsExcept(
             db,
             repos.map((repo) => repo.id),

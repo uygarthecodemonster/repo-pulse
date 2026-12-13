@@ -14,6 +14,7 @@ import {
 } from './fake.js';
 import { fakeConductorState } from './fixture.js';
 import type { Manifest, ReadManifest } from './manifest.js';
+import { takeMarks } from './marks.js';
 import type { TokenReader } from './secret.js';
 import { readConductorStatus, readStoredMeta, SKIPPED_KEY } from './status.js';
 import {
@@ -24,7 +25,7 @@ import {
   saveMissions,
   saveTree,
 } from './store.js';
-import { createConductorTask, PRUNE_EVERY_MS, TREES_PER_ROUND } from './task.js';
+import { createConductorTask, MARKED_DAYS, PRUNE_EVERY_MS, TREES_PER_ROUND } from './task.js';
 
 const NOW = new Date('2026-12-12T14:00:00.000Z');
 const TOKEN = 'made-up-read-token-0123';
@@ -285,6 +286,36 @@ describe('the Conductor task', () => {
     expect(getTree(db, 'm-6a90')).toMatchObject({ source: 'manifest', agents: [] });
     pass();
     expect(await run()).toEqual([]);
+  });
+
+  it('reads the manifests of missions its sessions were marked with lately, never read from Conductor', async () => {
+    const asked: string[] = [];
+    const db = openDatabase(':memory:');
+    const marked = (session: string, mission: string, daysAgo: number) => {
+      takeMarks(
+        db,
+        {
+          event: 'active',
+          session,
+          cwd: `/home/rowan/.conductor/worktrees/harbor-api/${mission}/lead`,
+        },
+        '/home/rowan/.conductor',
+        new Date(NOW.getTime() - daysAgo * 24 * 60 * 60_000),
+      );
+    };
+    marked('s-1', 'm-recent', 1);
+    marked('s-2', 'm-old', MARKED_DAYS + 1);
+    const { run } = task('http://127.0.0.1:9', {
+      db,
+      home: '/home/rowan/.conductor',
+      readManifest: (_home, id) => {
+        asked.push(id);
+        return Promise.resolve({ agents: [], readAt: '2026-12-12T13:00:00.000Z' });
+      },
+    });
+    expect(await run()).toEqual(['conductor']);
+    expect(asked).toEqual(['m-recent']);
+    expect(getTree(db, 'm-recent')).toMatchObject({ source: 'manifest' });
   });
 
   it('reads no manifest without a home', async () => {

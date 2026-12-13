@@ -1,13 +1,16 @@
-import type { Agents, AgentTimelineRow, AgentWeek, Commit, TrackedClone } from '@repo-pulse/shared';
+import type { Agents, AgentSession, AgentTimelineRow, AgentWeek, Commit } from '@repo-pulse/shared';
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
 import type { Span } from '../claude/tally.js';
 import {
   allSessions,
   describeSessions,
-  placeFinder,
+  isClaimed,
   RECENT_DAYS,
+  sessionOrder,
+  sessionPlacer,
   type Place,
+  type Placing,
 } from './agent-sessions.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
 import { WEEKS } from './stats.js';
@@ -29,7 +32,7 @@ interface AgentTimes {
 
 function agentTimes(
   sessions: readonly StoredSession[],
-  placeOf: (folder: string | null) => Place,
+  placeOf: (session: string, folder: string | null) => Place,
 ): Map<string, AgentTimes> {
   const byRepo = new Map<string, AgentTimes>();
   const timesOf = (repo: string) => {
@@ -37,16 +40,16 @@ function agentTimes(
     if (times === undefined) byRepo.set(repo, (times = { spans: [], commits: [] }));
     return times;
   };
-  for (const { tally } of sessions) {
+  for (const { id, tally } of sessions) {
     for (const span of tally.spans) {
-      const { repo } = placeOf(span.cwd);
+      const { repo } = placeOf(id, span.cwd);
       if (repo === null) continue;
       timesOf(repo).spans.push({ from: Date.parse(span.from), to: Date.parse(span.to) });
     }
     for (const at of tally.commits) {
       // The folder a commit was made in is the folder of the span it happened in.
       const span = tally.spans.find((entry) => entry.from <= at && at <= entry.to);
-      const { repo } = placeOf(span?.cwd ?? tally.cwd);
+      const { repo } = placeOf(id, span?.cwd ?? tally.cwd);
       if (repo !== null) timesOf(repo).commits.push(Date.parse(at));
     }
   }
@@ -68,14 +71,19 @@ export function isAgentCommit(times: AgentTimes | undefined, at: string): boolea
   );
 }
 
-export interface AgentsInput {
+export interface AgentsInput extends Placing {
   enabled: boolean;
   unrecognised: number;
   /** Every session in the cache. */
   sessions: readonly StoredSession[];
   /** What hooks last said, a session each. */
   live?: readonly AgentLive[];
-  clones: readonly TrackedClone[];
+  /**
+   * The missions whose sessions are their team's to show, as
+   * `loadClaimingMissions` gives them: such a session waits and works
+   * only through its team.
+   */
+  claiming?: ReadonlySet<string>;
   /** The user's commits of the last twelve weeks or more. */
   commits: readonly Commit[];
   now: Date;
@@ -93,15 +101,25 @@ export function buildAgents({
   unrecognised,
   sessions: read,
   live = [],
-  clones,
+  claiming = new Set(),
   commits,
   now,
   timeZone,
+  ...placing
 }: AgentsInput): Agents {
-  const placeOf = placeFinder(clones);
+  const placeOf = sessionPlacer(placing);
   const recentFrom = now.getTime() - RECENT_DAYS * DAY;
   const sessions = allSessions({ sessions: read, live });
-  const listed = describeSessions({ sessions: read, live, clones, now });
+  // Until the Agents view shows each team on its own, the sessions of a
+  // team are listed with the rest, but never in their place: they are cut
+  // apart, as a team may have many. A session its team claims is left out,
+  // as Needs you and Moving leave it out: its team says what it waits for.
+  const listOf = (keep: (session: AgentSession) => boolean) =>
+    describeSessions({ sessions: read, live, now, keep, ...placing });
+  const listed = [
+    ...listOf((session) => session.mission === null),
+    ...listOf((session) => session.mission !== null && !isClaimed(session, claiming)),
+  ].sort(sessionOrder);
 
   // Weeks, on the user's calendar.
   const thisWeek = mondayOf(localDay(now, timeZone));
@@ -141,7 +159,7 @@ export function buildAgents({
     for (const span of session.tally.spans) {
       const { from, to } = clip(span, recentFrom, now.getTime());
       if (to < from) continue;
-      const place = placeOf(span.cwd);
+      const place = placeOf(session.id, span.cwd);
       const key = place.repo ?? `folder:${span.cwd ?? ''}`;
       let row = rows.get(key);
       if (row === undefined) {

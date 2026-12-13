@@ -24,6 +24,7 @@ describe('migrate', () => {
     expect(schemaVersion(db)).toBe(MIGRATIONS.length);
     expect(tables(db)).toEqual([
       'agent_live',
+      'agent_marks',
       'agent_sessions',
       'ci_runs',
       'clones',
