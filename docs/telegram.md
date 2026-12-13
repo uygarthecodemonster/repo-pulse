@@ -67,8 +67,9 @@ Either as environment variables:
 | `REPO_PULSE_TELEGRAM_CHAT`  | the number of the chat   |
 
 or, better, in the credential store of your system. Each of these commands
-asks for the value, so it does not end up in the history of your shell.
-Run each twice: once for `telegram-token`, once for `telegram-chat`.
+asks for the value, so it does not end up in the history of your shell,
+and replaces a value that is stored already. Run each twice: once for
+`telegram-token`, once for `telegram-chat`.
 
 **Windows** (Credential Manager):
 
@@ -83,8 +84,8 @@ cmdkey /generic:repo-pulse:telegram-chat /user:repo-pulse /pass
 **macOS** (Keychain):
 
 ```sh
-security add-generic-password -s repo-pulse -a telegram-token -w
-security add-generic-password -s repo-pulse -a telegram-chat -w
+security add-generic-password -U -s repo-pulse -a telegram-token -w
+security add-generic-password -U -s repo-pulse -a telegram-chat -w
 ```
 
 **Linux** (Secret Service, with `secret-tool` from libsecret):

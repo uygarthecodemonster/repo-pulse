@@ -4,6 +4,45 @@ What changed in repo-pulse, for the people who use it. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Conductor
+
+- **Watch Conductor's teams of agents.** Set `conductor.url` to Conductor's
+  address on this machine, and repo-pulse reads its status API, with `GET`
+  only. Off until you set it. See [docs/conductor.md](docs/conductor.md).
+- **Needs you**: approvals and questions a team waits for, grouped by
+  mission, with "Answer in Conductor"; missions that failed, stalled, are
+  ready to review or are held at their budget.
+- **Moving**: running missions, with agents done, spend and the time since
+  their last progress, and missions paused in Conductor. **Done**: finished
+  missions, in the week's picture and the weekly review.
+- **Agents**: each team as a tree of its agents, with their states, time
+  and spend, and the mission's budgets. From Conductor, from its swarm file
+  while it is not running, or from the sessions' marks.
+- **One calm place** for how it stands: a muted line beside the sync time
+  when Conductor cannot be read, and the details on the Settings page.
+- **Send a team** opens Conductor's form for a new mission, filled in. It
+  starts nothing.
+- The hook copies Conductor's marks from a session's environment, so a
+  team's sessions are grouped under their mission.
+- The read token comes from `REPO_PULSE_CONDUCTOR_TOKEN` or the credential
+  store, and goes only to the address you set.
+
+### Your projects
+
+- **Gone quiet**: a project where your own work stopped 21 days ago is
+  raised once, at the lowest urgency. Set the days with
+  `neglect.quiet_days`, or per project with `neglect.projects`.
+- **Set aside**: leave a project alone until a date, with a reason. Its
+  needs are put away, except those that must not wait, and its tile is
+  dimmed. It can end early when you work on it again.
+
+### Security
+
+- `git` and `preflight` now run without the GitHub tokens and without
+  repo-pulse's own credentials in their environment.
+
 ## 0.1.0 (not released yet)
 
 The first version.

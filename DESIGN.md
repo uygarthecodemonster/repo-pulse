@@ -12,11 +12,12 @@ see [SECURITY.md](SECURITY.md).
 
 repo-pulse is one Node process on your machine. A scheduler reads three
 kinds of sources (GitHub's API, your local clones through `git`, and the
-session files of coding agents) and writes what it finds into one SQLite
-file. An HTTP server on `127.0.0.1` answers the page's questions from that
-file only, so the page paints at once whatever the network is doing. When
-the cache changes, the server says so over server-sent events and the page
-asks again. Nothing is ever written back to a source.
+session files of coding agents), and Conductor's status API when you turn
+it on, and writes what it finds into one SQLite file. An HTTP server on
+`127.0.0.1` answers the page's questions from that file only, so the page
+paints at once whatever the network is doing. When the cache changes, the
+server says so over server-sent events and the page asks again. Nothing
+is ever written back to a source.
 
 ## Architecture
 
@@ -27,6 +28,7 @@ flowchart LR
     GIT[Local clones<br/>git as a subprocess]
     CC[Claude Code<br/>session files and hooks]
     PF[preflight<br/>as a subprocess]
+    CD[Conductor<br/>status API and swarm files]
   end
 
   subgraph process [repo-pulse, one Node process on 127.0.0.1]
@@ -47,6 +49,7 @@ flowchart LR
   GIT --> SCHED
   CC --> SCHED
   PF --> SCHED
+  CD --> SCHED
   SCHED -->|writes| DB
   SCHED -->|what changed| BUS
   BUS --> SSE
@@ -66,10 +69,11 @@ The repository is a pnpm workspace with three packages:
 | `packages/web`    | The page: React, Vite, Tailwind, TanStack Query. Built to static files that the server serves        |
 
 Inside the server, the folders follow the diagram: `github/`, `git/`,
-`claude/` and `preflight/` each read one source; `sync/` schedules them;
-`db/` is the cache; `data/` turns cached rows into what a page shows
-(needs, health, statistics, the weekly review) with no I/O of its own;
-`http/` serves it; `security/` holds the checks every request passes.
+`claude/`, `preflight/` and `conductor/` each read one source; `sync/`
+schedules them; `db/` is the cache; `data/` turns cached rows into what a
+page shows (needs, health, statistics, the weekly review) with no I/O of
+its own; `http/` serves it; `security/` holds the checks every request
+passes.
 
 Two rules shape the code more than any other:
 
@@ -111,6 +115,7 @@ while another one runs.
 | `local`        | 30 s             | Local clones: status, branches, stashes                                   | `sync.local_seconds`    |
 | `agents`       | 15 s             | Claude Code's session files, from where each was last read                | fixed                   |
 | `preflight`    | 60 s             | `preflight` in clones whose uncommitted changes are new, at most 3 a pass | fixed                   |
+| `conductor`    | 15 s             | Conductor's status, missions, what waits and up to 4 teams (when set)     | fixed                   |
 | `repositories` | 5 min            | The list of your repositories                                             | `sync.activity_seconds` |
 | `needs`        | 60 s             | Open pull requests and issues that involve you; CI runs                   | `sync.needs_seconds`    |
 | `activity`     | 5 min            | Work that ended in the last 8 days; repository events                     | `sync.activity_seconds` |
@@ -141,6 +146,7 @@ timer:
 | Rate limit reached         | Stops the GitHub tasks until the limit resets. "Sync now" does not override it | Limited, and until when        |
 | No network                 | Backs off: 30 s, 1 min, 2 min, up to 10 min                                    | Offline, and the last sync     |
 | One task fails another way | Delays that task only                                                          | Which part is stale            |
+| Conductor cannot be read   | Tries again in 15 s and keeps what it read. Never counts as a failed sync      | One muted line, and Settings   |
 
 Local clones and agents never depend on GitHub, so the page stays useful
 offline.
@@ -203,37 +209,46 @@ The budget is tracked, not assumed:
 One SQLite file, opened through Node's built-in `node:sqlite`, in WAL mode
 so that `rp` and the MCP server can read while the server writes.
 
-| Table              | Holds                                                                       |
-| ------------------ | --------------------------------------------------------------------------- |
-| `repos`            | Your repositories: names, visibility, language, stars, counts               |
-| `work_items`       | Pull requests and issues that involve you, each as one JSON document        |
-| `ci_runs`          | The last 100 workflow runs of each active repository                        |
-| `commits`          | Your commits on default branches: when, where, lines. No messages           |
-| `events`           | The activity feed, 30 days                                                  |
-| `clones`           | Your local clones: branch, counts of changed and unpushed. No file names    |
-| `agent_sessions`   | Per session file: the metadata tally, and how far it was read               |
-| `agent_live`       | The last event a hook sent per session                                      |
-| `preflight_checks` | Per clone: when it was checked, against which state, the findings           |
-| `need_log`         | When each need was first seen and when it cleared                           |
-| `item_state`       | What you snoozed or dismissed                                               |
-| `sync_state`       | Small values the sync remembers: ETags, cursors, who you are, what was sent |
+| Table                 | Holds                                                                       |
+| --------------------- | --------------------------------------------------------------------------- |
+| `repos`               | Your repositories: names, visibility, language, stars, counts               |
+| `work_items`          | Pull requests and issues that involve you, each as one JSON document        |
+| `ci_runs`             | The last 100 workflow runs of each active repository                        |
+| `commits`             | Your commits on default branches: when, where, lines. No messages           |
+| `events`              | The activity feed, 30 days                                                  |
+| `clones`              | Your local clones: branch, counts of changed and unpushed. No file names    |
+| `agent_sessions`      | Per session file: the metadata tally, and how far it was read               |
+| `agent_live`          | The last event a hook sent per session                                      |
+| `preflight_checks`    | Per clone: when it was checked, against which state, the findings           |
+| `conductor_missions`  | Conductor's missions as last read, and whether it still lists them          |
+| `conductor_trees`     | The last known team of each mission, from Conductor or its swarm file       |
+| `conductor_attention` | What waits for the operator in Conductor, as last read                      |
+| `agent_marks`         | Which team a session works for, from the hook or from its folder            |
+| `project_pauses`      | Projects you set aside: the reason, the last day, whether work ends it      |
+| `need_log`            | When each need was first seen and when it cleared                           |
+| `item_state`          | What you snoozed or dismissed                                               |
+| `sync_state`          | Small values the sync remembers: ETags, cursors, who you are, what was sent |
 
 **The model.** The cache is a copy that can be rebuilt, plus a little that
 cannot.
 
 - Everything from GitHub and from disk is a **copy**. Deleting the file
   loses nothing; the next sync fetches it again.
-- Three things are **only here**: what you snoozed or dismissed
-  (`item_state`), when a problem appeared and went away (`need_log`, which
-  is how "cleared this week" is known), and agent sessions older than
-  Claude Code keeps its own files.
+- A few things are **only here**: what you snoozed or dismissed
+  (`item_state`) or set aside (`project_pauses`), when a problem appeared
+  and went away (`need_log`, which is how "cleared this week" is known),
+  agent sessions older than Claude Code keeps its own files, and missions
+  older than Conductor lists.
 - Rows are stored close to how they were fetched, and **everything the
   page shows is computed when asked**: needs, health, statistics, the
   review. A threshold or a formula can change without migrating anything,
   and there is no derived state to get out of step.
 - Old rows are removed by the hourly task: closed work after 90 days, feed
-  after 30, commits and sessions after 372 (53 weeks and a day, so the
-  year's heatmap is whole).
+  after 30, commits, sessions and their marks after 372 (53 weeks and a
+  day, so the year's heatmap is whole), and breaks whose last day has
+  passed. Conductor's task removes its own once a day, so that it works
+  signed out too: missions 400 days after they ended, missions Conductor no
+  longer lists 30 days after they were last read, and any past 5,000.
 - Migrations are numbered, each runs in one transaction, and the number is
   SQLite's `user_version`. A read-only client that finds a newer or older
   schema says so and stops, it never guesses.
@@ -275,28 +290,49 @@ dashboard that lives in one tab or one installed window, that is fine.
 Every need has a kind, an urgency and one primary action. The rules are in
 one file (`data/needs.ts`) with their thresholds named.
 
-| Kind                                   | Urgency                                   | The action                                 |
-| -------------------------------------- | ----------------------------------------- | ------------------------------------------ |
-| Secret in changes                      | now                                       | Open in editor, at the line                |
-| Agent waiting                          | now                                       | Open in editor, or copy the resume command |
-| Review requested                       | soon; now after 3 days                    | Review changes                             |
-| Checks failing on your pull request    | soon                                      | Open the failing run                       |
-| Conflict                               | soon                                      | Open conflicts                             |
-| Changes requested                      | soon                                      | Open the review                            |
-| Unanswered comment                     | soon on a pull request, later on an issue | Open the comment                           |
-| CI failing on a default branch you own | soon                                      | Open the failing run                       |
-| Unpushed work                          | later after 1 day; soon after 3           | Copy the push command                      |
-| Uncommitted work                       | later after 3 days; soon after 7          | Open in editor                             |
-| Stale pull request                     | later, after 14 days                      | Open the pull request                      |
+| Kind                                     | Urgency                                   | The action                                 |
+| ---------------------------------------- | ----------------------------------------- | ------------------------------------------ |
+| Secret in changes                        | now                                       | Open in editor, at the line                |
+| Agent waiting                            | now                                       | Open in editor, or copy the resume command |
+| Conductor waiting (approvals, questions) | now                                       | Answer in Conductor                        |
+| Review requested                         | soon; now after 3 days                    | Review changes                             |
+| Checks failing on your pull request      | soon                                      | Open the failing run                       |
+| Conflict                                 | soon                                      | Open conflicts                             |
+| Changes requested                        | soon                                      | Open the review                            |
+| Unanswered comment                       | soon on a pull request, later on an issue | Open the comment                           |
+| Mission failed                           | soon                                      | Open result                                |
+| Mission stalled                          | soon                                      | Open mission; Send a team under more       |
+| Mission ready to review                  | soon                                      | Review result                              |
+| Mission held at its budget               | soon                                      | Open mission                               |
+| CI failing on a default branch you own   | soon                                      | Open the failing run                       |
+| Unpushed work                            | later after 1 day; soon after 3           | Copy the push command                      |
+| Uncommitted work                         | later after 3 days; soon after 7          | Open in editor                             |
+| Stale pull request                       | later, after 14 days                      | Open the pull request                      |
+| Project gone quiet                       | later, after 21 days by default           | Send a team, else open in editor or GitHub |
 
 The order within an urgency is fixed: what can do damage first (a secret),
-then an agent that does nothing until you answer, then people who wait for
-you, then your own work that is stuck. A snoozed
-or dismissed need comes back when it changes: a new push, a new comment, a
-new failure.
+then an agent or a team that does nothing until you answer, then people who
+wait for you, then Conductor's missions, then your own work that is stuck,
+and last a project that is only left. A snoozed or dismissed need comes
+back when it changes: a new push, a new comment, a new failure.
 
 An action is always a link, an editor opened, or a command copied.
 repo-pulse never acts for you, which is what read-only means on the page.
+
+**Conductor's needs** come from its attention list and nothing else, while
+what it said is live (see [Conductor](#conductor)); a stalled mission is the
+one exception, since the contract has no attention item for it. A mission
+raises one need at most, and a mission that needs you is not also moving.
+
+**A project gone quiet** is raised from your own last work there (see
+[Your own last work](#your-own-last-work)), once per quiet spell, and never
+alerts on Telegram. **A project set aside** puts its needs away until its
+last day, except a secret, an agent waiting, Conductor waiting and a
+mission held at its budget, which must not wait. Those needs are not
+counted as hidden and not logged as cleared: the need log keeps every need,
+so a break never reads as work done. The page's lists and
+`GET /api/v1/needs` leave the put-away needs out; `GET /api/v1/needs/<id>`
+still finds them.
 
 ## The health score
 
@@ -332,10 +368,45 @@ Why it looks like this:
   pull request says nothing about how you keep the repository.
 - **The weights are a judgement**, written in one constant
   (`HEALTH_RULES`) so they can be read, argued with and changed.
+- **A project set aside is not scored for being quiet**, and its reasons
+  do not say it was set aside: quiet is what you chose, and every reader of
+  health, agents among them, would otherwise learn of the break.
 
 A score of the same shape was considered for people ("how are you doing")
 and rejected: see principle P5 in the design direction. The page shows
 progress as history and never grades the person.
+
+## Your own last work
+
+Whether a project went quiet, and whether a break ends early, both ask
+when **you** last worked there. One pure function (`data/last-activity.ts`)
+answers it, from your own work only:
+
+- your commits on default branches;
+- the checked-out commit of a clone, but only of a clone with no remote or
+  when that commit is not on the remote yet, since a pull moves it
+  otherwise (so a clone of a GitLab or Bitbucket repository counts only
+  through its sessions);
+- your agent sessions, placed in a project by their Conductor marks first,
+  then by their folder;
+- Conductor's missions there;
+- your own pull requests, by when they last changed.
+
+**Never `pushedAt`.** Bots and collaborators push too, and a project you
+left would look busy for every update a bot made.
+
+Two choices are deliberate. A pull request of yours is dated by when it
+last changed, and a reviewer's comment changes it, so a comment starts a
+new quiet spell: a pull request that others work on is not a project you
+left. And for a break that ends "when I work on it again", only your own
+acts after the break began count: a mission by when it was started (its
+team's sessions are left out), and a pull request by when it was opened.
+A team at work, or a reviewer, never ends your break.
+
+The three older times of last activity (the Repos table, health and the
+fleet) say how busy a repository is, whoever made it so, and are unchanged.
+`loadNeeds` works out your own last work only when a quiet threshold is on
+somewhere.
 
 ## Local clones
 
@@ -391,11 +462,56 @@ From the tallies and the last hook event it decides a state:
   within two minutes of a `git commit` tool call in a session in that
   folder.
 - The words for states are fixed across the product (principle P11), so
-  that another agent, or Conductor, can use the same lanes later.
+  that another agent, or Conductor's teams, use the same lanes.
 
 The MCP server (`repo-pulse mcp`) and `rp` open the cache read-only and
 call the same pure functions as the API. They never sync and never hold a
-token.
+token. The few settings they need (Conductor's address and the quiet
+thresholds) the server leaves in the cache when it starts, as `config.view`
+in `sync_state`, which holds no secret.
+
+## Conductor
+
+Conductor runs teams of agents. repo-pulse reads it as one more source,
+by the integration contract (version 1) that the two agree on. The rule
+that shapes the code: **repo-pulse watches, Conductor acts.** How to turn it
+on and what the user sees is in [docs/conductor.md](docs/conductor.md).
+
+- **One client, one address.** `conductor/client.ts` sends only `GET`
+  requests, only to `conductor.url` plus the fixed path `/api/status/v1`.
+  It follows no redirect, gives up after 3 s and 1 MiB, sends the last
+  `ETag` back, and asks for each address no more often than the contract
+  allows (5 s for `meta` and `attention`, 15 s for the rest). A failure is
+  kept as its kind only, never as a message: Node's messages can quote a
+  header or a body.
+- **The task never throws.** A round reads `meta`, `attention` (replaced as
+  a whole), `missions` (kept; a mission that was open and is no longer in a
+  whole list is marked gone) and the trees of up to 4 open missions. How it
+  went is the status in `sync_state`, which the header and Settings read.
+  While Conductor is not connected, the teams come from the swarm files in
+  its home folder, at most 12 a round.
+- **Each item on its own.** The envelope of an answer must be right; each
+  item in it is checked alone, and one that is not right is skipped and
+  counted, never logged. What a newer Conductor adds (a field, a state, a
+  kind) is kept as "unknown" or "other" rather than refused. Every text goes
+  through one cleaning function, and every link is resolved against the
+  configured address and rebuilt on it.
+- **Live, or last known.** What Conductor said counts as how things are
+  only while it is connected and was read in the last 2 minutes
+  (`isLive`). Only then does it raise a need or move anything. Otherwise
+  the Agents view shows the last known teams with their age, and Done keeps
+  finished missions.
+- **Teams in the Agents view.** The hook copies Conductor's marks from a
+  session's environment onto each event, and the folder of a session in one
+  of Conductor's worktrees says its mission too. Both are stored as
+  `agent_marks` when an event or a transcript comes in, so no reader needs
+  to know Conductor's home. A tree is built from Conductor's answer, else
+  the swarm file, else the marks, and is drawn safely whatever it says (a
+  loop or a missing parent puts an agent at the top). While Conductor is
+  live, a team's sessions belong to it and raise nothing of their own: the
+  attention list is the only "your turn".
+- **Send a team** is the one address repo-pulse builds: Conductor's form
+  for a new mission, filled in with fixed words. It starts nothing.
 
 ## preflight
 
@@ -452,7 +568,9 @@ One task, once a minute, decides whether something is due: the digest in
 the four hours after its time, an alert for a need that is new since the
 last look, the weekly review on Sunday. Then it calls `sendMessage`. That
 is the whole integration, and deliberately so: there is no code that
-receives anything.
+receives anything. What Conductor waits for is said by its kind only, never
+with a mission's name, project or title, and a project gone quiet is only
+counted in the digest.
 
 ## The page
 
@@ -551,17 +669,19 @@ What was given up, on purpose or for now:
   change there can take until the next `local` pass.
 - **One machine.** The cache is not synced between machines. Each runs its
   own.
+- **Conductor is up to 15 seconds behind**, and what it said stops counting
+  after 2 minutes without a good read. Its contract is still a proposal; the
+  names of `meta`'s fields are assumed (see docs/conductor.md).
 - **macOS and Linux are less tested than Windows.** The code paths exist
   and are unit-tested; the start at login and the credential store have
   only been run for real on Windows.
 
 ## Room to grow
 
-- **Conductor.** A separate project will launch and manage teams of
-  agents. The page already has the places for it: missions are things that
-  move, approvals are needs, budgets and failed missions are states with
-  the existing vocabulary. The design direction describes where each goes.
-  Technically it is one more read-only source for the scheduler.
+- **Conductor** is built: missions move, approvals are needs, teams are
+  trees in the Agents view, and finished missions are done. Still to come
+  from its contract: its queues (`GET /queues`), and the field names of
+  repo-pulse's own API that Conductor reads.
 - **A tray app** with a small "needs you" popover, which would read the
   same API.
 - **More agents**, as further readers that produce the same tally.

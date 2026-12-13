@@ -89,6 +89,10 @@ Each hook runs a small program that sends one event to the local server and ends
 
 - It sends the session's id, its folder and one word: started, active, waiting or stopped.
   Nothing from the conversation.
+- In a session that Conductor started, it also sends Conductor's marks from the session's
+  environment: the mission, the agent, its parent, its depth, its short name and the project.
+  That is how a team's sessions are grouped under their mission; see
+  [conductor.md](conductor.md).
 - It gives up after 300 ms and is stopped after 800 ms at the latest. It is registered as
   asynchronous, so Claude Code does not wait for it.
 - It always ends with success and prints nothing, whether or not repo-pulse is running.

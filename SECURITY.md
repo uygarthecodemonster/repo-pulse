@@ -15,7 +15,8 @@ want it.
 ## What is worth protecting
 
 1. **Your GitHub token.** It can read your private repositories, and with
-   the scopes `gh` gives it, it could write to them.
+   the scopes `gh` gives it, it could write to them. Conductor's read token
+   too, if you use one: it reads the state of every mission.
 2. **What your private work looks like**: the names of repositories,
    branches, pull requests and people, and what your agents are doing.
 3. **Your repositories themselves**, on GitHub and on disk: nothing should
@@ -32,7 +33,9 @@ want it.
 - **Somebody who gets a copy of a file**: the cache, a log, a backup, a
   screenshot.
 - **Data that repo-pulse reads**: a pull request's title, a branch name, a
-  file name, a line of a session file. Somebody else may have written it.
+  file name, a line of a session file, a mission's name, a swarm file in
+  Conductor's folder, the marks in a session's environment. Somebody else,
+  or an agent, may have written it.
 - **A bug in repo-pulse**, or in something it depends on.
 
 ## The rules, and how each one is kept
@@ -51,9 +54,10 @@ want it.
   request to `127.0.0.1` carries its own origin and is refused. A page that
   uses **DNS rebinding**, pointing its own name at `127.0.0.1`, arrives with
   its own name in `Host` and is refused.
-- The few requests that change something (snooze, dismiss, "sync now", an
-  agent's event) pass the same check, and their bodies must match a strict
-  schema. All they can change is repo-pulse's own cache.
+- The few requests that change something (snooze, dismiss, setting a
+  project aside or taking it up again, "sync now", an agent's event) pass
+  the same check, and their bodies must match a strict schema. All they can
+  change is repo-pulse's own cache.
 - The page is served with a strict content security policy:
 
   ```
@@ -140,10 +144,14 @@ route is not covered by repo-pulse's tests the way the `gh` one is.
 - `git` and `preflight` get your environment without the GitHub tokens
   and without repo-pulse's own credentials: no `GITHUB_TOKEN`, `GH_TOKEN`
   or their enterprise forms, and none of repo-pulse's variables that name
-  a token, a chat, a secret, a password or a credential. A clone's hooks
-  and config can name a program to run, and an agent may have written
-  them; reading needs no credential, so repo-pulse hands none on. Other
-  variables of your shell are passed on as they are.
+  a token, a chat, a secret, a password or a credential
+  (`REPO_PULSE_CONDUCTOR_TOKEN` and `REPO_PULSE_TELEGRAM_*` among them). A
+  clone's hooks and config can name a program to run, and an agent may have
+  written them; reading needs no credential, so repo-pulse hands none on.
+  Other variables of your shell are passed on as they are. This holds for
+  `git` and `preflight` only: the other programs repo-pulse starts (such as
+  `gh`, the tools of the credential store and the browser) run outside your
+  clones and get your environment as it is.
 
 ### The cache holds as little as it can
 
@@ -151,10 +159,19 @@ The cache is one SQLite file in your user profile. It holds what the page
 shows: repositories, pull requests and issues that involve you, CI runs,
 the feed, counts for your local clones, and metadata of agent sessions.
 
-- **Never a token**, of GitHub or of Telegram.
+- **Never a token**, of GitHub, of Telegram or of Conductor.
 - For your commits: when, where and how many lines. **No commit messages.**
 - For your clones: counts and branch names. **No file names, no remote
   address.**
+- From Conductor: ids, names, states, numbers, times, links and titles
+  built from fixed wording, each text cleaned on the way in. **No prompt,
+  question, report or output.** Agents' short names, which a lead
+  chooses, are kept cleaned and cut to 120 characters. Conductor's address,
+  its folder and your quiet thresholds are kept too, so that `rp` and the
+  MCP server read the same settings as the page.
+- For a project you set aside: the reason in your own words and the last
+  day. It is shown on the page and served by repo-pulse's local API, never
+  sent to Telegram or given to the MCP tools.
 - It is as private as your repositories are, so it is protected the way
   your home folder is. It is not encrypted: somebody who can read your
   files can read it. Deleting it loses nothing that cannot be fetched
@@ -189,6 +206,55 @@ session is working, waiting or done.
 - The MCP server's tools only read the cache. They are marked read-only,
   and none of them returns a secret's text, a prompt or a file's contents.
 
+### Conductor: read only, on this machine only
+
+Off until you set `conductor.url`. The whole integration is in
+[docs/conductor.md](docs/conductor.md); what matters for safety is here.
+
+- **Only `GET`.** The client that talks to Conductor sends nothing else, to
+  one fixed path (`/api/status/v1`). Nothing on the page, in `rp`, in the
+  MCP server or in Telegram answers, approves, starts or stops anything in
+  Conductor. Every action is a link to Conductor's own page, where you act
+  in your own session.
+- **Only to the address you set.** `conductor.url` must be an address on
+  this machine (`127.0.0.1`, `localhost` or `[::1]`) with its port written
+  out and nothing else. There is no default, so the read token is never
+  sent to whatever happens to listen on a common port. A redirect is
+  treated as an error, so the token cannot be led elsewhere.
+- **The read token** comes from `REPO_PULSE_CONDUCTOR_TOKEN` or from the
+  credential store, never from the configuration file (a file that holds a
+  token is refused, without repeating it). It is kept in memory inside an
+  object that prints as `[redacted]`, taken out only to build the
+  `Authorization` header, and never written to the disk, the cache, a log,
+  an error message, the page or an address. A failed request is kept as its
+  kind only, because an error's message can quote a header or a body.
+- **Answers are bounded.** A read gives up after 3 seconds and after 1 MiB,
+  and keeps at most 500 missions, 200 items and 200 agents of one answer.
+  Each answer is checked with a schema; every text is put on one line,
+  stripped of invisible, reordering and hiding characters, and cut to a
+  fixed length. Ids, states and codes must match a narrow pattern.
+- **Links go to your Conductor only.** A link from Conductor is used only
+  when it leads to this machine on the configured port, without a user name
+  or password, and it is then rebuilt on the configured address. Anything
+  else is replaced by Conductor's fixed page for that object.
+- **Swarm files are read with care.** An agent can write in Conductor's
+  folder, so a swarm file must itself be a plain file, not a link (on
+  Windows this is checked just before it is opened, so the folders above
+  it are not checked), is read up to 1 MiB within 2 seconds, and is never
+  written. Nothing
+  under Conductor's folder is ever written or scanned for clones.
+- **Session marks are checked.** The hook copies Conductor's marks from a
+  session's environment only when the mission id and the contract are both
+  set, and each value must match its pattern. Nothing else from the
+  environment travels with them.
+- **Send a team starts nothing.** It opens Conductor's form for a new
+  mission, filled in with repo-pulse's own fixed words and a short ref, and
+  never a folder's path. It is never offered for a secret, and the MCP
+  tools never hand it out.
+- **The demo's stand-in** is a small server on `127.0.0.1` that answers
+  only `GET`, only requests whose `Host` is its own address, with its own
+  random token and invented data. Its pages cannot be framed.
+
 ### Telegram: outbound only
 
 Off unless you turn it on.
@@ -204,7 +270,9 @@ Off unless you turn it on.
 - **A message leaves your machine**, so it says less than the page. A
   private repository is counted and not named, unless you set
   `telegram.name_private`. A secret is only ever "a secret in uncommitted
-  work". Nothing from a file, a comment or a session is ever in a message.
+  work". What Conductor waits for is only ever its kind: never a mission's
+  name, its project or a title. The reason you set a project aside is never
+  sent. Nothing from a file, a comment or a session is ever in a message.
 
 ### Your shell profile and your startup
 
@@ -216,9 +284,10 @@ Off unless you turn it on.
 
 ### Nothing else leaves the machine
 
-repo-pulse talks to `api.github.com`, and to `api.telegram.org` if you
-turned that on. There is no telemetry, no update check, no crash report,
-and no font, script or picture from another host.
+repo-pulse talks to `api.github.com`, to `api.telegram.org` if you
+turned that on, and to Conductor on this machine if you set its address.
+There is no telemetry, no update check, no crash report, and no font,
+script or picture from another host.
 
 ## What it does not protect against
 
@@ -241,6 +310,11 @@ Being honest about the limits is part of the model.
 - **The programs it starts.** `git`, `gh` and `preflight` are run from your
   `PATH`, or from the path you configured. If one of those is replaced by
   something hostile, repo-pulse runs that.
+- **A program at Conductor's address.** Whatever listens at the address in
+  `conductor.url` gets the read token and can pretend to be Conductor: it
+  can make up missions and choose which of its own pages the links open.
+  Set the address to the port your Conductor really uses. The token opens
+  Conductor's reads only, and links can never leave that address.
 - **Its dependencies.** They are few and pinned in the lockfile, but a
   problem in one of them is a problem here.
 
@@ -249,6 +323,9 @@ Being honest about the limits is part of the model.
 - The tests include the checks on `Host`, `Origin` and `Sec-Fetch-Site`,
   the headers, the refusal of mutations and of git commands that write, and
   that the token does not appear in errors or in anything stored.
+- Conductor's client is tested against the stand-in: that it sends only
+  `GET`, follows no redirect, stops at the size and time limits, keeps no
+  error message, and reads a broken, cyclic or oversized answer calmly.
 - The end-to-end tests check that the page asks no other host for
   anything.
 - Fixtures and pictures are invented. A rule of the project is that no real

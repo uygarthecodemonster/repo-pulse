@@ -21,12 +21,13 @@ invented data. They follow your light or dark theme.
 
 - **What needs me?** Review requests, failing checks, conflicts, comments
   nobody answered, work that exists only on this machine, an agent that
-  stopped to ask, a secret about to be committed. Most urgent first, each
+  stopped to ask, an approval a team of agents waits for, a secret about to
+  be committed, a project you left quiet for weeks. Most urgent first, each
   with its next step as a button.
-- **What is moving?** Agents at work, CI runs in flight, pull requests
-  waiting on other people.
-- **What got done?** This week's merges, reviews and cleared problems, and
-  twelve weeks of your commits as a river.
+- **What is moving?** Agents and teams of agents at work, CI runs in
+  flight, pull requests waiting on other people.
+- **What got done?** This week's merges, reviews, finished missions and
+  cleared problems, and twelve weeks of your commits as a river.
 
 The first sentence of the page is those three counts, so the answer is there
 before you read anything else.
@@ -187,6 +188,37 @@ Three optional additions, each one command:
 
 All of it is in [docs/claude-code.md](docs/claude-code.md).
 
+## With Conductor
+
+Conductor is a separate program that starts and runs teams of agents on
+your projects. When you give repo-pulse its address, this page is where
+you watch them, and Conductor is where you act:
+
+- **What a team waits for** is at the top of the page: approvals and
+  questions, grouped by mission, each with "Answer in Conductor". A mission
+  that failed, stalled, is ready to review or is held at its budget is a
+  need too.
+- **Running missions** are in Moving, with agents done, spend against the
+  limit and the time since their last progress. Finished missions are in
+  Done.
+- **Each team is a tree** in the Agents view: the lead, its specialists and
+  their workers, each with its state, time and spend, and the team's
+  budgets.
+- **Send a team** opens Conductor's form for a new mission, filled in for a
+  project that went quiet or a mission that stalled. It starts nothing.
+
+repo-pulse only reads Conductor's status API, with `GET` and a read token
+from the environment or the credential store, and only at the address you
+set on this machine. It shows ids, names, states, numbers and times, never
+a prompt, a question, a report or other output of an agent. When Conductor
+is not running, the page says so in one place and keeps the last known
+teams. Everything is in [docs/conductor.md](docs/conductor.md).
+
+A project of yours where you have done nothing for three weeks is raised
+gently, whether or not you use Conductor. When that is on purpose, set it
+aside with a reason and a date: it stops asking, and its tile is dimmed
+until then.
+
 ## With git-preflight
 
 [git-preflight](https://github.com/uygarthecodemonster/git-preflight) is a separate tool, by the same author, that checks changes
@@ -235,7 +267,7 @@ The full threat model is in [SECURITY.md](SECURITY.md). The short version:
 - **Read-only.** repo-pulse never writes to GitHub: the client refuses
   anything that is not a `GET` or a GraphQL query. It never changes a
   repository on disk: it runs `git` from a short list of commands that only
-  read.
+  read. It sends Conductor nothing but a `GET`.
 - **Nothing leaves your machine**, except the requests to `api.github.com`
   and, if you turn it on, the messages to your own Telegram bot. There is
   no telemetry and no account.
@@ -318,10 +350,10 @@ The default `scan.roots` are `~/projects`, `~/code`, `~/src`, `~/dev`,
 
 `conductor.url` has to be an address on this machine (`127.0.0.1`,
 `localhost` or `[::1]`) with its port and nothing after it. Until it is set,
-Conductor is not read. `conductor.home` may not hold a scan root, since
-nothing in it is scanned. A `local:` folder in `neglect.projects` is a full
-path or starts with `~`, like the other folders, and each project is listed
-once.
+Conductor is not read. `conductor.home` must not hold a scan root, since
+nothing in it is scanned: the configuration is refused if it does. A
+`local:` folder in `neglect.projects` is a full path or starts with `~`,
+like the other folders, and each project is listed once.
 
 There is no setting for a token, on purpose. A configuration file that holds
 one is refused.
@@ -329,6 +361,7 @@ one is refused.
 | Environment variable                                    | What it does                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------- |
 | `GITHUB_TOKEN`                                          | Used when `gh auth token` gives no token                      |
+| `REPO_PULSE_CONDUCTOR_TOKEN`                            | Conductor's read token, instead of the credential store       |
 | `REPO_PULSE_CONFIG`                                     | The configuration file to read                                |
 | `REPO_PULSE_DATA_DIR`                                   | Where the cache is kept                                       |
 | `REPO_PULSE_PORT`                                       | The port, over the one in the file                            |
@@ -338,9 +371,10 @@ one is refused.
 
 The cache is one SQLite file: `%LOCALAPPDATA%\repo-pulse\repo-pulse.db` on
 Windows, `~/.local/share/repo-pulse/repo-pulse.db` elsewhere. Deleting it
-loses nothing that GitHub and your clones do not have, except what you
-snoozed or dismissed and the history that is kept only here (when problems
-were cleared, and agent sessions older than Claude Code keeps them).
+loses nothing that GitHub, Conductor and your clones do not have, except
+what you snoozed, dismissed or set aside, and the history that is kept only
+here (when problems were cleared, agent sessions older than Claude Code
+keeps them, and missions older than Conductor lists them).
 
 ## Questions
 
@@ -389,8 +423,9 @@ of the page shows what was last fetched, with how old it is.
 
 ### Which coding agents does it know?
 
-Claude Code today. The page's vocabulary for agents (working, waiting,
-done, failed) is not tied to one product.
+Claude Code today, alone or in teams that Conductor runs. The page's
+vocabulary for agents (working, waiting, done, failed) is not tied to one
+product.
 
 ### Why is there no streak counter?
 

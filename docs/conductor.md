@@ -1,0 +1,506 @@
+# Conductor: watching your teams of agents
+
+Conductor is a separate program that starts and runs teams of coding agents
+on your projects. repo-pulse can be the one place where you watch them:
+what a team waits for, which teams are at work, which finished, and how
+each team is built.
+
+**repo-pulse watches, Conductor acts.** repo-pulse only reads what
+Conductor says about itself and links to Conductor's own pages. You answer,
+approve, start and stop in Conductor. This is the promise repo-pulse already
+makes about GitHub.
+
+It is off until you give it Conductor's address. Without one nothing is
+read from Conductor, but sessions it marked are still grouped as teams in
+the Agents view, from hook events only. The two programs agree on a small
+contract, version 1. Conductor's side of it is in Conductor's
+repository, in `docs/command-center/INTEGRATION.md`. This page is
+repo-pulse's side.
+
+## What it does, and what it never does
+
+- **It only reads.** Every request to Conductor is a `GET` to its status
+  API, under `/api/status/v1`. No button, command, MCP tool or Telegram
+  message answers, approves, starts, stops or changes anything in
+  Conductor. Every action on the page is a link into Conductor.
+- **It keeps no content.** It keeps only ids, names, states, numbers,
+  times, links and titles that Conductor builds from fixed wording. It never
+  keeps a prompt, a goal, a question's wording, a report or output.
+  Conductor does not send them, and repo-pulse would not keep them if it
+  did.
+- **Every text is cleaned.** A name or title from Conductor is put on one
+  line. Characters that are invisible, that turn text around or that hide
+  text are taken out, and the text is cut to a fixed length (120 characters
+  for a name, 300 for a title, 80 for anything else). Ids, states and codes
+  must match a narrow pattern, or they are not used.
+- **It never writes under Conductor's home folder, and never scans it.** An
+  agent's worktree is not one of your projects, so it is not counted as a
+  clone. The swarm files there are read, never written.
+- **Mission names stay on this machine.** Telegram only ever says what kind
+  of thing Conductor waits for ("Conductor is waiting for you"). It never
+  names the mission, its project or what it asks. Desktop notifications
+  leave Conductor out altogether.
+- **It is calm when Conductor is away.** Conductor not running is a normal
+  state. It is said in one place, and everything else works.
+
+## Turn it on
+
+In `config.toml`:
+
+```toml
+[conductor]
+url = "http://127.0.0.1:3000"
+```
+
+and restart repo-pulse. Use the port your Conductor listens on.
+
+- `url` must be an address on this machine (`127.0.0.1`, `localhost` or
+  `[::1]`), over `http` or `https`, with its port written out and nothing
+  after it: no path, no query and no user name. Anything else is an error
+  when the configuration is read. There is no default address, on purpose:
+  the read token goes to this address, and many other programs listen on
+  port 3000.
+- `home` is Conductor's folder. It defaults to `~/.conductor`, or to
+  `CONDUCTOR_HOME` when that is set. repo-pulse reads the teams' swarm files
+  there, and knows a session as a team's by the folder under it that the
+  session works in. It never scans the folder for clones, so `home` must
+  not hold one of your `scan.roots`: the configuration is refused if it
+  does.
+
+The Settings page shows how it stands, where the read token comes from, and
+when Conductor was last read.
+
+## The read token
+
+Conductor can ask for a read token. That token opens its status reads and
+nothing else. repo-pulse looks for it in two places, in this order:
+
+1. The environment variable `REPO_PULSE_CONDUCTOR_TOKEN`.
+2. The credential store of your system, under the service `repo-pulse` and
+   the account `conductor-token`.
+
+Each of these commands asks for the token, so it does not end up in the
+history of your shell. Each one replaces a token that is already stored.
+The Settings page offers the same command when a token is missing.
+
+**Windows** (Credential Manager):
+
+```powershell
+cmdkey /generic:repo-pulse:conductor-token /user:repo-pulse /pass
+```
+
+**macOS** (Keychain):
+
+```sh
+security add-generic-password -U -s repo-pulse -a conductor-token -w
+```
+
+**Linux** (Secret Service, with `secret-tool` from libsecret):
+
+```sh
+secret-tool store --label="repo-pulse Conductor token" service repo-pulse account conductor-token
+```
+
+What happens to it:
+
+- **Never from the configuration file.** A file that holds a token is
+  refused, and the value is not repeated in the error.
+- **Only printable characters, no spaces, at most 512.** Anything else is
+  treated as no token, because a header cannot carry it.
+- **Kept in memory only.** It is never written to the disk, the cache, a
+  log, an error message or the page, and never put in an address. The
+  Settings page shows only where it came from.
+- **Sent to one place.** It goes in the header `Authorization: Bearer
+  <token>`, only to the address in `conductor.url`. A redirect is treated as
+  an error, so the token cannot be led anywhere else.
+- **Kept out of the programs repo-pulse starts in your clones.** `git` and
+  `preflight` run without `REPO_PULSE_CONDUCTOR_TOKEN` in their
+  environment.
+- **Read once, then kept.** While there is none, both places are looked at
+  again every 10 minutes. If Conductor refuses it, it is dropped and looked
+  for again, at most every 10 minutes. A token that you add or fix takes
+  effect without a restart.
+
+A Conductor that asks for no token is read without one.
+
+## Where it shows
+
+Nothing gets a new page or a new colour. Each thing goes where work of its
+kind already goes.
+
+| From Conductor                                       | Where                    | How                                                                                                       |
+| ---------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Approvals and questions waiting for you              | Needs you, **now**       | One card per mission: "3 approvals and 1 question waiting in Payments retry". "Answer in Conductor"       |
+| A mission that failed                                | Needs you, soon          | The reason in words, and how many parts were left undone. "Open result"                                   |
+| A mission ready to review                            | Needs you, soon          | "9 files changed, +340 −52, checks passed". "Review result"                                               |
+| A mission held at its budget                         | Needs you, soon          | Each budget that is used up: "Spend $10.00 of $10.00 (estimated)". "Open mission"                         |
+| A running mission that has stalled                   | Needs you, soon          | "No progress for 25 min". "Open mission", and "Send a team" to take over                                  |
+| A running mission                                    | Moving                   | Agents done of total, spend against its limit, time since its last progress. "Show team" goes to its tree |
+| A mission paused in Conductor, or everything on hold | Moving, last             | "Paused in Conductor", "Everything is on hold in Conductor", or "Conductor's kill switch was used"        |
+| A mission completed and accepted or merged           | Done this week           | A row and a brick of its own in the week's picture, and in the weekly review                              |
+| A team and its agents                                | Agents, under "Teams"    | An outline, with budgets, state words and a link to each agent                                            |
+| Live agents in a project                             | The fleet                | Counted in the tile's words and its tooltip                                                               |
+
+- **Your turn comes from Conductor's attention list, and nothing else.** An
+  agent asks its lead first, so an agent's own state never makes a need. A
+  mission that failed last month and was dealt with in Conductor is history,
+  not something to do. A stalled mission is the one exception: the contract
+  has no attention item for it.
+- **One need per mission.** A mission with several reasons shows the first
+  of: waiting, failed, held at its budget, ready to review, stalled. A
+  mission that needs you is not also in Moving.
+- **Grouped approvals link to the oldest one.** The contract has no link to
+  a list of one mission's items, and repo-pulse does not build one.
+- **An approval past its time is gone.** Conductor has already denied it,
+  so it is never shown.
+- **Nothing is stalled while everything is on hold.** When Conductor holds
+  every team, or its kill switch was used, each open mission shows as
+  paused instead.
+- **Done counts a mission and its pull request apart.** A mission whose
+  result was merged is one thing done. A pull request of yours that it
+  merged, if there is one, is counted as a merge of its own: they are two
+  things, in two places.
+- **Failure reasons** are shown in words: `lead_failed` "Its lead failed",
+  `budget_cap` "It ran out of budget", `recalled` "It was recalled",
+  `killed` "It was stopped with the kill switch". A code repo-pulse does not
+  know yet is shown as "Reason: <code>".
+
+## How it stands, in one place
+
+When Conductor cannot be read, a muted line beside the sync time says so,
+and the Settings page has the whole story. Nothing turns red, and no other
+place shows an error about Conductor.
+
+| State              | Beside the sync time                     | What it means                                                         |
+| ------------------ | ---------------------------------------- | --------------------------------------------------------------------- |
+| Off                | nothing                                  | `conductor.url` is not set                                            |
+| Connecting         | nothing (the tooltip says it)            | Conductor has not been read yet at this address                       |
+| Connected          | nothing (the tooltip gives the age)      | Read well                                                             |
+| Not connected      | "Conductor not connected"                | Nothing answers at the address. Normal while Conductor is not running |
+| No status API yet  | "Conductor has no status API yet"        | Something answered, but `meta` was not found                          |
+| Needs a read token | "Conductor needs a read token"           | Conductor asked for a token and none was found                        |
+| Refused the token  | "Conductor refused the read token"       | Conductor did not accept the token that was sent                      |
+| Different contract | "Conductor speaks a different contract"  | It speaks another version. Nothing more is read until both agree      |
+| Not understood     | "Conductor's answer was not understood"  | An answer that is not one of Conductor's, or a redirect               |
+
+On a mismatch, Settings names both versions: "repo-pulse speaks contract 1;
+this Conductor speaks 2." It also says when sessions marked with another
+contract were left out.
+
+## Live, and last known
+
+What Conductor said is **live** while it is connected and was read well in
+the last two minutes. Only live data raises a need or puts a mission in
+Moving. An approval that was read ten minutes ago may have been answered
+since.
+
+When it is not live, what was read is kept and shown with its age:
+
+- Needs you and Moving show nothing of Conductor.
+- The Agents view keeps the last known teams, each with where it came from
+  and when ("Last known, from Conductor, 14:02").
+- Done keeps finished missions. That is history.
+- A team's sessions behave as ordinary agent sessions again, so an agent
+  that waits for you is never lost while Conductor is away.
+
+When the last good read is more than a minute old, a need from Conductor
+says when it was read ("As of 14:02").
+
+## Teams
+
+Each team gets a section under "Teams" in the Agents view. The section has
+the mission's state, its project, how many agents are done, its budgets as
+text with a thin bar, where the tree came from, and a link to the mission.
+Under it is the team as an outline: each agent with its state, its name,
+how long it ran, its spend and "Open agent".
+
+The tree comes from the first of these that exists:
+
+1. **Conductor's status API**, while it can be read ("From Conductor, 8 s
+   ago").
+2. **The swarm file** Conductor leaves at
+   `<home>/missions/<mission>/swarm.json`, read only while Conductor is not
+   connected ("Last known, from the swarm file, 14:02").
+3. **The sessions' marks**, from the hook or from the folder a session
+   works in ("From hook events").
+
+A swarm file can be written by an agent, so it is read with care:
+
+- only when the file itself is a plain file, not a link (on Windows this
+  is checked just before it is opened)
+- at most 1 MiB, and given up after 2 seconds
+- at most 12 files on one round
+- only for open missions in the cache, or missions named by a session's
+  marks in the last 7 days
+
+If a swarm file is older than the newest hook event of its team, its agents
+show as "Unknown": the file cannot say what they do now.
+
+| Conductor's state                     | Shown as                                                          |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `working`                             | Working                                                           |
+| named by an item that waits for you   | Waiting for you                                                   |
+| `failed`, and named by such an item   | Failed                                                            |
+| `failed`, and not named               | Failed, without colour                                            |
+| `approval`, `stuck`, `review`         | Waiting on its team, unless an item names it                      |
+| `blocked`, `waiting`                  | Waiting on its team                                               |
+| `queued`                              | Queued                                                            |
+| `held`, `capped`                      | Paused                                                            |
+| `done`                                | Done                                                              |
+| `stopped`                             | Stopped                                                           |
+| anything else                         | Unknown                                                           |
+
+- An agent that waits on its team, is queued, is paused or is unknown is
+  drawn without colour. Only Conductor's attention list makes an agent
+  "Waiting for you", or "Failed" in the colour of a failure. An agent is
+  drawn at work only while Conductor is live. A budget bar stays neutral
+  and turns amber only while the mission is held at its budget.
+- A tree is drawn safely whatever it says. An agent whose parent is missing,
+  or whose chain of parents makes a loop, is drawn at the top. A team shows
+  at most 200 agents and three levels of indent.
+- Teams are shown while their mission is open, for 24 hours after it ended,
+  and for 7 days after one of its sessions was last seen. At most 20 teams
+  are shown, with at most 60 sessions each.
+- While Conductor is live, a team's sessions belong to the team. They are
+  listed with it, and left out of Needs you, Moving, the Agents lists and
+  the MCP tools. What waits there is Conductor's to say.
+- While Conductor is connected, a line above the teams gives its own
+  budgets and how much of each usage window is used: "Conductor: today
+  $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at
+  16:00".
+
+### How a session is known to be a team's
+
+Conductor marks every session it starts. repo-pulse reads the marks in two
+ways.
+
+- **The hook** (`repo-pulse claude install-hooks`) copies
+  `CONDUCTOR_CONTRACT`, `CONDUCTOR_MISSION_ID`, `CONDUCTOR_AGENT_ID`, `CONDUCTOR_PARENT_ID`,
+  `CONDUCTOR_DEPTH`, `CONDUCTOR_AGENT_NAME` and `CONDUCTOR_PROJECT` from the
+  session's environment onto each event. It does so only when the mission id
+  and the contract are both set. Another program sets `CONDUCTOR_PORT` in
+  its own workspaces, so that variable alone means nothing. Each value must
+  match its pattern, or it is left out. The latest valid marks win.
+- **The folder.** A session that works under
+  `<home>/worktrees/<project>/<mission>/<agent>` belongs to that mission,
+  even when no hook marked it. Only the path is looked at.
+
+A session whose marks name another contract, or one the hook could not
+read, is counted once and left out. It is not grouped by its folder either:
+neither side guesses. A marked session counts for its project wherever a
+session does: for agent hours, for activity and for the last time you
+worked there.
+
+## Send a team
+
+"Send a team" opens Conductor's form for a new mission with the project and
+a task filled in. **It starts nothing.** You choose and confirm in
+Conductor, or close the page.
+
+```
+http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Pick+up+harbor-api+again%3A+it+has+been+quiet+for+5+weeks.&source=repo-pulse&ref=n3f9c2a1b7d4e605
+```
+
+- `repo` is the repository's `owner/name`, spelled as GitHub spells it.
+- `task` is in repo-pulse's own fixed words, at most 500 characters:
+  "Pick up <name> again: it has been quiet for 5 weeks.", "Take over from
+  the stalled mission <name>." or "Work on <name>.".
+- `source` is always `repo-pulse`.
+- `ref` is `n` and 15 hex digits made from the need's id, because an id can
+  hold a folder's path. `GET /api/v1/needs/<ref>` gives that need back with
+  its full id, so Conductor can check where the link came from.
+
+It is offered on a project gone quiet (its first action), on a stalled
+mission (under more) and in the header of a repository's page. It is
+offered only while `conductor.url` is set, and only for a repository on
+GitHub that the cache knows and that is not archived. It is never offered
+for a secret or for a folder that is not on GitHub, and the MCP tools never
+hand out its link.
+
+## Gone quiet, and set aside
+
+These two work with or without Conductor.
+
+**A project gone quiet** is raised, at the lowest urgency, when your own
+work there stopped long enough ago: 21 days by default
+(`neglect.quiet_days`), or the number of days set for that project in
+`neglect.projects`. 0 turns it off.
+
+- **Your own work only**: your commits, your agent sessions placed in the
+  project, Conductor's missions there, and your own pull requests. A push to
+  GitHub does not count, because bots and other people push too.
+- A local clone's checked-out commit counts only when the clone has no
+  remote, or when that commit is not on the remote yet. A pull would move it
+  otherwise. So a clone of a GitLab or Bitbucket repository counts only
+  through its sessions.
+- A pull request of yours is dated by when it last changed. A reviewer's
+  comment changes it too, so it starts a new quiet spell. That is a choice:
+  a pull request that others work on is not a project you left.
+- A project is watched when you worked there in the last year, or when it
+  is named in `neglect.projects`. Archived repositories and forks of someone
+  else's are never raised. Neither is a clone of a repository the cache does
+  not know, unless it is named. A project with no known work of yours is
+  not raised.
+- It is raised once per quiet spell. The title grows ("quiet for 3 weeks",
+  then "4 weeks") under the same id. A dismiss holds until you work there
+  again.
+- It says what you left open: your open pull requests, unpushed commits,
+  uncommitted work, and Conductor's unfinished missions there while
+  Conductor is live.
+- Its first action is "Send a team" when that is offered, else "Open in
+  editor", else "Open on GitHub". It never sends a Telegram alert: the
+  digest only counts it.
+
+**Setting a project aside** is you saying "not now". A need has "Set
+aside this project…" under more, and a repository's page has "Set aside…".
+You give a reason (up to 200 characters), a last day, and whether the break
+ends early when you work on the project again.
+
+- It is kept in repo-pulse's cache only (`project_pauses`), and changes
+  nothing on GitHub, in Conductor or in your clones. It takes effect at
+  once, and the message that confirms it offers Undo. "Resume project"
+  ends it.
+- The last day is a day on the calendar of this machine, from today up to
+  366 days ahead. The break holds until that day is over.
+- "End early" counts only what you start after you set it aside: a mission
+  by when it was started, and a pull request by when it was opened. A team
+  already at work, or a reviewer's comment, does not end your break.
+- While it lasts, the project's tile is dimmed with a pause mark, its health
+  does not count it as quiet, and it is never raised as gone quiet. Its
+  needs are put away, except those that must not wait: a secret, an agent
+  waiting, Conductor waiting, and a mission held at its budget. Needs that
+  are put away this way are not counted as hidden or logged as cleared.
+- The reason is your own words. It is shown on the page and served by
+  repo-pulse's own local API (in `needs` and the overview), never sent to
+  Telegram and never given to the MCP tools.
+- Breaks that ended are removed by the hourly statistics task. That task
+  runs only when GitHub can be reached.
+
+## How often, and how much
+
+- The `conductor` task runs every 15 seconds while `conductor.url` is set.
+  A round reads `meta`, then `attention`, then `missions`, then the trees of
+  up to 4 open missions, those read longest ago first.
+- Each address is asked for at most every 5 seconds (`meta`, `attention`)
+  or every 15 seconds (the rest), as contract §5.5 asks. A read that would
+  come too soon reuses what was read, so "Sync now" cannot go faster. A `429`
+  is treated the same way.
+- The last answer's `ETag` is sent back, so an unchanged answer costs
+  almost nothing.
+- A read gives up after 3 seconds and after 1 MiB, whatever the answer says
+  about its length.
+- At most 500 missions, 200 attention items, 200 agents per tree and 20
+  usage sources are kept from one answer.
+- Missions are kept for 400 days after they ended, as the history of what
+  was done. An unfinished mission Conductor no longer lists is kept for 30
+  days after it was last read, and at most 5,000 are kept. The `conductor` task does
+  this cleaning itself, once a day, so it works without GitHub.
+- When the address changes, everything read from the old one is forgotten.
+
+## What repo-pulse reads, in detail
+
+The contract names the reads and their fields. Where it leaves room,
+repo-pulse reads leniently and sticks to these assumptions:
+
+- **The envelope must be right.** Every answer must carry the integer
+  `contract` and, for a list, a valid `generatedAt` and the list. Otherwise
+  the answer is not understood. A `contract` other than 1 is a mismatch.
+- **The list's name.** `missions` or `items` for missions, `items` or
+  `attention` for the attention list, `agents` or `items` for a tree. One
+  mission by its id, when it is read, may come under `mission` or as the
+  answer itself.
+- **`meta`'s field names are not fixed by the contract.** It must say
+  `"name": "conductor"` and its `contract`; `generatedAt` may be missing.
+  The rest is read under the names Conductor is likely to use: `onHold` or
+  `held`, `killSwitch` or `killed`, `budgets` with the known keys `spendUsd`,
+  `tokens`, `minutes`, `agents` and `liveAgents`, `usage` entries with
+  `name` or `source`, `usedShare` or `share` (from 0 to 1, or a percent;
+  a value of 1 or less is taken as a share, so 0.5% would read as 50%),
+  and `resetsAt`, and `attention` or `waiting` for the count.
+- **The global spend is taken as per day.** The line in the Agents view says
+  "today".
+- **Each item is read on its own.** An item that is not right is skipped and
+  counted, never logged. An item with an id that came before is skipped
+  too: the first one stays.
+- **What is new is kept, not refused** (contract §6). An attention kind
+  repo-pulse does not know is kept as "other", which asks something of you.
+  A mission state it does not know is "Unknown", shown and never in Moving.
+  An agent state it does not know is "Unknown". A result outcome it does not
+  know is left empty. A failure reason it does not know is kept and shown
+  as its code.
+- **Links.** A link from Conductor is used when it leads to this machine on
+  the configured port, over `http` or `https`, with no user name. It is then
+  rebuilt on the configured address. A link to Conductor's front page leads
+  to no object, so it does not count. An object without a usable link gets
+  its fixed page from contract §5.3 (`/attention/<id>`, `/missions/<id>`,
+  `/missions/<id>/agents/<agent>`, `/missions/<id>/result`). So every item
+  has a link, and it always goes to the Conductor you named.
+- **The token** is sent as `Authorization: Bearer <token>`. The contract
+  says "in the `Authorization` header" without a scheme.
+- **`/queues` and one mission by id** are not read yet.
+
+## What Conductor can read from repo-pulse
+
+repo-pulse serves its own read-only API on `127.0.0.1`, under `/api/v1`:
+`meta`, `repos`, `needs` and `needs/<id>`. The contract's section 2 lists
+the fields Conductor would use there. Some of them differ from what
+repo-pulse serves:
+
+- `meta` has `name`, `version`, `contract` and `lastSyncAt`, as asked.
+- `repos` answers `{ "repos": [...] }`, each with `id` (`owner/name`, or
+  `local:` and a folder), `ci.state`, `needs`, `openPullRequests`,
+  `openIssues`, `local` and `lastActivityAt`. It has no `repo`, `path`,
+  `defaultBranch` or `stalePrs`.
+- A need has `id`, `kind`, `urgency`, `repo`, `title`, `evidence`, `risk`,
+  `since`, `primary` and `more`. It has no `severity`, `reason`, `ref`,
+  `ageMin` or `url`. The link is the `target` of `primary`.
+- `needs` also lists the `mission-*` kinds. Those are Conductor's own items,
+  and Conductor should leave them out.
+- `needs` leaves out what a project set aside puts away. `needs/<id>`
+  always finds a need, set aside or not.
+- `needs` also has `aside`: the projects set aside, each with `repo`,
+  `name`, `until`, `endsOnActivity` and `reason`, which is the user's own
+  words.
+- A need's `repo` is lower-cased, while a Send a team link carries GitHub's
+  own spelling. Match `owner/name` without regard to case.
+
+## Settled here, and still to settle
+
+Of contract §9, this settles:
+
+- **§9.1 (partly)**: the port is repo-pulse's `port` (4242 by default), the
+  base path is `/api/v1`, and the field names are as above. Matching
+  `owner/name` ignores case.
+- **§9.3 (partly)**: `GET /api/v1/needs/<ref>` finds one item by the ref
+  that a link carries. The page has no address of its own for one item
+  yet.
+- **§9.4**: repo-pulse relies on the hook events `SessionStart`, `Stop`,
+  `PostToolUse` for shell commands, and `Notification`.
+- **§9.6**: repo-pulse shows no prompt, goal, question, report or output
+  of an agent. It links to Conductor for that. Agents' short names, which
+  a lead chooses, are shown cleaned and cut to 120 characters.
+- **§9.7**: the polling limits suit repo-pulse. It reads every 15 seconds,
+  and per address no faster than §5.5 allows.
+- **The read token** comes from the environment or the credential store,
+  never typed into repo-pulse.
+
+Still to settle with Conductor:
+
+- the field-name gap above (§9.1)
+- whether `repos` reports the local path (§9.2)
+- a page address for one item, for Conductor's link back (§9.3)
+- the prefix of the environment variables, once Conductor's name is
+  decided (§9.5)
+- `meta`'s field names, the Bearer scheme, and whether the global spend in
+  `meta` is per day
+- the words for agent states: Conductor's draft says "Your turn",
+  "Finished" and "Uncertain" where repo-pulse says "Waiting for you",
+  "Done" and "Unknown"
+
+## Try it without Conductor
+
+`repo-pulse demo` runs a stand-in Conductor on this machine, on the port
+after the demo's (or a free one when that is taken), with invented teams and its own token. It answers the
+status reads the way Conductor does, and it shows a plain page, "Stand-in
+for Conductor", at each address that a link goes to. The demo never reads
+your own Conductor, whatever your configuration says.
