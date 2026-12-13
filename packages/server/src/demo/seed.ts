@@ -9,7 +9,9 @@ import type {
   PullRequest,
   Repository,
 } from '@repo-pulse/shared';
-import { localDay, mondayOf, systemTimeZone } from '../data/calendar.js';
+import { writeConfigView } from '../config/view.js';
+import { addDays, localDay, mondayOf, systemTimeZone } from '../data/calendar.js';
+import { setPause } from '../db/project-pauses.js';
 import { LAST_SYNC_KEY, writeSyncState } from '../db/sync-state.js';
 import { saveClone } from '../git/clone-store.js';
 import { saveRuns } from '../github/ci-runs.js';
@@ -19,6 +21,7 @@ import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork, type WorkItem } from '../github/work-store.js';
 import { seedDemoAgents } from './agents.js';
+import { demoConfigView, seedDemoConductor } from './conductor.js';
 import { seedDemoFindings } from './findings.js';
 
 /*
@@ -55,6 +58,11 @@ interface DemoRepo {
   fork?: string;
   /** Days since the last push. */
   quiet: number;
+  /**
+   * Days since the user's own last commit, where the year's random work
+   * should not decide it: one is made that day, and none comes after it.
+   */
+  lastCommit?: number;
   /** How much of the year's work happens here, from 0 to 1. */
   weight: number;
   prs?: number;
@@ -167,6 +175,8 @@ const REPOS: DemoRepo[] = [
     description: 'The machines at home, declared',
     private: true,
     quiet: 12,
+    // The one project that went quiet: a bot still pushes, but the user's own work stopped five weeks ago.
+    lastCommit: 35,
     weight: 0.15,
   },
   {
@@ -196,6 +206,7 @@ const REPOS: DemoRepo[] = [
     description: 'Puzzles, one a day',
     private: true,
     quiet: 3,
+    lastCommit: 3,
     weight: 0.06,
   },
   {
@@ -205,6 +216,7 @@ const REPOS: DemoRepo[] = [
     stars: 23,
     forks: 1,
     quiet: 4,
+    lastCommit: 4,
     weight: 0.05,
   },
   {
@@ -220,8 +232,21 @@ const REPOS: DemoRepo[] = [
 const PEOPLE = ['imani-o', 'kasper-lund', 'yuki-tan', 'dev-priya'];
 const github = (path: string) => `https://github.com/${path}`;
 
-/** Fills an empty cache with the demo's world, as it stands at `now`. */
-export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone()): void {
+/** The project the demo has set aside. Its own work stopped weeks ago, as for one that went quiet. */
+export const DEMO_ASIDE = 'tidewater/infra';
+
+/**
+ * Fills an empty cache with the demo's world, as it stands at `now`. With
+ * `conductorUrl`, the address of the demo's stand-in, it holds Conductor's
+ * missions as a first read of the stand-in would leave them; without, the
+ * demo has no Conductor.
+ */
+export function seedDemo(
+  db: DatabaseSync,
+  now: Date,
+  timeZone = systemTimeZone(),
+  conductorUrl: string | null = null,
+): void {
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const synced = now.toISOString();
 
@@ -237,6 +262,8 @@ export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone(
 
   writeSyncState(db, VIEWER_KEY, DEMO_VIEWER, now);
   writeSyncState(db, LAST_SYNC_KEY, synced, now);
+  // The demo's own settings, never the user's: its stand-in Conductor, if any, and neglect as it is by default.
+  writeConfigView(db, demoConfigView(conductorUrl), now);
 
   replaceRepos(
     db,
@@ -436,7 +463,7 @@ export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone(
     }),
     pr('rowan-vale/paper-trail', 12, 'Export the trail as CSV', {
       createdAt: ago(40 * DAY),
-      updatedAt: ago(21 * DAY),
+      updatedAt: ago(16 * DAY),
     }),
     issue('rowan-vale/dotfiles', 9, 'Prompt is slow in large repositories', {
       lastComment: comment(
@@ -676,9 +703,39 @@ export function seedDemo(db: DatabaseSync, now: Date, timeZone = systemTimeZone(
   ] as const) {
     for (let index = 0; index < count; index++) commit(repo, Date.parse(thisWeek(next())));
   }
-  const made = commits.filter((entry) => Date.parse(entry.at) <= now.getTime());
+  // The last commits that are not left to chance, made without the random source so the rest stays as it is.
+  const last = new Map<string, number>();
+  for (const repo of REPOS) {
+    if (repo.lastCommit === undefined) continue;
+    const at = now.getTime() - repo.lastCommit * DAY - 5 * HOUR;
+    last.set(repo.id, at);
+    commits.push({
+      repo: repo.id,
+      oid: `1a57c0de${commits.length.toString(16).padStart(6, '0')}`,
+      at: new Date(at).toISOString(),
+      additions: 18,
+      deletions: 6,
+    });
+  }
+  const made = commits.filter((entry) => {
+    const at = Date.parse(entry.at);
+    return at <= now.getTime() && at <= (last.get(entry.repo) ?? at);
+  });
   saveCommits(db, made);
   seedDemoAgents(db, now, made);
+  if (conductorUrl !== null) seedDemoConductor(db, now, conductorUrl);
+
+  // Set aside until after the freeze, whatever happens there meanwhile.
+  setPause(
+    db,
+    {
+      repo: DEMO_ASIDE,
+      reason: 'Waiting for the API freeze',
+      until: addDays(localDay(now, timeZone), 10),
+      endsOnActivity: false,
+    },
+    now,
+  );
 
   /* ---- The feed: what happened lately ---- */
   let eventId = 1;

@@ -20,7 +20,8 @@ const TOKEN = /^[\x21-\x7E]{1,512}$/;
 /** Conductor's read token and where it was found. Held in memory only. */
 export interface ConductorToken {
   token: Secret;
-  from: SecretFrom;
+  /** The environment or the credential store; `demo` for the one the demo makes for its stand-in. */
+  from: SecretFrom | 'demo';
 }
 
 /**

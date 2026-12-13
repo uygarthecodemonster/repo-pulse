@@ -201,8 +201,10 @@ describe('startServer', () => {
 
   it('shows the demo without reading the disk or asking for a token', async () => {
     const dataDir = path.join(repos.root, 'never-created');
+    let standIn: string;
     const server = await startServer({
-      config: config(),
+      // The user's own Conductor is never the demo's.
+      config: { ...config(), conductor: { url: 'http://127.0.0.1:1', home: '' } },
       dataDir,
       version: '1',
       port: 0,
@@ -216,15 +218,27 @@ describe('startServer', () => {
 
       const overview = JSON.parse((await get(server, '/api/v1/overview')).body) as Overview;
       expect(overview.needs.length).toBeGreaterThan(5);
+      expect(overview.needs.map((need) => need.kind)).toContain('mission-waiting');
       expect(overview.fleet.map((tile) => tile.name)).toContain('harbor-web');
       expect(existsSync(dataDir)).toBe(false);
 
+      // Its own stand-in Conductor, whatever the configuration says, read with a token of its own.
       const settings = JSON.parse((await get(server, '/api/v1/settings')).body) as Settings;
       expect(settings).toMatchObject({ token: 'demo', dataDir: null, file: null, version: '1' });
-      expect([status.conductor, settings.conductor.state]).toEqual([null, 'off']);
+      expect(status.conductor?.state).toBe('connected');
+      expect(settings.conductor).toMatchObject({ state: 'connected', tokenFrom: 'demo' });
+      standIn = settings.conductor.url ?? '';
+      expect(new URL(standIn).hostname).toBe('127.0.0.1');
+      expect((await fetch(`${standIn}/missions/m-4c1e`)).status).toBe(200);
+      // Settings lists the Conductor the demo reads, not the user's it ignores.
+      expect(settings.settings.find((setting) => setting.key === 'conductor.url')?.value).toBe(
+        standIn,
+      );
     } finally {
       await server.close();
     }
+    // It stops with the demo.
+    await expect(fetch(`${standIn}/missions/m-4c1e`)).rejects.toThrow();
   });
 
   it('serves the built page from the folder it is given', async () => {

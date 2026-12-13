@@ -13,10 +13,12 @@ import { seedDemo } from './seed.js';
 // Thursday afternoon, and the first minutes of a Monday: the demo has to hold up on both.
 const THURSDAY = new Date('2026-03-12T15:00:00.000Z');
 const MONDAY = new Date('2026-03-09T00:20:00.000Z');
+/** Where the demo's stand-in Conductor would be. Nothing listens there: the seed only names it. */
+const STAND_IN = 'http://127.0.0.1:4400';
 
 function demo(now: Date) {
   const db = openDatabase(':memory:');
-  seedDemo(db, now, 'UTC');
+  seedDemo(db, now, 'UTC', STAND_IN);
   trackNeeds({ db, bus: new Bus(), now: () => now });
   return db;
 }
@@ -29,23 +31,29 @@ const count = <T>(items: readonly T[], key: (item: T) => string) =>
 describe('seedDemo', () => {
   it('shows every state of work, with a few things that cannot wait', () => {
     const overview = loadOverview(demo(THURSDAY), { now: THURSDAY, timeZone: 'UTC' });
-    expect(count(overview.needs, (need) => need.urgency)).toEqual({ now: 4, soon: 8, later: 7 });
+    expect(count(overview.needs, (need) => need.urgency)).toEqual({ now: 5, soon: 12, later: 3 });
     expect(count(overview.needs, (need) => need.kind)).toEqual({
       secret: 1,
       'agent-waiting': 1,
+      'mission-waiting': 1,
       'review-requested': 3,
       'checks-failing': 1,
       conflict: 1,
       'changes-requested': 1,
       'unanswered-comment': 2,
+      'mission-failed': 1,
+      'mission-stalled': 1,
+      'mission-review': 1,
+      'mission-capped': 1,
       unpushed: 1,
       uncommitted: 1,
       'ci-failing': 1,
       'stale-pr': 1,
-      // The demo's own commits in these stopped weeks ago.
-      'project-quiet': 5,
+      // One project the user stopped working on; the one set aside is not raised.
+      'project-quiet': 1,
     });
     expect(count(overview.moving, (item) => item.kind)).toEqual({
+      'mission-running': 1,
       'agent-working': 1,
       'ci-running': 1,
       'ready-to-merge': 1,
@@ -59,6 +67,7 @@ describe('seedDemo', () => {
       resolved: 2,
       released: 1,
       closed: 1,
+      mission: 1,
     });
     expect(overview.moving.find((item) => item.kind === 'ci-running')?.progress).toBeCloseTo(
       0.5,
@@ -68,9 +77,65 @@ describe('seedDemo', () => {
       now: 4,
       moving: 1,
       asleep: 1,
+      aside: 1,
     });
     expect(overview.fleet).toHaveLength(16);
     expect(overview.week.reduce((sum, day) => sum + day.commits, 0)).toBeGreaterThan(30);
+  });
+
+  it('has one project gone quiet, with a team to send from the stand-in, and one set aside', () => {
+    const overview = loadOverview(demo(THURSDAY), { now: THURSDAY, timeZone: 'UTC' });
+    const quiet = overview.needs.filter((need) => need.kind === 'project-quiet');
+    expect(quiet.map((need) => [need.repo, need.title])).toEqual([
+      ['rowan-vale/homelab', 'homelab has been quiet for 5 weeks'],
+    ]);
+    expect(quiet[0]?.primary).toMatchObject({ label: 'Send a team' });
+    expect(new URL(quiet[0]?.primary.target ?? '').origin).toBe(STAND_IN);
+    expect(
+      overview.needs.find((need) => need.kind === 'mission-stalled')?.more.map((a) => a.label),
+    ).toContain('Send a team');
+
+    expect(overview.aside).toEqual([
+      {
+        repo: 'tidewater/infra',
+        name: 'infra',
+        reason: 'Waiting for the API freeze',
+        until: '2026-03-22',
+        endsOnActivity: false,
+      },
+    ]);
+    expect(overview.needs.some((need) => need.repo === 'tidewater/infra')).toBe(false);
+    expect(overview.fleet.find((tile) => tile.name === 'infra')?.state).toBe('aside');
+  });
+
+  it('has a Conductor at work, read as the stand-in would answer, and no Conductor without one', () => {
+    const agents = loadAgents(demo(THURSDAY), THURSDAY, 'UTC');
+    expect(agents.swarms.map((swarm) => [swarm.name, swarm.live, swarm.sessions.length])).toEqual([
+      ['Payments retry', true, 6],
+      ['Search index', true, 5],
+      ['Timezone fixes', true, 0],
+      ['Docs pass', true, 0],
+      ['Fixture cleanup', true, 0],
+    ]);
+    // The teams' sessions are theirs, and none of them is the one the demo keeps at work.
+    const teams = new Set(agents.swarms.flatMap((swarm) => swarm.sessions.map((one) => one.id)));
+    expect(agents.sessions.some((session) => teams.has(session.id))).toBe(false);
+    for (const swarm of agents.swarms) {
+      for (const session of swarm.sessions) {
+        expect(session.state).not.toBe('working');
+        expect(session.repo).toBe(swarm.repo);
+      }
+    }
+
+    const none = openDatabase(':memory:');
+    seedDemo(none, THURSDAY, 'UTC');
+    const off = loadOverview(none, { now: THURSDAY, timeZone: 'UTC' });
+    expect(off.needs.some((need) => need.kind.startsWith('mission-'))).toBe(false);
+    expect(loadAgents(none, THURSDAY, 'UTC').swarms).toEqual([]);
+    // Without its stand-in, the quiet project is offered a way back that is not Conductor's.
+    expect(off.needs.find((need) => need.kind === 'project-quiet')?.primary.label).not.toBe(
+      'Send a team',
+    );
   });
 
   it('keeps everything done inside the week, even minutes after it began', () => {

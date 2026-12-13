@@ -11,10 +11,14 @@ interface Need {
 /** What a project set aside still shows, as the server has it. */
 const KEPT = ['secret', 'agent-waiting', 'mission-waiting', 'mission-capped'];
 
-/** A project of the demo with something that needs the user and that a break hides. */
+/** A project of the demo with something that needs the user and that a break hides, never the one it set aside. */
 async function someProject(request: APIRequestContext) {
-  const { needs } = (await (await request.get('/api/v1/needs')).json()) as { needs: Need[] };
-  const need = needs.find((entry) => !KEPT.includes(entry.kind));
+  const { needs, aside } = (await (await request.get('/api/v1/needs')).json()) as {
+    needs: Need[];
+    aside: { repo: string }[];
+  };
+  const held = new Set(aside.map((entry) => entry.repo));
+  const need = needs.find((entry) => !KEPT.includes(entry.kind) && !held.has(entry.repo));
   if (need === undefined) throw new Error('the demo has nothing a break would hide');
   const hidden = needs.filter((entry) => entry.repo === need.repo && !KEPT.includes(entry.kind));
   return { need, hidden, name: need.repo.split('/').pop() ?? need.repo };
@@ -65,11 +69,13 @@ test('a project is set aside from one of its needs, and taken up again', async (
       .getByRole('button', { name: new RegExp(`^${name} ?, set aside until \\d+ \\w+$`) }),
   ).toBeVisible();
 
-  await lane.getByRole('button', { name: '1 project is set aside' }).click();
-  await expect(lane.getByText('Waiting for the API freeze')).toBeVisible();
+  // The demo has one project set aside of its own, for the same reason.
+  await lane.getByRole('button', { name: '2 projects are set aside' }).click();
+  await expect(lane.getByText('Waiting for the API freeze')).toHaveCount(2);
   await lane.getByRole('button', { name: `Resume project ${name}` }).click();
   await expect(lane.getByText(need.title, { exact: true })).toBeVisible();
-  await expect(lane.getByRole('button', { name: /set aside$/ })).toHaveCount(0);
+  await expect(lane.getByRole('button', { name: `Resume project ${name}` })).toHaveCount(0);
+  await expect(lane.getByRole('button', { name: '1 project is set aside' })).toBeVisible();
   setAside = null;
 });
 

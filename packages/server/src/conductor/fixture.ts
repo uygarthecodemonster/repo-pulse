@@ -13,6 +13,16 @@ const DAY = 24 * 60 * MINUTE;
 
 type Fields = Record<string, unknown>;
 
+/**
+ * The Claude Code session an agent of one of the two teams at work runs
+ * in. The demo seeds these sessions too, so the ids are made from the
+ * agent's and the mission's, the same on every run, in a session's shape.
+ */
+export function demoSessionId(mission: string, agentId: string): string {
+  const hex = (id: string) => id.slice(2);
+  return `d${hex(agentId)}5e5-${hex(mission)}-4a7b-8c9d-0e1f2a3b${hex(agentId)}`;
+}
+
 /** One agent of a tree, as Conductor sends it. */
 function agent(
   mission: string,
@@ -288,6 +298,15 @@ export function fakeConductorState(now: Date): FakeConductorState {
       }),
     ],
   };
+
+  // The two teams at work run in sessions the demo has as well; an agent still queued has none yet.
+  for (const mission of [payments, search]) {
+    trees[mission] = (trees[mission] ?? []).map((one) =>
+      one['state'] === 'queued'
+        ? one
+        : { ...one, sessionId: demoSessionId(mission, String(one['id'])) },
+    );
+  }
 
   const attention: Fields[] = [
     {

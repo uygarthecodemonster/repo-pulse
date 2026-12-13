@@ -313,12 +313,14 @@ describe('the morning digest', () => {
     expect(sent).toHaveLength(1);
     const lines = sent[0]?.split('\n') ?? [];
     expect(lines[0]).toBe('repo-pulse · Monday 9 March');
-    expect(lines[2]).toBe('18 things need you, 4 of them now.');
+    expect(lines[2]).toBe('15 things need you, 4 of them now.');
     expect(lines).toContain("Can't wait");
     expect(lines).toContain('Unpushed work at risk');
     // The projects gone quiet are only counted, and none is named.
-    expect(lines.at(-1)).toMatch(/, 4 projects gone quiet\.$/);
+    expect(lines.at(-1)).toMatch(/, 1 project gone quiet\.$/);
     expect(sent[0]).not.toMatch(/has been quiet|ledger-lite|dotfiles/);
+    // The project the demo set aside is left out, and its reason never sent.
+    expect(sent[0]).not.toMatch(/infra|set aside|Waiting for the API freeze/);
     // The demo's private repositories are counted and never named.
     expect(sent[0]).toContain('a private repository');
     expect(sent[0]).not.toMatch(/harbor-api|homelab|backup_password|all\.yml/);
@@ -344,8 +346,8 @@ describe('the morning digest', () => {
     );
     await tick();
     expect(sent).toHaveLength(1);
-    // Two of the demo's 18, one of them urgent, are harbor-web's.
-    expect(sent[0]?.split('\n')[2]).toBe('16 things need you, 3 of them now.');
+    // Two of the demo's 15, one of them urgent, are harbor-web's.
+    expect(sent[0]?.split('\n')[2]).toBe('13 things need you, 3 of them now.');
     expect(sent[0]).not.toContain(reason);
     expect(sent[0]).not.toContain('harbor-web');
   });

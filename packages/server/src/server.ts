@@ -5,9 +5,17 @@ import { fileURLToPath } from 'node:url';
 import type { Config, EffectiveConfig, LiveEvent } from '@repo-pulse/shared';
 import { conductorSyncStatus, readConductorStatus } from './conductor/status.js';
 import { listSettings } from './config/settings.js';
-import { configView, offView, writeConfigView } from './config/view.js';
+import { configView, writeConfigView } from './config/view.js';
+import { systemTimeZone } from './data/calendar.js';
 import { trackNeeds } from './data/track-needs.js';
 import { keepDemoAgentWorking } from './demo/agents.js';
+import {
+  demoConfigView,
+  demoSettings,
+  standInPort,
+  startDemoConductor,
+  type DemoConductor,
+} from './demo/conductor.js';
 import { seedDemo } from './demo/seed.js';
 import { databaseFile, openDatabase } from './db/open.js';
 import { LAST_SYNC_KEY, readSyncState, writeSyncState } from './db/sync-state.js';
@@ -52,16 +60,18 @@ export interface Server extends RunningServer {
 }
 
 /**
- * The demo has nothing to fetch. Its one task keeps "last synced" fresh, as a
- * quiet sync would, and keeps the demo's working agent at work.
+ * The demo has nothing to fetch from GitHub. Its one task keeps "last
+ * synced" fresh, as a quiet sync would, keeps the demo's working agent at
+ * work, and reads its stand-in Conductor as the Conductor task would.
  */
-const demoTask = (db: DatabaseSync): SyncTask => ({
+const demoTask = (db: DatabaseSync, conductor: DemoConductor): SyncTask => ({
   name: 'demo',
   intervalMs: 30_000,
   github: true,
   run: () => {
-    keepDemoAgentWorking(db, new Date());
-    return Promise.resolve([]);
+    const now = new Date();
+    keepDemoAgentWorking(db, now);
+    return conductor.sync(now);
   },
 });
 
@@ -94,16 +104,28 @@ export async function startServer({
   const inMemory = demo || dataDir === ':memory:';
   if (!inMemory) mkdirSync(dataDir, { recursive: true });
   const db = openDatabase(inMemory ? ':memory:' : databaseFile(dataDir));
-  if (demo) seedDemo(db, new Date());
-  // For the readers of the cache that do not load the configuration. The demo never uses the user's own.
-  const view = demo ? offView() : configView(config);
-  writeConfigView(db, view, new Date());
+  // The demo never reads the user's own Conductor: it has a stand-in of its own, beside it.
+  let standIn: DemoConductor | null = null;
+  if (demo) {
+    const startedAt = new Date();
+    try {
+      standIn = await startDemoConductor({ db, port: standInPort(port), startedAt });
+      seedDemo(db, startedAt, systemTimeZone(), standIn.url);
+    } catch (error) {
+      await standIn?.close();
+      db.close();
+      throw error;
+    }
+  }
+  // For the readers of the cache that do not load the configuration. The demo's seed left its own.
+  const view = standIn === null ? configView(config) : demoConfigView(standIn.url);
+  if (standIn === null) writeConfigView(db, view, new Date());
 
   const bus = new Bus<LiveEvent>();
   const lastSyncAt = readSyncState(db, LAST_SYNC_KEY);
   const scheduler = new Scheduler({
-    tasks: demo
-      ? [demoTask(db)]
+    tasks: standIn
+      ? [demoTask(db, standIn)]
       : createSyncTasks({ db, config, session, ...(conductor && { conductor }) }),
     bus,
     budgets: () => session.budgets(),
@@ -133,7 +155,11 @@ export async function startServer({
         onAgentEvent: () => void scheduler.runSoon('agents'),
         conductorHome: view.conductor.home,
         settings: () => ({
-          settings: listSettings(config, loadedFrom?.sources),
+          // The demo lists the Conductor and neglect it uses, not the user's it ignores.
+          settings:
+            standIn === null
+              ? listSettings(config, loadedFrom?.sources)
+              : demoSettings(config, view, loadedFrom?.sources),
           file: loadedFrom?.file ?? null,
           // Only where the token was found. The token itself stays inside the session.
           token: demo ? 'demo' : (session.source() ?? 'none'),
@@ -150,6 +176,7 @@ export async function startServer({
       }),
     );
   } catch (error) {
+    await standIn?.close();
     db.close();
     throw error;
   }
@@ -176,6 +203,7 @@ export async function startServer({
       watcher?.close();
       stopTracking();
       await running.close();
+      await standIn?.close();
       // A sync that is still running finishes against a closed cache and fails quietly.
       db.close();
     },

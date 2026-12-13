@@ -38,7 +38,7 @@ export interface FakeConductorOptions {
   state?: FakeConductorState;
   /** The contract it says it speaks. */
   contract?: number;
-  /** The port to listen on. When it is taken, or not given, the system picks a free one. */
+  /** The port to listen on. When it is taken or refused, or not given, the system picks a free one. */
   port?: number;
   mode?: FakeMode;
   /** How long a slow answer takes. */
@@ -75,6 +75,11 @@ export const EMPTY_CONDUCTOR: FakeConductorState = {
 
 const HOST = '127.0.0.1';
 const REQUESTS_KEPT = 100;
+/**
+ * Why a port it was asked to try may be refused, and another taken: in use,
+ * or, on Windows, inside a range the system keeps for itself.
+ */
+const PORT_REFUSED = new Set(['EADDRINUSE', 'EACCES']);
 const ID = '[A-Za-z0-9_-]{1,64}';
 const API = new RegExp(
   `^${STATUS_BASE}/(meta|missions|attention|queues|missions/(${ID})|missions/(${ID})/tree)$`,
@@ -320,7 +325,7 @@ export async function startFakeConductor({
   try {
     actual = await listening(port);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || port === 0) throw error;
+    if (!PORT_REFUSED.has((error as NodeJS.ErrnoException).code ?? '') || port === 0) throw error;
     actual = await listening(0);
   }
   host = `${HOST}:${String(actual)}`;

@@ -11,6 +11,7 @@ import { emptyTally } from '../claude/tally.js';
 import { fakeIo, type FakeIo } from '../cli/cli.test-support.js';
 import { attentionItem, mission, seedConductor } from '../conductor/conductor.test-support.js';
 import { repo } from '../data/data.test-support.js';
+import { loadAgents } from '../data/load-agents.js';
 import { databaseFile, openDatabase } from '../db/open.js';
 import { setPause } from '../db/project-pauses.js';
 import { seedDemo } from '../demo/seed.js';
@@ -141,9 +142,9 @@ describe('the MCP server', () => {
   it('needs_you lists what waits for the user, a secret first, with a next step and a link each', async () => {
     const client = await connect();
     const { data, text } = await call(client, 'needs_you');
-    expect(data).toMatchObject({ as_of: expect.any(String) as string, total: 19, now: 5 });
+    expect(data).toMatchObject({ as_of: expect.any(String) as string, total: 16, now: 5 });
     const needs = list(data['needs']);
-    expect(needs).toHaveLength(19);
+    expect(needs).toHaveLength(16);
     // What preflight found comes before an agent that waits, and names no value.
     expect(needs[0]).toMatchObject({
       urgency: 'now',
@@ -170,7 +171,7 @@ describe('the MCP server', () => {
 
     const few = await call(client, 'needs_you', { limit: 2 });
     expect(list(few.data['needs'])).toHaveLength(2);
-    expect(few.data['total']).toBe(19);
+    expect(few.data['total']).toBe(16);
 
     const here = await call(client, 'needs_you', { repo: cloned.split('/')[1] });
     expect(list(here.data['needs']).every((need) => need['repo'] === cloned)).toBe(true);
@@ -248,7 +249,9 @@ describe('the MCP server', () => {
     ];
     for (const { isError, text } of answers) {
       expect(isError).toBe(false);
+      // Nor why the demo's own project was set aside.
       expect(text).not.toContain(reason);
+      expect(text).not.toContain('Waiting for the API freeze');
       expect(text).not.toMatch(/set aside/i);
     }
     paused.close();
@@ -470,6 +473,24 @@ describe('the MCP server', () => {
     });
   });
 
+  it('agent_activity leaves out the sessions of a team at work, which the page shows as the team', async () => {
+    const teams = openDatabase(':memory:');
+    try {
+      seedDemo(teams, NOW, 'UTC', 'http://127.0.0.1:4400');
+      const ids = loadAgents(teams, NOW, 'UTC').swarms.flatMap((swarm) =>
+        swarm.sessions.map((session) => session.id),
+      );
+      expect(ids).toHaveLength(11);
+      const client = await connect({ open: () => ({ db: teams, close: () => undefined }) });
+      const { data } = await call(client, 'agent_activity');
+      const resumes = list(data['sessions']).map((session) => session['resume']);
+      expect(resumes.length).toBeGreaterThan(0);
+      for (const id of ids) expect(resumes).not.toContain(`claude --resume ${id}`);
+    } finally {
+      teams.close();
+    }
+  });
+
   it('weekly_summary adds the week up', async () => {
     const client = await connect();
     const { data } = await call(client, 'weekly_summary');
@@ -477,7 +498,7 @@ describe('the MCP server', () => {
       week_starts: '2026-03-02',
       commits: expect.any(Number) as number,
       pull_requests_merged: expect.any(Number) as number,
-      still_needs_you: 19,
+      still_needs_you: 16,
       agent_hours: expect.any(Number) as number,
     });
     expect(list(data['by_day'])).toHaveLength(7);
@@ -595,7 +616,7 @@ describe('repo-pulse mcp', () => {
     await client.connect(clientSide);
 
     const needs = await call(client, 'needs_you', { limit: 1 });
-    expect(needs.data).toMatchObject({ total: 18, dashboard: 'http://127.0.0.1:5151/' });
+    expect(needs.data).toMatchObject({ total: 15, dashboard: 'http://127.0.0.1:5151/' });
     // The cache is opened for each call and closed again, so the file is free in between.
     expect((await call(client, 'unpushed_work')).data['total']).toBe(2);
 

@@ -1,8 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Commit } from '@repo-pulse/shared';
+import { CONDUCTOR_CONTRACT, type Commit, type TreeAgent } from '@repo-pulse/shared';
 import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally, type LastEntry, type Span, type Tally } from '../claude/tally.js';
+import { takeMarks } from '../conductor/marks.js';
 
 /*
  * The demo's coding agents. Like the rest of the demo they are invented:
@@ -42,6 +43,8 @@ function random(seed: number): () => number {
 interface DemoSession {
   id: string;
   folder: string;
+  /** The folder it works in, when it is not the clone's own. */
+  cwd?: string;
   branch: string;
   spans: { from: number; to: number }[];
   commits?: number[];
@@ -52,7 +55,7 @@ interface DemoSession {
 /** What a session of this length would have called and used. */
 function tallyOf(session: DemoSession, next: () => number): Tally {
   const iso = (time: number) => new Date(time).toISOString();
-  const cwd = folderOf(session.folder);
+  const cwd = session.cwd ?? folderOf(session.folder);
   const minutes = session.spans.reduce((sum, span) => sum + (span.to - span.from), 0) / MINUTE;
   const calls = (share: number) => Math.round(minutes * share * (0.7 + next() * 0.6));
   const tools = Object.fromEntries(
@@ -201,4 +204,82 @@ export function seedDemoAgents(db: DatabaseSync, now: Date, commits: readonly Co
 /** Says, as a hook would, that the demo's working session did something just now. */
 export function keepDemoAgentWorking(db: DatabaseSync, now: Date): void {
   saveAgentEvent(db, { event: 'active', session: WORKING, cwd: folderOf('notes-engine') }, now);
+}
+
+/** One of the stand-in Conductor's teams, as the demo seeds the sessions of its agents. */
+export interface DemoTeam {
+  mission: string;
+  /** The project, `owner/name`, as Conductor names it. */
+  project: string;
+  agents: readonly TreeAgent[];
+}
+
+/** The last word of a session that ended in an agent's state. */
+function lastOf(state: string): LastEntry {
+  if (state === 'done') return 'end-turn';
+  return ['waiting', 'approval', 'stuck'].includes(state) ? 'tool-use' : 'tool-result';
+}
+
+/**
+ * Adds a session for each agent of the stand-in's teams that names one, in
+ * the agent's worktree, marked as the hook marks Conductor's sessions. Each
+ * was last heard of before the window in which a session counts as at work,
+ * so the demo's own working and waiting sessions stay the ones at work.
+ */
+export function seedDemoTeamSessions(
+  db: DatabaseSync,
+  now: Date,
+  teams: readonly DemoTeam[],
+): void {
+  // A random source of their own, so the other sessions are the same with or without them.
+  const next = random(20261213);
+  const at = now.getTime();
+  for (const { mission, project, agents } of teams) {
+    const slug = project.split('/').at(-1) ?? project;
+    for (const agent of agents) {
+      if (agent.sessionId === null || agent.startedAt === null) continue;
+      const from = Date.parse(agent.startedAt);
+      const end = agent.endedAt === null ? at : Date.parse(agent.endedAt);
+      const to = Math.min(end, at - 4 * MINUTE);
+      if (to - from < MINUTE) continue;
+      const cwd = `/home/rowan/.conductor/worktrees/${slug}/${mission}/${agent.name}`;
+      const session: DemoSession = {
+        id: agent.sessionId,
+        folder: slug,
+        cwd,
+        branch: `conductor/${mission}/${agent.name}`,
+        spans: [{ from, to }],
+        last: lastOf(agent.state),
+        turns: 1 + Math.floor(next() * 4),
+      };
+      saveSession(db, {
+        file: `/home/rowan/.claude/projects/${cwd.replaceAll(/[/.]/g, '-')}/${session.id}.jsonl`,
+        id: session.id,
+        size: 1,
+        modifiedMs: to,
+        readTo: 1,
+        withTitles: false,
+        tally: tallyOf(session, next),
+      });
+      takeMarks(
+        db,
+        {
+          event: 'active',
+          session: session.id,
+          cwd,
+          conductor: {
+            contract: CONDUCTOR_CONTRACT,
+            mission,
+            agent: agent.id,
+            parent: agent.parent,
+            depth: agent.depth,
+            name: agent.name,
+            project,
+          },
+        },
+        '',
+        new Date(to),
+      );
+    }
+  }
 }
