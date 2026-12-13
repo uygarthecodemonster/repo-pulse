@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { childEnvironment } from './environment.js';
 
 export type GitFailure = 'not-installed' | 'timeout' | 'failed';
 
@@ -84,14 +85,14 @@ function run(args: readonly string[], { cwd, timeoutMs = 10_000, program = 'git'
         maxBuffer: 32 * 1024 * 1024,
         windowsHide: true,
         encoding: 'utf8',
-        env: {
-          ...process.env,
+        // Without repo-pulse's tokens: a clone's hooks and config may name a program to run.
+        env: childEnvironment({
           GIT_OPTIONAL_LOCKS: '0',
           // Never wait for a password or a passphrase: there is nobody to type one.
           GIT_TERMINAL_PROMPT: '0',
           // Messages in one language, so the few that are read can be recognised.
           LC_ALL: 'C',
-        },
+        }),
       },
       (error, stdout, stderr) => {
         if (error === null) {

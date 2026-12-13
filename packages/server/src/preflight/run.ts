@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { childEnvironment } from '../git/environment.js';
 import { parseReport, type ParsedReport } from './report.js';
 
 /** What came of running a program: how it ended and what it printed, or why it did not run. */
@@ -32,13 +33,13 @@ export const execProgram: Exec = (program, args, { cwd, timeoutMs }) =>
         maxBuffer: 16 * 1024 * 1024,
         windowsHide: true,
         encoding: 'utf8',
-        env: {
-          ...process.env,
+        // Without repo-pulse's tokens, as for git: preflight reads a clone and needs none.
+        env: childEnvironment({
           // preflight runs git: it must not rewrite the index or wait for a password either.
           GIT_OPTIONAL_LOCKS: '0',
           GIT_TERMINAL_PROMPT: '0',
           NO_COLOR: '1',
-        },
+        }),
       },
       (error, stdout) => {
         if (error === null) resolve({ code: 0, stdout });

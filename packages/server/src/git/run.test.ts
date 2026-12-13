@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FAKE_TOKEN, printEnvironment, type SeenEnvironment } from './environment.test-support.js';
 import { GitError, isReadOnly, runGit, runUnchecked } from './run.js';
 import { TempRepos } from './temp-repo.test-support.js';
 
@@ -97,6 +98,50 @@ describe('runGit', () => {
       (e: unknown) => e,
     );
     expect((error as GitError).failure).toBe('not-installed');
+  });
+
+  describe('the environment', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('holds no token, and the settings that keep git quiet', async () => {
+      const secrets = {
+        GITHUB_TOKEN: FAKE_TOKEN,
+        GH_TOKEN: FAKE_TOKEN,
+        REPO_PULSE_TELEGRAM_TOKEN: FAKE_TOKEN,
+        REPO_PULSE_TELEGRAM_CHAT: '1234',
+        REPO_PULSE_CONDUCTOR_TOKEN: FAKE_TOKEN,
+      };
+      for (const [name, value] of Object.entries(secrets)) vi.stubEnv(name, value);
+      vi.stubEnv('REPO_PULSE_DATA_DIR', 'kept');
+      const printed = await runUnchecked(
+        [
+          '-e',
+          printEnvironment([
+            'REPO_PULSE_DATA_DIR',
+            'GIT_OPTIONAL_LOCKS',
+            'GIT_TERMINAL_PROMPT',
+            'LC_ALL',
+          ]),
+        ],
+        {
+          cwd: repo,
+          program: process.execPath,
+        },
+      );
+      const seen = JSON.parse(printed) as SeenEnvironment;
+      expect(seen.leaked).toBe(false);
+      // Named here, not by isSecretVariable, so the check does not trust the code it checks.
+      const names = seen.names.map((name) => name.toUpperCase());
+      for (const name of Object.keys(secrets)) expect(names, name).not.toContain(name);
+      expect(seen.picked).toEqual({
+        REPO_PULSE_DATA_DIR: 'kept',
+        GIT_OPTIONAL_LOCKS: '0',
+        GIT_TERMINAL_PROMPT: '0',
+        LC_ALL: 'C',
+      });
+    });
   });
 
   it('stops a command that takes too long', async () => {

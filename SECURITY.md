@@ -137,6 +137,13 @@ route is not covered by repo-pulse's tests the way the `gh` one is.
 - `preflight` is run by repo-pulse the same way: `preflight check --all
 --format json`, which reads. The matched text of a finding (which may be
   the secret itself) is never stored: only the rule, the file and the line.
+- `git` and `preflight` get your environment without the GitHub tokens
+  and without repo-pulse's own credentials: no `GITHUB_TOKEN`, `GH_TOKEN`
+  or their enterprise forms, and none of repo-pulse's variables that name
+  a token, a chat, a secret, a password or a credential. A clone's hooks
+  and config can name a program to run, and an agent may have written
+  them; reading needs no credential, so repo-pulse hands none on. Other
+  variables of your shell are passed on as they are.
 
 ### The cache holds as little as it can
 

@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  FAKE_TOKEN,
+  printEnvironment,
+  type SeenEnvironment,
+} from '../git/environment.test-support.js';
 import { CLEAN_REPORT, sampleReport } from './preflight.test-support.js';
 import { checkClone, detect, execProgram, type Exec, type Ran } from './run.js';
 
@@ -97,6 +102,35 @@ describe('execProgram', () => {
       { timeoutMs: 10_000, cwd: process.cwd() },
     );
     expect(ran).toEqual({ code: 0, stdout: `00${process.cwd()}\n` });
+  });
+
+  describe('the environment', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('holds no token: preflight reads a clone and needs none', async () => {
+      const secrets = [
+        'GITHUB_TOKEN',
+        'GH_ENTERPRISE_TOKEN',
+        'REPO_PULSE_TELEGRAM_TOKEN',
+        'REPO_PULSE_CONDUCTOR_TOKEN',
+      ];
+      for (const name of secrets) vi.stubEnv(name, FAKE_TOKEN);
+      vi.stubEnv('REPO_PULSE_CONFIG', 'kept');
+      const ran = await execProgram(
+        node,
+        ['-e', printEnvironment(['REPO_PULSE_CONFIG', 'NO_COLOR'])],
+        { timeoutMs: 10_000 },
+      );
+      if (typeof ran === 'string') throw new Error(`node did not run: ${ran}`);
+      const seen = JSON.parse(ran.stdout) as SeenEnvironment;
+      expect(seen.leaked).toBe(false);
+      // Named here, not by isSecretVariable, so the check does not trust the code it checks.
+      const names = seen.names.map((name) => name.toUpperCase());
+      for (const name of secrets) expect(names, name).not.toContain(name);
+      expect(seen.picked).toEqual({ REPO_PULSE_CONFIG: 'kept', NO_COLOR: '1' });
+    });
   });
 
   it('says so when the program is not there, or takes too long', async () => {
