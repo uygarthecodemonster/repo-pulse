@@ -12,6 +12,7 @@ import {
   listAttention,
   listCompletedMissions,
   listMissions,
+  listMissionTimes,
   listTrees,
   markGone,
   MISSIONS_MAX,
@@ -195,6 +196,44 @@ describe('listCompletedMissions', () => {
     expect(listCompletedMissions(db, at(-2 * DAY)).map(({ id }) => id)).toEqual([
       'merged-late',
       'at-the-moment',
+    ]);
+  });
+});
+
+describe('listMissionTimes', () => {
+  it("reads each mission's repository and times, gone ones too, and no progress from data it cannot read", () => {
+    const db = openDatabase(':memory:');
+    saveMissions(db, [
+      mission('m-1', { lastProgressAt: at(-30 * 60_000) }),
+      mission('m-2', {
+        repo: 'rowan-vale/atlas-cli',
+        startedAt: at(-2 * DAY),
+        endedAt: at(-DAY),
+        state: 'completed',
+      }),
+      mission('m-3', { repo: 'fernhill-labs/notes-engine', startedAt: at(-3 * DAY) }),
+    ]);
+    markGone(db, new Set(['m-1', 'm-2']));
+    db.prepare("UPDATE conductor_missions SET data = 'not json' WHERE id = 'm-3'").run();
+    expect(listMissionTimes(db)).toEqual([
+      {
+        repo: 'tidewater/harbor-api',
+        startedAt: at(-60 * 60_000),
+        endedAt: null,
+        lastProgressAt: at(-30 * 60_000),
+      },
+      {
+        repo: 'rowan-vale/atlas-cli',
+        startedAt: at(-2 * DAY),
+        endedAt: at(-DAY),
+        lastProgressAt: null,
+      },
+      {
+        repo: 'fernhill-labs/notes-engine',
+        startedAt: at(-3 * DAY),
+        endedAt: null,
+        lastProgressAt: null,
+      },
     ]);
   });
 });

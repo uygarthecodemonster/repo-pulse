@@ -40,6 +40,14 @@ export function listCommitTimes(db: DatabaseSync, since: Date): string[] {
     .map((row: Row) => text(row, 'at') ?? '');
 }
 
+/** The time of the latest cached commit in each repository, in no order. */
+export function latestCommits(db: DatabaseSync): Pick<Commit, 'repo' | 'at'>[] {
+  return db
+    .prepare('SELECT repo, MAX(at) AS at FROM commits GROUP BY repo')
+    .all()
+    .map((row: Row) => ({ repo: text(row, 'repo') ?? '', at: text(row, 'at') ?? '' }));
+}
+
 /** Forgets the commits made before a time. */
 export function removeCommitsBefore(db: DatabaseSync, before: Date): void {
   db.prepare('DELETE FROM commits WHERE at < ?').run(before.toISOString());

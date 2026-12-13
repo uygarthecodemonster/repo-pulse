@@ -70,7 +70,7 @@ export function sessionState(
 }
 
 /** A folder in a form two spellings of it share: forward slashes, no slash at the end, and no case on Windows. */
-function folderKey(folder: string): string {
+export function folderKey(folder: string): string {
   const slashed = folder.replaceAll('\\', '/').replace(/\/+$/, '');
   return /^[a-z]:/i.test(slashed) ? slashed.toLowerCase() : slashed;
 }

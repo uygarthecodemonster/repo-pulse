@@ -153,6 +153,30 @@ export function listMissions(db: DatabaseSync): StoredMission[] {
     .flatMap(missionOf);
 }
 
+/** When a mission started, made progress and ended, and in which repository. */
+export type MissionTimes = Pick<Mission, 'repo' | 'startedAt' | 'endedAt' | 'lastProgressAt'>;
+
+/**
+ * The times of every mission in the cache, gone ones too, without the rest
+ * of what was said of them: all that the user's last work in each project
+ * takes, from up to {@link MISSIONS_MAX} missions.
+ */
+export function listMissionTimes(db: DatabaseSync): MissionTimes[] {
+  return db
+    .prepare(
+      `SELECT repo, started_at, ended_at,
+         CASE WHEN json_valid(data) THEN json_extract(data, '$.lastProgressAt') END AS progress_at
+       FROM conductor_missions ORDER BY started_at DESC, id`,
+    )
+    .all()
+    .map((row) => ({
+      repo: text(row, 'repo') ?? '',
+      startedAt: text(row, 'started_at') ?? '',
+      endedAt: text(row, 'ended_at'),
+      lastProgressAt: text(row, 'progress_at'),
+    }));
+}
+
 /** Which missions {@link findMissions} reads: any one of these lets a mission in. */
 export interface MissionQuery {
   ids?: readonly string[];
