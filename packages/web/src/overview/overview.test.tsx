@@ -708,6 +708,10 @@ describe('setting a project aside', () => {
       expect(screen.queryByText('Cache compiled templates between renders')).toBeNull();
     });
     expect(screen.queryByLabelText('Why')).toBeNull();
+    // The need left with its project, and its menu with it: the keyboard is on the lane.
+    await waitFor(() => {
+      expect(document.activeElement?.id).toBe('lane-needs');
+    });
     expect(calls.find((call) => call.url === '/api/v1/projects/set-aside')?.body).toEqual({
       repo: 'fernhill-labs/quillmark',
       reason: 'Waiting for the API freeze',
@@ -800,7 +804,45 @@ describe('setting a project aside', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByLabelText('Why')).toBeNull();
     expect(screen.getByText('Cache compiled templates between renders')).toBeDefined();
+    // The menu item that opened it is gone; the keyboard is back on the button that opened the menu.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'More for Cache compiled templates between renders' }),
+      );
+    });
     expect(calls.some((call) => call.url.startsWith('/api/v1/projects/'))).toBe(false);
+  });
+
+  it('gives the keyboard back to a need a break keeps, after it moved from a row to a card', async () => {
+    const quillmark = { repo: 'fernhill-labs/quillmark' };
+    server({
+      ...FULL,
+      needs: [
+        need('211', { ...quillmark, urgency: 'now', title: 'Cache compiled templates' }),
+        need('key', { ...quillmark, kind: 'secret', title: 'A key about to be committed' }),
+      ],
+    });
+    answerSetAside(new Promise<Response>(() => undefined));
+    page();
+    await loaded();
+    const more = () => screen.getByRole('button', { name: 'More for A key about to be committed' });
+    expect(more().closest('li')?.querySelector('h3')).toBeNull();
+    await userEvent.click(more());
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Set aside this project…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Set aside quillmark' });
+    await userEvent.type(within(dialog).getByLabelText('Why'), 'Waiting for the API freeze');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set aside' }));
+
+    // The only urgent need left, so the secret is now the card, with a menu button of its own.
+    await waitFor(() => {
+      expect(screen.queryByText('Cache compiled templates')).toBeNull();
+    });
+    expect(more().closest('li')?.querySelector('h3')?.textContent).toBe(
+      'A key about to be committed',
+    );
+    await waitFor(() => {
+      expect(document.activeElement).toBe(more());
+    });
   });
 });
 

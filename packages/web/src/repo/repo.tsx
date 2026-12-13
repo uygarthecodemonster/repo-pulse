@@ -111,8 +111,10 @@ function Header({ detail }: { detail: RepoDetail }) {
           {detail.aside === null ? (
             <Button
               icon={Pause}
-              onClick={() => {
-                askSetAside(project);
+              onClick={(event) => {
+                // Set aside or not, the button stays: once set aside, it resumes the project.
+                const button = event.currentTarget;
+                askSetAside(project, () => button);
               }}
             >
               Set aside…

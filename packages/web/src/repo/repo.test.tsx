@@ -148,7 +148,8 @@ describe('a repository’s page', () => {
       </>,
       { at: `/repos/${ID}` },
     );
-    await userEvent.click(await screen.findByRole('button', { name: 'Set aside…' }));
+    const button = await screen.findByRole('button', { name: 'Set aside…' });
+    await userEvent.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'Set aside harbor-api' });
     await userEvent.type(within(dialog).getByLabelText('Why'), 'Waiting for the API freeze');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Set aside' }));
@@ -159,6 +160,10 @@ describe('a repository’s page', () => {
         until: '2026-03-26',
         endsOnActivity: true,
       });
+    });
+    // The keyboard is back on the button, which now takes the project up again.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button);
     });
   });
 

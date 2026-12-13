@@ -6,6 +6,12 @@ export interface DialogProps {
   onClose: () => void;
   /** What the dialog is, for a screen reader. */
   label: string;
+  /**
+   * Runs once it has closed, however it closed, after the browser has given
+   * the focus back to what had it when the dialog opened: the place to put
+   * the focus somewhere better when that has left the page.
+   */
+  afterClose?: () => void;
   className?: string;
   children: ReactNode;
 }
@@ -15,7 +21,7 @@ export interface DialogProps {
  * keyboard inside it, closes on Escape and gives the focus back afterwards.
  * It opens and closes at once: it is opened from the keyboard.
  */
-export function Dialog({ open, onClose, label, className, children }: DialogProps) {
+export function Dialog({ open, onClose, label, afterClose, className, children }: DialogProps) {
   const element = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -32,7 +38,11 @@ export function Dialog({ open, onClose, label, className, children }: DialogProp
       ref={element}
       aria-label={label}
       className={cn('dialog', className)}
-      onClose={onClose}
+      // The browser fires this after it closes, by Escape or by `close()`, and after it gives the focus back.
+      onClose={() => {
+        onClose();
+        afterClose?.();
+      }}
       onClick={(event) => {
         if (event.target === element.current) onClose();
       }}

@@ -1,6 +1,12 @@
 import { ASIDE_REASON_MAX } from '@repo-pulse/shared';
 import { useId, useState } from 'react';
-import { closeSetAside, dayAfter, useAskedAside, type AsideProject } from '../lib/aside';
+import {
+  closeSetAside,
+  dayAfter,
+  giveFocusBack,
+  useAskedAside,
+  type AsideProject,
+} from '../lib/aside';
 import { useAsideActions } from '../lib/queries';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
@@ -107,7 +113,8 @@ function SetAsideForm({ project }: { project: AsideProject }) {
 /**
  * The one dialog that sets a project aside, for whichever need's menu or
  * repository page asked. It is the browser's own dialog: the keyboard
- * stays in it, Escape closes it, and the focus goes back where it was.
+ * stays in it and Escape closes it. Then the focus goes where what asked
+ * says, as the menu item that opened it is gone by then.
  */
 export function SetAsideDialog() {
   const project = useAskedAside();
@@ -115,6 +122,7 @@ export function SetAsideDialog() {
     <Dialog
       open={project !== null}
       onClose={closeSetAside}
+      afterClose={giveFocusBack}
       label={project === null ? 'Set aside' : `Set aside ${project.name}`}
     >
       {project !== null && <SetAsideForm key={project.repo} project={project} />}

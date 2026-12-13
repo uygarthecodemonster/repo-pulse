@@ -33,6 +33,19 @@ const TAG = {
 
 const RISK = { now: 'text-fail-fg', soon: 'text-warn-fg', later: 'text-fg' } as const;
 
+/** The button that opens a need's menu, wherever the need is on the page now, or null once it left. */
+function moreButton(need: NeedItem): HTMLElement | null {
+  const item = [...document.querySelectorAll('[data-need]')].find(
+    (one) => one.getAttribute('data-need') === need.id,
+  );
+  const label = `More for ${need.title}`;
+  return (
+    [...(item?.querySelectorAll('button') ?? [])].find(
+      (button) => button.getAttribute('aria-label') === label,
+    ) ?? null
+  );
+}
+
 /**
  * The other things to do with an item, and the ways to put it away: for a
  * while, until it changes, or with its whole project. Only setting the
@@ -73,7 +86,12 @@ function MoreMenu({ need, asideOffered }: { need: NeedItem; asideOffered: boolea
         <MenuItem
           icon={Pause}
           onSelect={() => {
-            askSetAside({ repo: need.repo, name: shortName(need.repo) });
+            askSetAside(
+              { repo: need.repo, name: shortName(need.repo) },
+              // Set aside, the need leaves with its project, or moves between card and row
+              // when a break keeps it: its menu's button is looked up again, else the lane.
+              () => moreButton(need) ?? document.getElementById('lane-needs'),
+            );
           }}
         >
           Set aside this project…

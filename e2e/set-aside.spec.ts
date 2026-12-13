@@ -79,6 +79,68 @@ test('a project is set aside from one of its needs, and taken up again', async (
   setAside = null;
 });
 
+test("the keyboard goes back to the need's menu button, or to the lane when the need left", async ({
+  page,
+  request,
+}) => {
+  const { need, name } = await someProject(request);
+  await open(page, '/');
+  const lane = page.getByRole('region', { name: 'Need you' });
+  const more = lane.getByRole('button', { name: `More for ${need.title}` });
+  const dialog = page.getByRole('dialog', { name: `Set aside ${name}` });
+  /** Opens the dialog from the need's menu, by the keyboard alone. */
+  const ask = async () => {
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('End');
+    await expect(page.getByRole('menuitem', { name: 'Set aside this project…' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog.getByLabel('Why')).toBeFocused();
+  };
+
+  // The menu item that opened it has gone: the keyboard is back on the menu's button.
+  await ask();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
+
+  // Set aside, the need leaves the list, and the keyboard lands on the lane.
+  await ask();
+  await page.keyboard.type('Waiting for the API freeze');
+  setAside = need.repo;
+  await dialog.getByRole('button', { name: 'Set aside' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(more).toHaveCount(0);
+  await expect(page.locator('#lane-needs')).toBeFocused();
+});
+
+test('on a repository page the keyboard goes back to the button that set it aside', async ({
+  page,
+  request,
+}) => {
+  const { need, name } = await someProject(request);
+  await open(page, `/repos/${need.repo}`);
+  const button = page.getByRole('button', { name: 'Set aside…' });
+  const dialog = page.getByRole('dialog', { name: `Set aside ${name}` });
+
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByLabel('Why')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByLabel('Why')).toBeFocused();
+  await page.keyboard.type('Waiting for the API freeze');
+  setAside = need.repo;
+  await dialog.getByRole('button', { name: 'Set aside' }).click();
+  await expect(dialog).toBeHidden();
+  // The same button now takes the project up again.
+  await expect(page.getByRole('button', { name: 'Resume project' })).toBeFocused();
+});
+
 test('the server refuses a break for a project it does not know, out of range or with no reason', async ({
   request,
 }) => {
