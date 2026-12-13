@@ -1,7 +1,7 @@
 import type { DoneItem, NeedItem, WeekDay } from './overview.js';
 import type { Stats } from './stats.js';
 
-/** One week in three numbers, for comparing a week with the user's own recent weeks. */
+/** One week in four numbers, for comparing a week with the user's own recent weeks. */
 export interface ReviewWeek {
   /** The Monday the week starts on, on the user's calendar. */
   week: string;
@@ -10,6 +10,11 @@ export interface ReviewWeek {
   merged: number;
   /** Hours in which coding agents were active. */
   agentHours: number;
+  /**
+   * Conductor's missions whose result was merged or is ready to review, on
+   * the day the result came: a week of only Conductor's work is no empty week.
+   */
+  missions: number;
 }
 
 /** What the user worked on in one project during the week. */
@@ -19,6 +24,8 @@ export interface ReviewProject {
   commits: number;
   agentHours: number;
   merged: number;
+  /** Conductor's missions for the project that finished with a result to keep. */
+  missions: number;
 }
 
 /** How many weeks back the review can look. Older weeks are no longer whole in the cache. */
@@ -38,8 +45,6 @@ export interface WeeklyReview {
     /** Problems cleared and issues closed. */
     cleared: number;
     released: number;
-    /** Conductor's missions whose result was merged or is ready to review. */
-    missions: number;
   };
   /** The four weeks before this one, oldest first. Only the user's own past is compared. */
   previous: ReviewWeek[];

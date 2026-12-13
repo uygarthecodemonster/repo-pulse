@@ -38,7 +38,9 @@ describe('GET /api/v1/review', () => {
     const review = (await response.json()) as WeeklyReview;
     expect(review).toMatchObject({ week: '2026-03-09', ends: '2026-03-15', weeksBack: 0 });
     expect(review.totals.commits).toBe(1);
-    expect(review.projects).toEqual([{ repo: HARBOR, commits: 1, agentHours: 0, merged: 0 }]);
+    expect(review.projects).toEqual([
+      { repo: HARBOR, commits: 1, agentHours: 0, merged: 0, missions: 0 },
+    ]);
     expect(review.previous.at(-1)).toMatchObject({ week: '2026-03-02', commits: 1 });
     // What needs the user now is sorted into the two lists of the review.
     expect(review.atRisk.map((need) => need.kind)).toEqual(['unpushed']);

@@ -50,7 +50,7 @@ export function takeAlong({ atRisk, stale }: Pick<WeeklyReview, 'atRisk' | 'stal
   return `${parts.join(' and ')} to take into next week`;
 }
 
-export type Measure = 'commits' | 'merged' | 'agentHours';
+export type Measure = 'commits' | 'merged' | 'agentHours' | 'missions';
 
 export interface Comparison {
   measure: Measure;
@@ -69,12 +69,26 @@ const LABEL: Record<Measure, string> = {
   commits: 'Commits',
   merged: 'Merged',
   agentHours: 'Agent hours',
+  missions: 'Missions',
 };
 
-/** The week beside the user's own four weeks before it, for each of the three measures. */
-export function comparisons({ totals, previous }: Pick<WeeklyReview, 'totals' | 'previous'>) {
+/**
+ * The measures a week is compared by. Missions only when Conductor finished
+ * one in any of the five weeks: without it, their chart would always be empty.
+ */
+export function weekMeasures({
+  totals,
+  previous,
+}: Pick<WeeklyReview, 'totals' | 'previous'>): Measure[] {
+  const all: Measure[] = ['commits', 'merged', 'agentHours'];
+  return [...previous, totals].some((week) => week.missions > 0) ? [...all, 'missions'] : all;
+}
+
+/** The week beside the user's own four weeks before it, for each measure. */
+export function comparisons(review: Pick<WeeklyReview, 'totals' | 'previous'>) {
+  const { totals, previous } = review;
   const all: ReviewWeek[] = [...previous, totals];
-  return (['commits', 'merged', 'agentHours'] satisfies Measure[]).map((measure): Comparison => {
+  return weekMeasures(review).map((measure): Comparison => {
     const earlier = previous.map((week) => week[measure]);
     const sum = earlier.reduce((total, value) => total + value, 0);
     const usual = sum === 0 ? null : Math.round((sum / earlier.length) * 10) / 10;
@@ -114,6 +128,7 @@ export function projectWords(project: ReviewProject): string {
     project.commits > 0 && plural(project.commits, 'commit'),
     project.merged > 0 && `${String(project.merged)} merged`,
     project.agentHours > 0 && `${hours(project.agentHours)} h of agents`,
+    project.missions > 0 && plural(project.missions, 'mission'),
   ]
     .filter((part) => typeof part === 'string')
     .join(' · ');

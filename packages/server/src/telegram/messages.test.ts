@@ -262,9 +262,15 @@ describe('weeklyText', () => {
     },
     previous: [],
     projects: [
-      { repo: 'tidewater/harbor-api', commits: 8, agentHours: 4, merged: 1 },
-      { repo: 'rowan-vale/tinycron', commits: 4, agentHours: 0, merged: 1 },
-      { repo: 'local:/home/rowan/code/scratch', commits: 2, agentHours: 2.25, merged: 0 },
+      { repo: 'tidewater/harbor-api', commits: 8, agentHours: 4, merged: 1, missions: 0 },
+      { repo: 'rowan-vale/tinycron', commits: 4, agentHours: 0, merged: 1, missions: 0 },
+      {
+        repo: 'local:/home/rowan/code/scratch',
+        commits: 2,
+        agentHours: 2.25,
+        merged: 0,
+        missions: 0,
+      },
     ],
     merged: [merged('a', 'tidewater/harbor-api'), merged('b', 'rowan-vale/tinycron')],
     cleared: [],
@@ -313,6 +319,24 @@ describe('weeklyText', () => {
     expect(text).not.toContain('Docs pass');
   });
 
+  it('never ties a mission to a project, named or not', () => {
+    const projects = [
+      { repo: 'rowan-vale/tinycron', commits: 4, agentHours: 0, merged: 1, missions: 1 },
+      { repo: 'tidewater/harbor-api', commits: 0, agentHours: 0, merged: 0, missions: 2 },
+      { repo: 'fernhill-labs/quarry', commits: 0, agentHours: 0, merged: 0, missions: 1 },
+    ];
+    const text = weeklyText(review({ projects }), everything);
+    const lines = text.split('\n');
+    expect(lines).toContain('• rowan-vale/tinycron: 4 commits, 1 merged');
+    expect(text).not.toContain('tidewater/harbor-api:');
+    expect(text).not.toContain('fernhill-labs/quarry');
+    expect(lines.filter((line) => line.startsWith('• ') && line.includes('mission'))).toEqual([]);
+
+    const hiddenOnly = weeklyText(review({ projects: projects.slice(1) }), wording());
+    expect(hiddenOnly).not.toContain('Worked on');
+    expect(hiddenOnly).not.toContain('private repositor');
+  });
+
   it('names everything when the user turned that on', () => {
     const lines = weeklyText(review(), everything).split('\n');
     expect(lines).toContain('• tidewater/harbor-api: 8 commits, 1 merged, 4 h of agents');
@@ -324,7 +348,9 @@ describe('weeklyText', () => {
   it('counts merges it may not name, and says so when nothing is left over', () => {
     const lines = weeklyText(
       review({
-        projects: [{ repo: 'tidewater/harbor-api', commits: 0, agentHours: 0, merged: 2 }],
+        projects: [
+          { repo: 'tidewater/harbor-api', commits: 0, agentHours: 0, merged: 2, missions: 0 },
+        ],
         merged: [merged('a', 'tidewater/harbor-api'), merged('c', 'tidewater/harbor-api')],
         stale: [],
         atRisk: [],
@@ -364,6 +390,7 @@ describe('weeklyText', () => {
       commits: 7 - index,
       agentHours: 0,
       merged: 0,
+      missions: 0,
     }));
     const lines = weeklyText(review({ projects, merged: [] }), everything).split('\n');
     expect(lines.filter((line) => line.startsWith('• rowan-vale/p'))).toHaveLength(5);

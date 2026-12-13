@@ -203,6 +203,21 @@ test.describe('Conductor in the demo', () => {
     await brick(
       page.getByRole('region', { name: back === 0 ? 'Finished this week' : 'Finished that week' }),
     );
+    // It counts beside the weeks before it, and for the project its team worked on.
+    await expect(
+      page
+        .getByRole('region', { name: 'How does this week sit beside my last four?' })
+        .getByRole('img', { name: /^Missions: 1\b/ }),
+    ).toBeVisible();
+    const projects = page.getByRole('region', { name: 'What did I work on?' });
+    await projects.getByRole('button', { name: 'Show as table' }).click();
+    await expect(projects.getByRole('columnheader').last()).toHaveText('Missions');
+    await expect(
+      projects
+        .getByRole('row', { name: /^atlas-cli / })
+        .getByRole('cell')
+        .last(),
+    ).toHaveText('1');
     const result = page
       .getByRole('region', { name: /^Missions finished/ })
       .getByRole('link', { name: 'Lint rules', exact: true });

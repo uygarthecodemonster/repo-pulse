@@ -168,6 +168,47 @@ describe('the weekly review', () => {
     expect(screen.queryByRole('region', { name: /^Missions finished/ })).toBeNull();
   });
 
+  it('compares a week of Conductor’s missions with the weeks before, and gives each project its own', async () => {
+    const base = review();
+    server({
+      '/api/v1/review': review({
+        totals: { ...base.totals, missions: 2 },
+        previous: base.previous.map((week, index) =>
+          index === 2 ? { ...week, missions: 2 } : week,
+        ),
+        projects: [
+          ...base.projects,
+          { repo: 'fernhill-labs/kiln', commits: 0, agentHours: 0, merged: 0, missions: 2 },
+        ],
+      }),
+    });
+    page();
+    const chart = await region('How does this week sit beside my last four?');
+    expect(
+      within(chart)
+        .getAllByRole('img')
+        .map((picture) => picture.getAttribute('aria-label'))
+        .at(-1),
+    ).toBe('Missions: 2, against 0.5 a week before.');
+    expect(chart.querySelectorAll('[data-tip]')).toHaveLength(20);
+    await userEvent.click(within(chart).getByRole('button', { name: 'Show as table' }));
+    const table = within(chart)
+      .getAllByRole('row')
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+    expect(table[0]).toEqual(['Week of', 'Commits', 'Merged', 'Agent hours', 'Missions']);
+    expect(table.at(-1)?.slice(1)).toEqual(['11', '1', '4.5', '2']);
+
+    const projects = await region('What did I work on?');
+    expect(rows(projects).at(-1)).toBe('kiln2 missions');
+    await userEvent.click(within(projects).getByRole('button', { name: 'Show as table' }));
+    expect(
+      within(projects)
+        .getAllByRole('row')
+        .map((row) => [...row.children].map((cell) => cell.textContent))
+        .at(-1),
+    ).toEqual(['kiln', '0', '0', '0', '2']);
+  });
+
   it('lists what to take into next week, each with its next step', async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal('navigator', { clipboard: { writeText } });

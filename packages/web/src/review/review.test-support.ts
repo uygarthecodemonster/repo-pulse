@@ -62,15 +62,15 @@ export function review(changes: Partial<WeeklyReview> = {}): WeeklyReview {
       missions: 0,
     },
     previous: [
-      { week: '2026-02-09', commits: 8, merged: 2, agentHours: 3 },
-      { week: '2026-02-16', commits: 0, merged: 0, agentHours: 0 },
-      { week: '2026-02-23', commits: 12, merged: 1, agentHours: 6 },
-      { week: '2026-03-02', commits: 20, merged: 1, agentHours: 2.2 },
+      { week: '2026-02-09', commits: 8, merged: 2, agentHours: 3, missions: 0 },
+      { week: '2026-02-16', commits: 0, merged: 0, agentHours: 0, missions: 0 },
+      { week: '2026-02-23', commits: 12, merged: 1, agentHours: 6, missions: 0 },
+      { week: '2026-03-02', commits: 20, merged: 1, agentHours: 2.2, missions: 0 },
     ],
     projects: [
-      { repo: 'tidewater/harbor-api', commits: 8, agentHours: 3.5, merged: 1 },
-      { repo: 'rowan-vale/tinycron', commits: 3, agentHours: 0, merged: 0 },
-      { repo: 'local:/home/rowan/tmp/scratch', commits: 0, agentHours: 1, merged: 0 },
+      { repo: 'tidewater/harbor-api', commits: 8, agentHours: 3.5, merged: 1, missions: 0 },
+      { repo: 'rowan-vale/tinycron', commits: 3, agentHours: 0, merged: 0, missions: 0 },
+      { repo: 'local:/home/rowan/tmp/scratch', commits: 0, agentHours: 1, merged: 0, missions: 0 },
     ],
     merged: [doneItem('905')],
     cleared: [

@@ -229,9 +229,15 @@ export function weeklyText(review: WeeklyReview, wording: Wording): string {
     weekSentence(review),
   ];
 
-  const open = review.projects.filter((project) => wording.named(project.repo));
-  const hidden = review.projects.filter((project) => !wording.named(project.repo));
-  if (review.projects.length > 0) {
+  // A project the week has only for Conductor's missions is left out: a
+  // message never ties Conductor to a project. Its missions are still in
+  // the sentence above, as a count.
+  const worked = review.projects.filter(
+    (project) => project.commits + project.merged > 0 || project.agentHours > 0,
+  );
+  const open = worked.filter((project) => wording.named(project.repo));
+  const hidden = worked.filter((project) => !wording.named(project.repo));
+  if (worked.length > 0) {
     lines.push('', 'Worked on');
     for (const project of open.slice(0, LISTED)) {
       const parts = [

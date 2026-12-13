@@ -1,4 +1,4 @@
-import type { NeedItem } from '@repo-pulse/shared';
+import type { Mission, MissionResult, NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import type { StoredSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
@@ -119,10 +119,10 @@ describe('buildReview', () => {
       ],
     });
     expect(result.projects).toEqual([
-      { repo: ATLAS, commits: 3, agentHours: 1.5, merged: 0 },
-      { repo: HARBOR, commits: 1, agentHours: 0, merged: 1 },
+      { repo: ATLAS, commits: 3, agentHours: 1.5, merged: 0, missions: 0 },
+      { repo: HARBOR, commits: 1, agentHours: 0, merged: 1, missions: 0 },
       // An agent that worked in a folder that is no clone is listed by that folder.
-      { repo: 'local:/tmp/scratch', commits: 0, agentHours: 0.3, merged: 0 },
+      { repo: 'local:/tmp/scratch', commits: 0, agentHours: 0.3, merged: 0, missions: 0 },
     ]);
     expect(result.totals).toMatchObject({ commits: 4, merged: 1, agentHours: 1.8 });
     expect(result.days.map((day) => day.commits)).toEqual([1, 2, 1, 0, 0, 0, 0]);
@@ -134,6 +134,7 @@ describe('buildReview', () => {
       commits: 1,
       merged: 1,
       agentHours: 3,
+      missions: 0,
     });
   });
 
@@ -161,7 +162,9 @@ describe('buildReview', () => {
         ],
       ]),
     });
-    expect(result.projects).toEqual([{ repo: HARBOR, commits: 0, agentHours: 2, merged: 0 }]);
+    expect(result.projects).toEqual([
+      { repo: HARBOR, commits: 0, agentHours: 2, merged: 0, missions: 0 },
+    ]);
   });
 
   it('looks back at an earlier week, and leaves out what came after it', () => {
@@ -249,6 +252,65 @@ describe('buildReview', () => {
     expect(result.cleared).toEqual([]);
     expect(result.totals).toMatchObject({ missions: 1, cleared: 0 });
     expect(result.days.map((day) => day.mission)).toEqual([0, 1, 0, 0, 0, 0, 0]);
+  });
+
+  it('compares the missions Conductor finished with the weeks before, by the day their result came', () => {
+    const finished = (
+      id: string,
+      endedAt: string | null,
+      changes: Partial<Mission> = {},
+      outcome: MissionResult['outcome'] = 'ready_to_review',
+    ) =>
+      mission(id, at('2026-02-01'), {
+        state: 'completed',
+        endedAt: at('2026-03-11'),
+        result: {
+          outcome,
+          reason: null,
+          gaps: 0,
+          branch: null,
+          base: null,
+          filesChanged: null,
+          additions: null,
+          deletions: null,
+          checks: null,
+          spendUsd: null,
+          endedAt,
+          link: `${CONDUCTOR_URL}/missions/${id}/result`,
+        },
+        ...changes,
+      });
+    const input = {
+      // Auckland is 13 hours ahead in March: Sunday evening in UTC is Monday there.
+      timeZone: 'Pacific/Auckland',
+      missions: [
+        finished('this', '2026-03-08T12:00:00.000Z', { repo: ATLAS }),
+        finished('this-too', at('2026-03-10')),
+        // Without a time of its own, the result came when the mission ended.
+        finished('no-time', null),
+        finished('last', at('2026-03-04')),
+        finished('first', at('2026-02-10')),
+        // Not finished work, and so counted nowhere.
+        finished('unmerged', at('2026-03-10'), {}, 'closed_unmerged'),
+        finished('failed', at('2026-03-10'), { state: 'failed' }, 'merged'),
+        finished('never', null, { endedAt: null }),
+        // Before the compared weeks.
+        finished('old', at('2026-01-20')),
+      ],
+    };
+    const result = review(input);
+    expect(result.totals.missions).toBe(3);
+    expect(result.totals.missions).toBe(result.missions.length);
+    expect(result.previous.map((week) => week.missions)).toEqual([1, 0, 0, 1]);
+    // A week of only Conductor's work is listed by its projects, the most missions first.
+    expect(result.projects).toEqual([
+      { repo: 'tidewater/harbor-api', commits: 0, agentHours: 0, merged: 0, missions: 2 },
+      { repo: ATLAS, commits: 0, agentHours: 0, merged: 0, missions: 1 },
+    ]);
+    // Looked back on, the earlier week counts what its own list holds.
+    const last = review({ ...input, weeksBack: 1 });
+    expect(last.totals.missions).toBe(last.missions.length);
+    expect(last.missions.map((item) => item.id)).toEqual(['mission:last']);
   });
 
   it('sorts what needs the user into what is at risk and what has sat too long', () => {

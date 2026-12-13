@@ -16,7 +16,8 @@ follow [Semantic Versioning](https://semver.org).
   ready to review or are held at their budget.
 - **Moving**: running missions, with agents done, spend and the time since
   their last progress, and missions paused in Conductor. **Done**: finished
-  missions, in the week's picture and the weekly review.
+  missions, in the week's picture and the weekly review, which counts them
+  beside your last four weeks and for each project.
 - **Agents**: each team as a tree of its agents, with their states, time
   and spend, and the mission's budgets. From Conductor, from its swarm file
   while it is not running, or from the sessions' marks.

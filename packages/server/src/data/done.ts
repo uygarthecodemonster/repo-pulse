@@ -62,6 +62,19 @@ const NAMED: readonly NeedKind[] = [
 const KEPT: readonly MissionResult['outcome'][] = ['merged', 'ready_to_review'];
 
 /**
+ * When a mission counts as finished work, and where its result is: null
+ * when it did not complete with a result to keep. The one rule for Done, the
+ * weekly review and its comparison with earlier weeks, so that they agree.
+ */
+export function finishedMission(mission: Mission): { at: string; link: string } | null {
+  const { result } = mission;
+  if (mission.state !== 'completed' || result === null || !KEPT.includes(result.outcome))
+    return null;
+  const at = result.endedAt ?? mission.endedAt;
+  return at === null ? null : { at, link: result.link };
+}
+
+/**
  * What the user finished in one week, newest first. The week runs from Monday
  * to Sunday on the user's own calendar, and is the running one unless another is named.
  */
@@ -122,11 +135,9 @@ export function buildDone({
   }
 
   for (const mission of missions) {
-    const { result } = mission;
-    if (mission.state !== 'completed' || result === null || !KEPT.includes(result.outcome))
-      continue;
-    const at = result.endedAt ?? mission.endedAt;
-    if (thisWeek(at)) add('mission', mission.id, mission.repo, mission.name, at, result.link);
+    const finished = finishedMission(mission);
+    if (finished !== null && thisWeek(finished.at))
+      add('mission', mission.id, mission.repo, mission.name, finished.at, finished.link);
   }
 
   // A problem that went away because its pull request or issue ended was not cleared by the user.

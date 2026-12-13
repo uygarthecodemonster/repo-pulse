@@ -155,6 +155,12 @@ describe('seedDemo', () => {
     expect(review.projects.length).toBeGreaterThan(4);
     expect(review.projects.some((project) => project.agentHours > 0)).toBe(true);
     expect(review.merged).toHaveLength(4);
+    // The stand-in Conductor's finished mission is in the comparison and in its project's row.
+    expect(review.totals.missions).toBe(1);
+    expect(review.projects.find((project) => project.missions > 0)).toMatchObject({
+      repo: 'rowan-vale/atlas-cli',
+      missions: 1,
+    });
     expect(review.cleared.length).toBeGreaterThan(3);
     expect(review.atRisk.map((need) => need.kind)).toContain('secret');
     expect(review.stale.length).toBeGreaterThan(0);

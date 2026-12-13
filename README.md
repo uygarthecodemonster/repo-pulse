@@ -200,7 +200,7 @@ you watch them, and Conductor is where you act:
   need too.
 - **Running missions** are in Moving, with agents done, spend against the
   limit and the time since their last progress. Finished missions are in
-  Done.
+  Done, and the weekly review counts them beside your last four weeks.
 - **Each team is a tree** in the Agents view: the lead, its specialists and
   their workers, each with its state, its time and, when Conductor gives
   it, its spend, and the team's budgets.

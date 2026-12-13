@@ -93,6 +93,38 @@ describe('comparisons', () => {
     expect(agentHours).toMatchObject({ usual: 2.8, words: '4.5, against 2.8 a week before' });
   });
 
+  it('compares the missions Conductor finished only where one of the five weeks had one', () => {
+    expect(comparisons(review()).map((comparison) => comparison.measure)).toEqual([
+      'commits',
+      'merged',
+      'agentHours',
+    ]);
+    const base = review();
+    const [oldest, ...rest] = base.previous;
+    if (oldest === undefined) throw new Error('no weeks');
+    // A week of only Conductor's work is no empty week beside the ones before it.
+    const onlyMissions = { ...base.totals, commits: 0, merged: 0, agentHours: 0, missions: 2 };
+    const missions = comparisons({ totals: onlyMissions, previous: base.previous }).at(-1);
+    expect(missions).toEqual({
+      measure: 'missions',
+      label: 'Missions',
+      values: [0, 0, 0, 0, 2],
+      weeks: ['2026-02-09', '2026-02-16', '2026-02-23', '2026-03-02', '2026-03-09'],
+      usual: null,
+      words: '2',
+    });
+    // A mission in an earlier week alone is enough, so that this week's nought is seen beside it.
+    const earlier = comparisons({
+      totals: base.totals,
+      previous: [{ ...oldest, missions: 4 }, ...rest],
+    }).at(-1);
+    expect(earlier).toMatchObject({
+      measure: 'missions',
+      usual: 1,
+      words: '0, against 1 a week before',
+    });
+  });
+
   it('has no usual when the weeks before were empty', () => {
     const empty = review().previous.map((week) => ({
       ...week,
@@ -129,6 +161,10 @@ describe('a project', () => {
     expect(projectWords(first)).toBe('8 commits · 1 merged · 3.5 h of agents');
     expect(projectWords(second)).toBe('3 commits');
     expect(projectWords(third)).toBe('1 h of agents');
+    expect(projectWords({ ...first, missions: 2 })).toBe(
+      '8 commits · 1 merged · 3.5 h of agents · 2 missions',
+    );
+    expect(projectWords({ ...third, agentHours: 0, missions: 1 })).toBe('1 mission');
   });
 
   it('writes hours with one decimal at most', () => {

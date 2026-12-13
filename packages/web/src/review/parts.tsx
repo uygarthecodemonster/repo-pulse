@@ -24,7 +24,8 @@ function Measure({ comparison }: { comparison: Comparison }) {
   const shown = (value: number) =>
     comparison.measure === 'agentHours' ? hours(value) : String(value);
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    // The parent's rows, so that every measure's bars start and end at the same height however its words wrap.
+    <div className="row-span-4 grid min-w-0 grid-rows-subgrid">
       <p className="text-sm text-muted">{comparison.label}</p>
       <p className="mb-2 text-xl font-semibold tracking-[-0.01em]">
         {shown(comparison.values.at(-1) ?? 0)}
@@ -32,7 +33,7 @@ function Measure({ comparison }: { comparison: Comparison }) {
       <div
         role="img"
         aria-label={`${comparison.label}: ${comparison.words}.`}
-        className="flex min-h-0 flex-1 items-end gap-0.5 border-b border-line"
+        className="flex min-h-0 items-end gap-0.5 border-b border-line"
       >
         {comparison.values.map((value, index) => {
           const current = index === comparison.values.length - 1;
@@ -63,22 +64,30 @@ function Measure({ comparison }: { comparison: Comparison }) {
 export function CompareChart({ review }: { review: Pick<WeeklyReview, 'totals' | 'previous'> }) {
   const measures = comparisons(review);
   const weeks = [...review.previous, review.totals];
+  const shown = (comparison: Comparison, index: number) => {
+    const value = comparison.values[index] ?? 0;
+    return comparison.measure === 'agentHours' ? hours(value) : value;
+  };
   return (
     <Chart
       id="chart-compare"
       question="How does this week sit beside my last four?"
       answer="Each group is five weeks, oldest first. The last column is the week on this page."
       table={{
-        head: ['Week of', 'Commits', 'Merged', 'Agent hours'],
-        rows: weeks.map((week) => [
+        head: ['Week of', ...measures.map((comparison) => comparison.label)],
+        rows: weeks.map((week, index) => [
           shortDay(week.week),
-          week.commits,
-          week.merged,
-          hours(week.agentHours),
+          ...measures.map((comparison) => shown(comparison, index)),
         ]),
       }}
     >
-      <Hover className="flex h-[176px] gap-6 max-sm:gap-4">
+      <Hover
+        className={cn(
+          'grid h-[176px] auto-cols-fr grid-flow-col grid-rows-[auto_auto_minmax(0,1fr)_auto]',
+          // Four measures share the width of three: a little less room between them.
+          measures.length > 3 ? 'gap-x-4 max-sm:gap-x-3' : 'gap-x-6 max-sm:gap-x-4',
+        )}
+      >
         {measures.map((comparison) => (
           <Measure key={comparison.measure} comparison={comparison} />
         ))}
@@ -90,9 +99,11 @@ export function CompareChart({ review }: { review: Pick<WeeklyReview, 'totals' |
 /** How many projects are listed before the rest is folded into a line. */
 const PROJECTS_LISTED = 8;
 
-/** What was worked on: a bar of commits per project, with agent hours and merges in words beside it. */
+/** What was worked on: a bar of commits per project, with agent hours, merges and missions in words beside it. */
 export function ProjectsChart({ projects }: { projects: readonly ReviewProject[] }) {
   const top = Math.max(1, ...projects.map((project) => project.commits));
+  // A column of missions only where Conductor finished one: without it, it would always be empty.
+  const missions = projects.some((project) => project.missions > 0);
   const listed = projects.slice(0, PROJECTS_LISTED);
   const [first] = projects;
   return (
@@ -106,12 +117,13 @@ export function ProjectsChart({ projects }: { projects: readonly ReviewProject[]
       }
       {...(projects.length > 0 && {
         table: {
-          head: ['Project', 'Commits', 'Merged', 'Agent hours'],
+          head: ['Project', 'Commits', 'Merged', 'Agent hours', ...(missions ? ['Missions'] : [])],
           rows: projects.map((project) => [
             projectName(project.repo),
             project.commits,
             project.merged,
             hours(project.agentHours),
+            ...(missions ? [project.missions] : []),
           ]),
         },
       })}

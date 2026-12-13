@@ -12,7 +12,7 @@ import {
 import type { StoredSession } from '../claude/session-store.js';
 import { sessionPlacer, type Placing } from './agent-sessions.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
-import { buildDone, buildWeek, type DoneInput } from './done.js';
+import { buildDone, buildWeek, finishedMission, type DoneInput } from './done.js';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -56,6 +56,14 @@ export interface ReviewInput extends Omit<DoneInput, 'week'>, Placing {
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
+const emptyWeek = (week: string): ReviewWeek => ({
+  week,
+  commits: 0,
+  merged: 0,
+  agentHours: 0,
+  missions: 0,
+});
+
 /**
  * One week looked back on: what was worked on, what was finished, how it
  * compares with the user's own recent weeks, and what is stale or at risk
@@ -74,18 +82,18 @@ export function buildReview(input: ReviewInput): WeeklyReview {
   const merged = done.filter((item) => item.kind === 'merged');
   const missions = done.filter((item) => item.kind === 'mission');
 
-  // Every week that is shown or compared, in three numbers.
+  // Every week that is shown or compared, in four numbers.
   const weeks = new Map<string, ReviewWeek>(
     Array.from({ length: COMPARED_WEEKS + 1 }, (_, index) => {
       const monday = addDays(week, -7 * (COMPARED_WEEKS - index));
-      return [monday, { week: monday, commits: 0, merged: 0, agentHours: 0 }];
+      return [monday, emptyWeek(monday)];
     }),
   );
   const projects = new Map<string, ReviewProject>();
   const projectOf = (repo: string) => {
     let project = projects.get(repo);
     if (project === undefined) {
-      project = { repo, commits: 0, agentHours: 0, merged: 0 };
+      project = { repo, commits: 0, agentHours: 0, merged: 0, missions: 0 };
       projects.set(repo, project);
     }
     return project;
@@ -104,6 +112,13 @@ export function buildReview(input: ReviewInput): WeeklyReview {
     if (entry !== undefined) entry.merged++;
   }
   for (const item of merged) projectOf(item.repo).merged++;
+  // Counted by the rule Done lists them by, so that the week's bar and its list agree.
+  for (const mission of input.missions ?? []) {
+    const finished = finishedMission(mission);
+    const entry = finished === null ? undefined : weeks.get(mondayOfTime(finished.at));
+    if (entry !== undefined) entry.missions++;
+  }
+  for (const item of missions) projectOf(item.repo).missions++;
 
   // Conductor's sessions count for the project their team works on.
   const placeOf = sessionPlacer(input);
@@ -123,7 +138,7 @@ export function buildReview(input: ReviewInput): WeeklyReview {
   for (const project of projects.values()) project.agentHours = round1(project.agentHours);
 
   const all = [...weeks.values()];
-  const current = all.at(-1) ?? { week, commits: 0, merged: 0, agentHours: 0 };
+  const current = all.at(-1) ?? emptyWeek(week);
   const count = (kinds: readonly DoneItem['kind'][]) =>
     done.filter((item) => kinds.includes(item.kind)).length;
   const staleBefore = new Date(now.getTime() - STALE_DAYS * DAY).toISOString();
@@ -144,16 +159,19 @@ export function buildReview(input: ReviewInput): WeeklyReview {
       reviewed: count(['reviewed']),
       cleared: count(['resolved', 'closed']),
       released: count(['released']),
-      missions: missions.length,
     },
     previous: all.slice(0, -1),
     projects: [...projects.values()]
-      .filter((project) => project.commits + project.merged > 0 || project.agentHours > 0)
+      .filter(
+        (project) =>
+          project.commits + project.merged + project.missions > 0 || project.agentHours > 0,
+      )
       .sort(
         (a, b) =>
           b.commits - a.commits ||
           b.agentHours - a.agentHours ||
           b.merged - a.merged ||
+          b.missions - a.missions ||
           a.repo.localeCompare(b.repo),
       ),
     merged,

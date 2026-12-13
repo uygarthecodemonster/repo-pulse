@@ -137,7 +137,7 @@ kind already goes.
 | A running mission that has stalled                   | Needs you, soon          | "No progress for 25 min". "Open mission", and "Send a team" to take over                                  |
 | A running mission                                    | Moving                   | Agents done of total, spend against its limit, time since its last progress. "Show team" goes to its tree |
 | A mission paused in Conductor, or everything on hold | Moving, last             | "Paused in Conductor", "Everything is on hold in Conductor", or "Conductor's kill switch was used"        |
-| A mission completed and accepted or merged           | Done this week           | A row and a brick of its own in the week's picture, and in the weekly review                              |
+| A mission completed and accepted or merged           | Done this week           | A row and a brick in the week's picture. In the weekly review, listed and counted per week and project    |
 | A team and its agents                                | Agents, under "Teams"    | An outline, with budgets, state words and a link to each agent                                            |
 | Live agents in a project                             | The fleet                | Counted in the tile's words and its tooltip                                                               |
 
