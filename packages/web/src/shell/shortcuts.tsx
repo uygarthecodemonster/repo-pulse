@@ -102,7 +102,14 @@ export function ShortcutList({ views, open, onClose }: ShortcutListProps) {
         <h2 className="text-md font-semibold">Keyboard shortcuts</h2>
         <IconButton icon={X} label="Close the list" onClick={onClose} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+      {/* The list is longer than a small window: it takes the focus, so the arrow keys scroll it. */}
+      <div
+        role="group"
+        aria-label="Every shortcut"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a region that scrolls has to be reachable by keyboard
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+      >
         {shortcutGroups(views, onMac()).map((group) => (
           <section key={group.where} aria-label={group.where}>
             <h3 className="pt-4 pb-1 text-sm font-semibold">{group.where}</h3>

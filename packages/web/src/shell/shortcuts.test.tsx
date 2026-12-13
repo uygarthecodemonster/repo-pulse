@@ -35,6 +35,19 @@ describe('the keys that work everywhere', () => {
     expect(screen.queryByRole('heading', { name: 'Keyboard shortcuts' })).toBeNull();
   });
 
+  it('can be scrolled with the keyboard when the list is longer than the window', async () => {
+    shell();
+    press('?', 0);
+    const all = within(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).getByRole(
+      'group',
+      { name: 'Every shortcut' },
+    );
+    // After the button that closes the list, Tab reaches the list itself: the arrow keys then scroll it.
+    await userEvent.tab();
+    expect(document.activeElement).toBe(all);
+    expect(all.contains(screen.getByRole('region', { name: 'Repositories' }))).toBe(true);
+  });
+
   it('show the same list from the button under every view', async () => {
     shell();
     await userEvent.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }));
