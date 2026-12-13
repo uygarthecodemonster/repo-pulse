@@ -1,0 +1,38 @@
+# Configuration for git-preflight.
+#
+# Every setting is optional and the values below are the defaults, so this
+# file changes nothing until you edit it. The same settings can live in
+# pyproject.toml under [tool.preflight]; this file wins if both exist.
+
+# Files to skip, as gitignore-style globs relative to the repository root.
+# Example: ignore = ["vendor/**", "*.min.js", "docs/generated/"]
+ignore = []
+
+# Rule IDs to switch off completely.
+# Example: disable = ["PF006", "PF010"]
+disable = []
+
+# Largest file, in kilobytes, that may be added before PF007 reports it.
+max_file_size_kb = 1024
+
+# Report a rule at another level. "error" blocks the commit. "warning" is
+# shown and blocks only with --strict. "info" is shown and never blocks.
+[severity]
+# PF006 = "info"
+# PF005 = "error"
+
+# To accept a single line, end it with a comment such as:
+#   # preflight: ignore[PF001]
+#
+# Rules and their default levels:
+#   PF001  error    secret-token            An added line contains a credential in a known provider format.
+#   PF002  error    secret-assignment       An added line hardcodes a credential in a named value or an auth header.
+#   PF003  warning  secret-entropy          An added line contains a random-looking string that may be a secret.
+#   PF004  error    debugger-statement      An added line stops execution in an interactive debugger.
+#   PF005  warning  debug-print             An added line prints debugging output.
+#   PF006  warning  todo-comment            An added line introduces a TODO, FIXME, HACK or XXX comment.
+#   PF007  error    large-file              A changed file is larger than the configured limit.
+#   PF008  warning  binary-artifact         A new binary file is not a recognised asset type.
+#   PF009  error    merge-conflict-marker   An added line is a leftover merge conflict marker.
+#   PF010  warning  missing-test            A new source file is added without a matching test change.
+#   PF011  warning  personal-data           An added line contains an email address, a phone number or an IBAN.
