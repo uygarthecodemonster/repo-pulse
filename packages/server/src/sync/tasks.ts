@@ -124,7 +124,12 @@ export function createSyncTasks({
       intervalMs: seconds(config.sync.local),
       github: false,
       run: async () => {
-        const result = await refreshClones(db, { ...config.scan, now });
+        // Conductor's worktrees belong to its agents, whether or not Conductor is read.
+        const result = await refreshClones(db, {
+          ...config.scan,
+          skip: [config.conductor.home],
+          now,
+        });
         return result.changed.length > 0 || result.removed > 0 ? ['clones'] : [];
       },
     },

@@ -8,6 +8,91 @@ const repo = z.string().regex(/^[\w.-]+\/[\w.-]+$/, 'expected "owner/name"');
 const timeOfDay = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected a time of day such as "08:00"');
+const days = z.number().int().min(0).max(365);
+
+/** The names of this machine. Conductor is read nowhere else, so its read token never leaves it. */
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
+ * Conductor's address as an origin, such as `http://127.0.0.1:3000`, or null
+ * when the text is not one: http or https, a host that is this machine, the
+ * port written out, and nothing else. No user, no path, no query: the read
+ * token is sent to this address, so it has to say plainly where that is.
+ * The port stays written in what it returns, even the scheme's own, so the
+ * result reads back as itself.
+ */
+export function loopbackOrigin(text: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return null;
+  }
+  // `URL` drops a port that is the scheme's default, so whether one was written is read from the text.
+  const authority = /^\s*https?:\/\/([^/?#\\]*)/i.exec(text)?.[1] ?? '';
+  const written = /:(\d+)$/.exec(authority)?.[1];
+  const port = written === undefined ? 0 : Number(written);
+  const plain =
+    (url.protocol === 'http:' || url.protocol === 'https:') &&
+    LOOPBACK.has(url.hostname) &&
+    port >= 1 &&
+    port <= 65535 &&
+    (url.port === '' || Number(url.port) === port) &&
+    url.username === '' &&
+    url.password === '' &&
+    url.pathname === '/' &&
+    !/[?#]/.test(text);
+  return plain ? `${url.protocol}//${url.hostname}:${port}` : null;
+}
+
+/** One `neglect.projects` entry: how many quiet days, for which project. */
+export interface NeglectEntry {
+  /** A GitHub repository as `owner/name` in lower case, or a local clone as `local:<folder>`. */
+  project: string;
+  days: number;
+}
+
+/**
+ * Reads one `neglect.projects` entry, `owner/name=days` or
+ * `local:<folder>=days`, or null when it is neither. It splits on the last
+ * `=`, because a folder may hold one. A GitHub name is lower-cased, as
+ * repositories are everywhere else; a folder is kept as it is written.
+ */
+export function neglectEntry(text: string): NeglectEntry | null {
+  const at = text.lastIndexOf('=');
+  if (at < 0) return null;
+  const project = text.slice(0, at).trim();
+  const count = text.slice(at + 1).trim();
+  if (!/^\d{1,3}$/.test(count) || Number(count) > 365) return null;
+  if (project.startsWith('local:')) {
+    return project.length > 'local:'.length ? { project, days: Number(count) } : null;
+  }
+  return /^[\w.-]+\/[\w.-]+$/.test(project)
+    ? { project: project.toLowerCase(), days: Number(count) }
+    : null;
+}
+
+/** Conductor's address, as its origin. The text is not repeated in an error: it could hold a password. */
+const conductorUrl = z
+  .string()
+  .refine((text) => text === '' || loopbackOrigin(text) !== null, {
+    error:
+      'expected Conductor\'s address on this machine with its port, such as "http://127.0.0.1:3000", or "" for off',
+  })
+  .transform((text) => loopbackOrigin(text) ?? '');
+
+/** A `neglect.projects` entry, written the same way whatever spacing or case it came with. */
+const neglectProject = z.string().transform((text, context) => {
+  const entry = neglectEntry(text);
+  if (entry === null) {
+    context.addIssue({
+      code: 'custom',
+      message: `"${text}" should be "owner/name=days" or "local:<folder>=days", with days from 0 to 365`,
+    });
+    return z.NEVER;
+  }
+  return `${entry.project}=${entry.days}`;
+});
 
 /**
  * The shape of `config.toml`. Every setting is optional, and a setting that is
@@ -72,6 +157,19 @@ export const fileSchema = z.strictObject({
       name_private: z.boolean().optional(),
     })
     .optional(),
+  // No setting for Conductor's read token either: it comes from the environment or the credential store.
+  conductor: z
+    .strictObject({
+      url: conductorUrl.optional(),
+      home: z.string().min(1).max(4096).optional(),
+    })
+    .optional(),
+  neglect: z
+    .strictObject({
+      quiet_days: days.optional(),
+      projects: z.array(neglectProject).max(1000, 'expected at most 1000 projects').optional(),
+    })
+    .optional(),
 });
 export type ConfigFile = z.infer<typeof fileSchema>;
 
@@ -109,6 +207,8 @@ export function defaultConfig(): Config {
       weeklyTime: '18:00',
       namePrivate: false,
     },
+    conductor: { url: '', home: '~/.conductor' },
+    neglect: { quietDays: 21, projects: [] },
   };
 }
 
@@ -142,4 +242,8 @@ export const SETTINGS: Record<string, (config: Config, value?: unknown) => void>
   'telegram.weekly_review': (c, v) => void (c.telegram.weeklyReview = v as boolean),
   'telegram.weekly_time': (c, v) => void (c.telegram.weeklyTime = v as string),
   'telegram.name_private': (c, v) => void (c.telegram.namePrivate = v as boolean),
+  'conductor.url': (c, v) => void (c.conductor.url = v as string),
+  'conductor.home': (c, v) => void (c.conductor.home = v as string),
+  'neglect.quiet_days': (c, v) => void (c.neglect.quietDays = v as number),
+  'neglect.projects': (c, v) => void (c.neglect.projects = v as string[]),
 };

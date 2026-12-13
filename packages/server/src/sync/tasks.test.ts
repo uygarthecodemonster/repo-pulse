@@ -5,6 +5,7 @@ import { at, ClaudeDir, prompt } from '../claude/claude.test-support.js';
 import { listSessions } from '../claude/session-store.js';
 import { defaultConfig } from '../config/schema.js';
 import { openDatabase } from '../db/open.js';
+import { listClones } from '../git/clone-store.js';
 import { TempRepos } from '../git/temp-repo.test-support.js';
 import { listRuns, mapRun, saveRuns } from '../github/ci-runs.js';
 import { runNode } from '../github/ci.test-support.js';
@@ -188,6 +189,23 @@ describe('createSyncTasks', () => {
     repos.init('projects/sample');
     expect(await run('local')).toEqual(['clones']);
     expect(await run('local')).toEqual([]);
+  });
+
+  it('leaves the worktrees of Conductor’s agents out of the scan', async () => {
+    const db = openDatabase(':memory:');
+    const config = defaultConfig();
+    config.scan.roots = [path.join(repos.root, 'crew-root')];
+    config.conductor.home = path.join(repos.root, 'crew-root', 'conductor');
+    repos.init('crew-root/own-project');
+    repos.init('crew-root/conductor/worktrees/m-7');
+    const session = new GitHubSession(() => Promise.resolve(null));
+    const local = createSyncTasks({ db, config, session, now }).find(
+      (task) => task.name === 'local',
+    );
+    expect(await local?.run()).toEqual(['clones']);
+    expect(listClones(db).map((clone) => clone.path)).toEqual([
+      path.join(repos.root, 'crew-root', 'own-project'),
+    ]);
   });
 
   it('syncs repositories, and reports them once', async () => {

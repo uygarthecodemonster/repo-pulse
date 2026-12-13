@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { Config, EffectiveConfig, LiveEvent } from '@repo-pulse/shared';
 import { listSettings } from './config/settings.js';
+import { configView, offView, writeConfigView } from './config/view.js';
 import { trackNeeds } from './data/track-needs.js';
 import { keepDemoAgentWorking } from './demo/agents.js';
 import { seedDemo } from './demo/seed.js';
@@ -89,6 +90,8 @@ export async function startServer({
   if (!inMemory) mkdirSync(dataDir, { recursive: true });
   const db = openDatabase(inMemory ? ':memory:' : databaseFile(dataDir));
   if (demo) seedDemo(db, new Date());
+  // For the readers of the cache that do not load the configuration. The demo never uses the user's own.
+  writeConfigView(db, demo ? offView() : configView(config), new Date());
 
   const bus = new Bus<LiveEvent>();
   const lastSyncAt = readSyncState(db, LAST_SYNC_KEY);

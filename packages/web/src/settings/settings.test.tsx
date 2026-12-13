@@ -16,6 +16,8 @@ const SETTINGS: Settings = {
     { key: 'sync.local_seconds', value: 30, source: 'default' },
     { key: 'sync.stats_seconds', value: 3600, source: 'default' },
     { key: 'notifications.desktop', value: true, source: 'file' },
+    { key: 'conductor.url', value: '', source: 'default' },
+    { key: 'neglect.quiet_days', value: 21, source: 'default' },
   ],
   file: { path: '/home/rowan/.config/repo-pulse/config.toml', found: true },
   token: 'gh',
@@ -53,6 +55,8 @@ describe('the settings page', () => {
     expect(row(/How often the clones/).getByText('Every 30 seconds')).toBeDefined();
     expect(row(/How often the year of commits/).getByText('Every hour')).toBeDefined();
     expect(row(/^Desktop notifications/).getByText('On')).toBeDefined();
+    expect(row(/Conductor's address/).getByText('Off')).toBeDefined();
+    expect(row(/raised as gone quiet/).getByText('After 21 days')).toBeDefined();
   });
 
   it('keeps its columns whatever the length of a name or a folder, so a phone never scrolls sideways', async () => {
@@ -73,7 +77,15 @@ describe('the settings page', () => {
         .getAllByRole('columnheader')
         .slice(3)
         .map((cell) => cell.textContent),
-    ).toEqual(['Server', 'Clones on this machine', 'GitHub', 'Sync', 'Notifications']);
+    ).toEqual([
+      'Server',
+      'Clones on this machine',
+      'GitHub',
+      'Sync',
+      'Notifications',
+      'Conductor',
+      'Neglect',
+    ]);
   });
 
   it('says where the token came from, and never shows one', async () => {
@@ -205,6 +217,17 @@ describe('the words for a setting', () => {
     expect(valueWords('sync.needs_seconds', 60)).toBe('Every minute');
     expect(valueWords('github.include', ['fernhill-labs'])).toEqual(['fernhill-labs']);
     expect(valueWords('notifications.comments', true)).toBe('On');
+  });
+
+  it('say after how many days, and that Conductor is off until it has an address', () => {
+    expect(valueWords('neglect.quiet_days', 21)).toBe('After 21 days');
+    expect(valueWords('neglect.quiet_days', 1)).toBe('After 1 day');
+    expect(valueWords('neglect.quiet_days', 0)).toBe('Off');
+    expect(valueWords('neglect.projects', ['tidewater/harbor-api=14'])).toEqual([
+      'tidewater/harbor-api=14',
+    ]);
+    expect(valueWords('conductor.url', '')).toBe('Off');
+    expect(valueWords('conductor.url', 'http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
   });
 
   it('put a setting this page does not know under its own heading, without a description', () => {

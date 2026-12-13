@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { Overview, RepoList, RepoRow, Settings, SyncStatus } from '@repo-pulse/shared';
 import { afterAll, describe, expect, it } from 'vitest';
 import { defaultConfig } from './config/schema.js';
+import { readConfigView } from './config/view.js';
+import { openDatabase } from './db/open.js';
 import { TempRepos } from './git/temp-repo.test-support.js';
 import { GitHubSession } from './github/session.js';
 import { startServer, type Server } from './server.js';
@@ -150,14 +152,28 @@ describe('startServer', () => {
     ).rejects.toThrow(/already in use/);
     await first.close();
 
+    const watching = config();
+    watching.conductor = { url: 'http://127.0.0.1:3000', home: path.join(repos.root, 'crew') };
+    watching.neglect = { quietDays: 30, projects: ['tidewater/harbor-api=14'] };
     const second = await startServer({
-      config: config(),
+      config: watching,
       dataDir,
       version: '1',
       port,
       session: signedOut(),
     });
     await second.close();
+
+    // What `rp` and the MCP server read, since they do not load the configuration.
+    const cache = openDatabase(path.join(dataDir, 'repo-pulse.db'));
+    try {
+      expect(readConfigView(cache)).toEqual({
+        conductor: { url: 'http://127.0.0.1:3000', home: path.join(repos.root, 'crew') },
+        neglect: { quietDays: 30, projects: ['tidewater/harbor-api=14'] },
+      });
+    } finally {
+      cache.close();
+    }
   });
 
   it('shows the demo without reading the disk or asking for a token', async () => {

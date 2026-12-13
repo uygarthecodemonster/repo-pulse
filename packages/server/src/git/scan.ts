@@ -22,17 +22,24 @@ const SKIPPED = new Set(['node_modules', '$RECYCLE.BIN', 'System Volume Informat
  * - Hidden folders and symbolic links are not followed. Links are skipped so
  *   that a loop cannot trap the scan.
  *
+ * - Nothing in or below a folder of `skip` is looked at. Conductor's home is
+ *   one: its worktrees belong to agents, not to the user's projects.
+ *
  * It only lists folders. It never runs git and never opens a file.
  */
 export async function scanForClones(
   roots: readonly string[],
   maxDepth: number,
+  skip: readonly string[] = [],
 ): Promise<ScanResult> {
   const clones = new Set<string>();
   const missingRoots: string[] = [];
+  const skipped = skip.map((folder) => path.resolve(folder));
+  const isSkipped = (dir: string) => skipped.some((folder) => isWithin(dir, folder));
 
   for (const root of roots) {
     const start = path.resolve(root);
+    if (isSkipped(start)) continue;
     if ((await list(start)) === null) {
       missingRoots.push(start);
       continue;
@@ -48,8 +55,14 @@ export async function scanForClones(
           continue;
         }
         for (const entry of entries) {
-          if (entry.isDirectory() && !entry.name.startsWith('.') && !SKIPPED.has(entry.name)) {
-            next.push(path.join(dir, entry.name));
+          const inner = path.join(dir, entry.name);
+          if (
+            entry.isDirectory() &&
+            !entry.name.startsWith('.') &&
+            !SKIPPED.has(entry.name) &&
+            !isSkipped(inner)
+          ) {
+            next.push(inner);
           }
         }
       }
@@ -57,6 +70,12 @@ export async function scanForClones(
     }
   }
   return { clones: [...clones].sort(), missingRoots };
+}
+
+/** Whether `dir` is `folder` or inside it. `path.relative` knows whether the system ignores case. */
+function isWithin(dir: string, folder: string): boolean {
+  const relative = path.relative(folder, dir);
+  return relative === '' || (relative.split(path.sep)[0] !== '..' && !path.isAbsolute(relative));
 }
 
 /** The entries of a folder, or null when it is missing, is not a folder or may not be read. */

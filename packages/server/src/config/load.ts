@@ -56,13 +56,33 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
     sources['claude.dir'] = 'environment';
   }
 
+  // Conductor keeps its home where this variable says, so repo-pulse looks there too.
+  const conductorHome = environment.env['CONDUCTOR_HOME'];
+  if (
+    sources['conductor.home'] === 'default' &&
+    conductorHome !== undefined &&
+    conductorHome !== ''
+  ) {
+    config.conductor.home = conductorHome;
+    sources['conductor.home'] = 'environment';
+  }
+
   config.scan.roots = config.scan.roots.map((root) =>
     absolute(root, 'scan.roots', file, environment),
   );
   config.claude.dir = absolute(config.claude.dir, 'claude.dir', file, environment);
+  config.conductor.home = absolute(
+    config.conductor.home,
+    'conductor.home',
+    file,
+    environment,
+    sources['conductor.home'] === 'environment' ? 'CONDUCTOR_HOME' : undefined,
+  );
   if (config.preflight.path !== '') {
     config.preflight.path = absolute(config.preflight.path, 'preflight.path', file, environment);
   }
+  config.neglect.projects = neglectProjects(config.neglect.projects, file, environment);
+  checkConductorHome(config.conductor.home, config.scan.roots, file, environment);
   return { config, sources, file: { path: file, found: text !== null } };
 }
 
@@ -119,19 +139,81 @@ function flatten(file: ConfigFile): Record<string, unknown> {
   return flat;
 }
 
+/** The folder as a full path. `variable` names the environment variable it came from, if it did. */
 function absolute(
   folder: string,
   setting: string,
   file: string,
   environment: ConfigEnvironment,
+  variable?: string,
 ): string {
   const expanded = expandHome(folder, environment);
   if (!pathsFor(environment.platform).isAbsolute(expanded)) {
     throw new ConfigError(
-      `${file}: ${setting}: "${folder}" must be an absolute path or start with ~`,
+      variable === undefined
+        ? `${file}: ${setting}: "${folder}" must be an absolute path or start with ~`
+        : `${variable} must be an absolute path or start with ~, not "${folder}".`,
     );
   }
   return expanded;
+}
+
+/**
+ * The `neglect.projects` entries with each `local:` folder written the way the
+ * scanner writes a clone's path, so an entry and its clone are the same text:
+ * `~` expanded, the system's own separators, no separator at the end. One
+ * project listed twice is an error, since only one of its days could count.
+ */
+function neglectProjects(
+  entries: readonly string[],
+  file: string,
+  environment: ConfigEnvironment,
+): string[] {
+  const seen = new Set<string>();
+  return entries.map((text) => {
+    // The schema has already written every entry as `project=days`.
+    const at = text.lastIndexOf('=');
+    let project = text.slice(0, at);
+    const days = text.slice(at + 1);
+    if (project.startsWith('local:')) {
+      const folder = absolute(
+        project.slice('local:'.length),
+        'neglect.projects',
+        file,
+        environment,
+      );
+      project = `local:${pathsFor(environment.platform).resolve(folder)}`;
+    }
+    if (seen.has(project)) {
+      throw new ConfigError(`${file}: neglect.projects: "${project}" is listed more than once`);
+    }
+    seen.add(project);
+    return `${project}=${days}`;
+  });
+}
+
+/**
+ * The scanner never looks inside Conductor's home, so a scan root there would
+ * quietly find nothing, and the clones under it would drop off the page.
+ * That is a mistake in where one of the two points, so it is said at once.
+ */
+function checkConductorHome(
+  home: string,
+  roots: readonly string[],
+  file: string,
+  environment: ConfigEnvironment,
+): void {
+  const paths = pathsFor(environment.platform);
+  for (const root of roots) {
+    const relative = paths.relative(home, root);
+    const inside =
+      relative === '' || (relative.split(paths.sep)[0] !== '..' && !paths.isAbsolute(relative));
+    if (inside) {
+      throw new ConfigError(
+        `${file}: scan.roots: "${root}" is inside Conductor's home "${home}", which is never scanned. Set conductor.home, or CONDUCTOR_HOME, to Conductor's own folder.`,
+      );
+    }
+  }
 }
 
 function firstLine(text: string): string {

@@ -37,6 +37,10 @@ const ABOUT: Record<string, string> = {
   'telegram.weekly_review': 'Send the weekly review on Sunday',
   'telegram.weekly_time': 'When on Sunday the weekly review is sent',
   'telegram.name_private': 'Name private repositories in messages',
+  'conductor.url': "Conductor's address on this machine, where its status is read",
+  'conductor.home': "Conductor's folder, never scanned for clones",
+  'neglect.quiet_days': 'When a project you work on is raised as gone quiet',
+  'neglect.projects': 'Projects with a time of their own, in days',
 };
 
 const SECTION: Record<string, string> = {
@@ -48,6 +52,8 @@ const SECTION: Record<string, string> = {
   claude: 'Claude Code',
   preflight: 'preflight',
   telegram: 'Telegram',
+  conductor: 'Conductor',
+  neglect: 'Neglect',
 };
 
 export interface SettingSection {
@@ -81,11 +87,19 @@ export function every(seconds: number): string {
   return count === 1 ? `Every ${unit}` : `Every ${count} ${unit}s`;
 }
 
+/** After how many days, where 0 means never: "After 21 days", "After 1 day", "Off". */
+export function after(days: number): string {
+  if (days === 0) return 'Off';
+  return days === 1 ? 'After 1 day' : `After ${days} days`;
+}
+
 /** A setting's value in words. A list is returned as a list, to be set one entry per line. */
 export function valueWords(key: string, value: SettingValue): string | string[] {
   if (Array.isArray(value)) return value.length === 0 ? 'None' : value;
   if (typeof value === 'boolean') return value ? 'On' : 'Off';
   if (typeof value === 'number' && key.endsWith('_seconds')) return every(value);
+  if (typeof value === 'number' && key.endsWith('_days')) return after(value);
+  if (key === 'conductor.url' && value === '') return 'Off';
   return String(value);
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig, systemEnvironment } from './load.js';
+import { loopbackOrigin } from './schema.js';
 import { configFilePath, expandHome, type ConfigEnvironment } from './paths.js';
 
 function linux(file: string | null = null, env: Record<string, string> = {}): ConfigEnvironment {
@@ -77,6 +78,212 @@ describe('the Telegram token', () => {
   });
 });
 
+describe('the Conductor token', () => {
+  it('is no setting either, and the refusal does not repeat it', () => {
+    const load = () =>
+      loadConfig(linux('[conductor]\nurl = "http://127.0.0.1:3000"\ntoken = "made-up-read-token"'));
+    expect(load).toThrow('conductor.token: unknown setting');
+    let message = '';
+    try {
+      load();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).not.toContain('made-up-read-token');
+  });
+});
+
+describe("Conductor's address", () => {
+  const url = (text: string) =>
+    loadConfig(linux(`[conductor]\nurl = "${text}"`)).config.conductor.url;
+
+  it('is kept as its origin, on this machine and with its port', () => {
+    expect(url('http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
+    expect(url('http://127.0.0.1:3000/')).toBe('http://127.0.0.1:3000');
+    expect(url('http://LOCALHOST:4100')).toBe('http://localhost:4100');
+    expect(url('https://[::1]:8443')).toBe('https://[::1]:8443');
+    // Written out, the scheme's own port is a port the user chose, and it stays written.
+    expect(url('http://127.0.0.1:80')).toBe('http://127.0.0.1:80');
+    expect(url('https://localhost:443/')).toBe('https://localhost:443');
+    expect(url('')).toBe('');
+  });
+
+  it('is refused anywhere else, or with more than an origin, and the refusal does not repeat it', () => {
+    for (const bad of [
+      'http://127.0.0.1',
+      'http://localhost',
+      'http://[::1]',
+      'http://127.0.0.1:0',
+      'http://127.0.0.1:65536',
+      'http://192.168.1.20:3000',
+      'http://conductor.example:3000',
+      'http://127.0.0.1.example:3000',
+      'ftp://127.0.0.1:3000',
+      'http://someone:made-up-password@127.0.0.1:3000',
+      'http://127.0.0.1:3000/api',
+      'http://127.0.0.1:3000/?a=1',
+      'http://127.0.0.1:3000/#top',
+      'http:127.0.0.1:3000',
+      '127.0.0.1:3000',
+      'not an address',
+    ]) {
+      let message = '';
+      try {
+        url(bad);
+      } catch (error) {
+        expect(error).toBeInstanceOf(ConfigError);
+        message = (error as Error).message;
+      }
+      expect(message, bad).toContain(
+        "conductor.url: expected Conductor's address on this machine with its port",
+      );
+      expect(message).not.toContain('made-up-password');
+    }
+  });
+
+  it('reads an origin from the text alone', () => {
+    expect(loopbackOrigin('http://localhost:3000')).toBe('http://localhost:3000');
+    expect(loopbackOrigin('http://localhost:3000?')).toBeNull();
+    expect(loopbackOrigin('')).toBeNull();
+  });
+
+  it('reads what it returns back as itself', () => {
+    for (const text of [
+      'http://127.0.0.1:3000/',
+      'http://LOCALHOST:4100',
+      'https://[::1]:8443',
+      'http://127.0.0.1:80',
+      'https://localhost:443',
+      'http://127.0.0.1:080',
+    ]) {
+      const origin = loopbackOrigin(text);
+      expect(origin, text).not.toBeNull();
+      expect(loopbackOrigin(origin ?? ''), text).toBe(origin);
+    }
+  });
+});
+
+describe("Conductor's home", () => {
+  it('follows CONDUCTOR_HOME, unless the file says where', () => {
+    const moved = loadConfig(linux(null, { CONDUCTOR_HOME: '/srv/conductor' }));
+    expect(moved.config.conductor.home).toBe('/srv/conductor');
+    expect(moved.sources['conductor.home']).toBe('environment');
+
+    const set = loadConfig(
+      linux('[conductor]\nhome = "~/crew"', { CONDUCTOR_HOME: '/srv/conductor' }),
+    );
+    expect(set.config.conductor.home).toBe('/home/sam/crew');
+    expect(set.sources['conductor.home']).toBe('file');
+
+    expect(loadConfig(linux(null, { CONDUCTOR_HOME: '' })).config.conductor.home).toBe(
+      '/home/sam/.conductor',
+    );
+    expect(loadConfig(windows()).config.conductor.home).toBe('C:\\Users\\sam\\.conductor');
+    expect(() => loadConfig(linux('[conductor]\nhome = "conductor"'))).toThrow(
+      'conductor.home: "conductor" must be an absolute path or start with ~',
+    );
+  });
+
+  it('blames CONDUCTOR_HOME, not the file, for a folder it cannot use', () => {
+    expect(() => loadConfig(linux(null, { CONDUCTOR_HOME: 'conductor' }))).toThrow(
+      'CONDUCTOR_HOME must be an absolute path or start with ~, not "conductor".',
+    );
+  });
+
+  it('may not hold a scan root, since nothing in it is scanned', () => {
+    for (const env of [
+      linux(null, { CONDUCTOR_HOME: '/home/sam/projects' }),
+      linux(null, { CONDUCTOR_HOME: '~' }),
+      linux('[scan]\nroots = ["~/.conductor/worktrees"]'),
+      windows('[scan]\nroots = ["c:/users/SAM/.conductor"]'),
+    ]) {
+      expect(() => loadConfig(env)).toThrow("is inside Conductor's home");
+    }
+    // Conductor's home inside a scan root is how it usually is.
+    expect(loadConfig(linux('[scan]\nroots = ["~"]')).config.scan.roots).toEqual(['/home/sam']);
+    expect(() => loadConfig(windows('[scan]\nroots = ["D:\\\\.conductor"]'))).not.toThrow();
+  });
+});
+
+describe('neglect', () => {
+  const projects = (...entries: string[]) =>
+    loadConfig(linux(`[neglect]\nprojects = ${JSON.stringify(entries)}`)).config.neglect.projects;
+
+  it('reads each project with its own days, split on the last "="', () => {
+    expect(
+      projects(
+        'Rowan-Vale/Atlas-CLI=14',
+        ' fernhill-labs/tinycron = 0 ',
+        'local:/home/rowan/Sketches=365',
+      ),
+    ).toEqual([
+      'rowan-vale/atlas-cli=14',
+      'fernhill-labs/tinycron=0',
+      'local:/home/rowan/Sketches=365',
+    ]);
+    const onWindows = (...entries: string[]) =>
+      loadConfig(windows(`[neglect]\nprojects = ${JSON.stringify(entries)}`)).config.neglect
+        .projects;
+    expect(onWindows('local:C:\\a=b\\c=10')).toEqual(['local:C:\\a=b\\c=10']);
+  });
+
+  it('writes a local folder the way the scanner writes a clone', () => {
+    expect(projects('local:~/sketches=0', 'local:/srv/git/notes/=3')).toEqual([
+      'local:/home/sam/sketches=0',
+      'local:/srv/git/notes=3',
+    ]);
+    const onWindows = (...entries: string[]) =>
+      loadConfig(windows(`[neglect]\nprojects = ${JSON.stringify(entries)}`)).config.neglect
+        .projects;
+    expect(onWindows('local:C:/work/atlas-cli/=3', 'local:~/sketches=0')).toEqual([
+      'local:C:\\work\\atlas-cli=3',
+      'local:C:\\Users\\sam\\sketches=0',
+    ]);
+    expect(() => projects('local:sketches=0')).toThrow(
+      'neglect.projects: "sketches" must be an absolute path or start with ~',
+    );
+  });
+
+  it('takes each project once', () => {
+    expect(() => projects('Tidewater/Harbor-API=14', 'tidewater/harbor-api=7')).toThrow(
+      'neglect.projects: "tidewater/harbor-api" is listed more than once',
+    );
+    expect(() => projects('local:~/sketches=0', 'local:/home/sam/sketches/=5')).toThrow(
+      'neglect.projects: "local:/home/sam/sketches" is listed more than once',
+    );
+  });
+
+  it('takes at most 1000 projects', () => {
+    const many = Array.from({ length: 1001 }, (_, i) => `tidewater/repo-${i}=7`);
+    expect(() => projects(...many)).toThrow('neglect.projects: expected at most 1000 projects');
+  });
+
+  it('names an entry it cannot read', () => {
+    for (const bad of [
+      'rowan-vale/atlas-cli',
+      'rowan-vale/atlas-cli=',
+      'rowan-vale/atlas-cli=366',
+      'rowan-vale/atlas-cli=-1',
+      'rowan-vale/atlas-cli=1.5',
+      'rowan-vale/atlas-cli=soon',
+      'atlas-cli=14',
+      'local:=14',
+      '=14',
+    ]) {
+      expect(() => projects('tidewater/harbor-api=7', bad), bad).toThrow(
+        `neglect.projects.1: ${JSON.stringify(bad)} should be "owner/name=days" or "local:<folder>=days", with days from 0 to 365`,
+      );
+    }
+  });
+
+  it('takes a number of days from 0 to 365', () => {
+    expect(loadConfig(linux('[neglect]\nquiet_days = 0')).config.neglect.quietDays).toBe(0);
+    expect(() => loadConfig(linux('[neglect]\nquiet_days = 400'))).toThrow(
+      'neglect.quiet_days: too big',
+    );
+  });
+});
+
 describe('loadConfig', () => {
   it('works with no file at all', () => {
     const { config, sources, file } = loadConfig(linux());
@@ -100,6 +307,9 @@ describe('loadConfig', () => {
       weeklyTime: '18:00',
       namePrivate: false,
     });
+    // Conductor is not read until its address is set: that is also where its read token may go.
+    expect(config.conductor).toEqual({ url: '', home: '/home/sam/.conductor' });
+    expect(config.neglect).toEqual({ quietDays: 21, projects: [] });
     expect(new Set(Object.values(sources))).toEqual(new Set(['default']));
   });
 
@@ -154,6 +364,14 @@ describe('loadConfig', () => {
         weekly_review = true
         weekly_time = "20:00"
         name_private = true
+
+        [conductor]
+        url = "http://127.0.0.1:3000"
+        home = "~/agents/conductor"
+
+        [neglect]
+        quiet_days = 30
+        projects = ["Tidewater/Harbor-API=14", "local:/srv/git/sketches=0"]
       `),
     );
     expect(config).toEqual({
@@ -178,6 +396,11 @@ describe('loadConfig', () => {
         weeklyReview: true,
         weeklyTime: '20:00',
         namePrivate: true,
+      },
+      conductor: { url: 'http://127.0.0.1:3000', home: '/home/sam/agents/conductor' },
+      neglect: {
+        quietDays: 30,
+        projects: ['tidewater/harbor-api=14', 'local:/srv/git/sketches=0'],
       },
     });
     expect(new Set(Object.values(sources))).toEqual(new Set(['file']));

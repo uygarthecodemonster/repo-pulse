@@ -18,6 +18,8 @@ describe('scanForClones', () => {
     repo('projects', 'node_modules', 'some-package');
     repo('projects', '.cache', 'hidden-clone');
     repo('other', 'tinycron');
+    // Conductor's home, not hidden here, with an agent's worktree of a mission.
+    repo('projects', 'crew-home', 'worktrees', 'harbor-api', 'm-42', 'lead');
     // A linked worktree has a .git file, not a folder.
     mkdirSync(at('projects', 'atlas-cli-worktree'));
     writeFileSync(at('projects', 'atlas-cli-worktree', '.git'), 'gitdir: elsewhere\n');
@@ -73,6 +75,25 @@ describe('scanForClones', () => {
     );
     expect(clones).toEqual([at('other', 'tinycron')]);
     expect(missingRoots).toEqual([at('nowhere'), at('projects', 'a-file.txt')]);
+  });
+
+  it('never looks inside a folder it is told to skip, nor at a root inside one', async () => {
+    const home = at('projects', 'crew-home');
+    expect((await scanForClones([at('projects')], 8)).clones).toContain(
+      at('projects', 'crew-home', 'worktrees', 'harbor-api', 'm-42', 'lead'),
+    );
+    const { clones, missingRoots } = await scanForClones(
+      [at('projects'), path.join(home, 'worktrees')],
+      8,
+      [home, at('nowhere')],
+    );
+    expect(clones).toEqual([
+      at('projects', 'a', 'b', 'c', 'deep'),
+      at('projects', 'atlas-cli'),
+      at('projects', 'atlas-cli-worktree'),
+      at('projects', 'tidewater', 'harbor-api'),
+    ]);
+    expect(missingRoots).toEqual([]);
   });
 
   it('does not follow a link, so a loop cannot trap it', async () => {

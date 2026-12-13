@@ -308,9 +308,20 @@ desktop = true
 | `telegram.weekly_review`        | `false`                | The weekly review, on Sunday                                             |
 | `telegram.weekly_time`          | `"18:00"`              | When                                                                     |
 | `telegram.name_private`         | `false`                | Name private repositories in messages                                    |
+| `conductor.url`                 | `""` (off)             | Conductor's address on this machine, such as `"http://127.0.0.1:3000"`   |
+| `conductor.home`                | `~/.conductor`         | Conductor's folder. It is never scanned for clones                       |
+| `neglect.quiet_days`            | `21`                   | After how many quiet days a project you work on is raised, 0 for never   |
+| `neglect.projects`              | `[]`                   | Days for one project: `"owner/name=14"`, `"local:<folder>=0"`            |
 
 The default `scan.roots` are `~/projects`, `~/code`, `~/src`, `~/dev`,
 `~/repos` and `~/source/repos`; the ones that do not exist are skipped.
+
+`conductor.url` has to be an address on this machine (`127.0.0.1`,
+`localhost` or `[::1]`) with its port and nothing after it. Until it is set,
+Conductor is not read. `conductor.home` may not hold a scan root, since
+nothing in it is scanned. A `local:` folder in `neglect.projects` is a full
+path or starts with `~`, like the other folders, and each project is listed
+once.
 
 There is no setting for a token, on purpose. A configuration file that holds
 one is refused.
@@ -322,6 +333,7 @@ one is refused.
 | `REPO_PULSE_DATA_DIR`                                   | Where the cache is kept                                       |
 | `REPO_PULSE_PORT`                                       | The port, over the one in the file                            |
 | `CLAUDE_CONFIG_DIR`                                     | Where Claude Code keeps its files, unless `claude.dir` is set |
+| `CONDUCTOR_HOME`                                        | Conductor's folder, unless `conductor.home` is set            |
 | `REPO_PULSE_TELEGRAM_TOKEN`, `REPO_PULSE_TELEGRAM_CHAT` | The Telegram bot and chat, instead of the credential store    |
 
 The cache is one SQLite file: `%LOCALAPPDATA%\repo-pulse\repo-pulse.db` on

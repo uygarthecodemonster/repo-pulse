@@ -8,6 +8,8 @@ import { scanForClones } from './scan.js';
 export interface RefreshOptions {
   roots: readonly string[];
   maxDepth: number;
+  /** Folders whose clones are not the user's, such as Conductor's home. They are never scanned. */
+  skip?: readonly string[];
   now?: () => Date;
   /** How many clones are read at the same time. Each read starts a few git processes. */
   concurrency?: number;
@@ -32,9 +34,9 @@ export interface RefreshResult {
  */
 export async function refreshClones(
   db: DatabaseSync,
-  { roots, maxDepth, now = () => new Date(), concurrency = 4 }: RefreshOptions,
+  { roots, maxDepth, skip = [], now = () => new Date(), concurrency = 4 }: RefreshOptions,
 ): Promise<RefreshResult> {
-  const { clones: found, missingRoots } = await scanForClones(roots, maxDepth);
+  const { clones: found, missingRoots } = await scanForClones(roots, maxDepth, skip);
   const before = new Map(listClones(db).map((clone) => [clone.path, fingerprint(clone)]));
   const result: RefreshResult = { total: 0, changed: [], removed: 0, failed: [], missingRoots };
 

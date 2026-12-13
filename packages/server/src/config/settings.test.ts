@@ -40,6 +40,10 @@ describe('listSettings', () => {
       'telegram.weekly_review': true,
       'telegram.weekly_time': '19:45',
       'telegram.name_private': true,
+      'conductor.url': 'http://127.0.0.1:3100',
+      'conductor.home': '/home/rowan/.conductor-work',
+      'neglect.quiet_days': 28,
+      'neglect.projects': ['tidewater/harbor-api=14'],
     };
     expect(Object.keys(samples)).toEqual(Object.keys(SETTINGS));
     const config = defaultConfig();
