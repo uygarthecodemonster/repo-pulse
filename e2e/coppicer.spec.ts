@@ -32,7 +32,7 @@ async function follow(link: Locator): Promise<Page> {
 
 /** Checks that a tab shows the stand-in's page of this kind, with these details, and closes it. */
 async function checkStandInPage(tab: Page, kind: string, details: [string, string][]) {
-  await expect(tab).toHaveTitle('Stand-in for Conductor');
+  await expect(tab).toHaveTitle('Stand-in for Coppicer');
   await expect(tab.getByRole('heading', { level: 1 })).toHaveText(kind);
   await expect(tab.locator('dt')).toHaveText(details.map(([name]) => name));
   await expect(tab.locator('dd')).toHaveText(details.map(([, value]) => value));
@@ -75,7 +75,7 @@ async function needOfRef(
 const NEEDS = [
   {
     id: 'mission-waiting:m-4c1e',
-    action: 'Answer in Conductor',
+    action: 'Answer in Coppicer',
     path: '/attention/qu-042',
     page: 'Waiting for you',
     details: [['Item', 'qu-042']],
@@ -267,10 +267,10 @@ test.describe('Coppicer in the demo', () => {
     await open(page, '/agents');
     const teams = page.getByRole('region', { name: 'Teams' });
     await expect(
-      teams.getByText(/^Conductor: today \$4\.20 of \$25\.00 \(estimated\) · /),
+      teams.getByText(/^Coppicer: today \$4\.20 of \$25\.00 \(estimated\) · /),
     ).toBeVisible();
     // What Coppicer says of itself leads to its front page.
-    const front = teams.getByRole('link', { name: 'Open Conductor' });
+    const front = teams.getByRole('link', { name: 'Open Coppicer' });
     await expect(front).toHaveAttribute('href', `${origin}/`);
     await checkStandInPage(await follow(front), 'Front page', []);
 
@@ -320,12 +320,12 @@ test.describe('Coppicer in the demo', () => {
     const waiting = page.getByRole('region', { name: 'Waiting for you' });
     // Dated by the newest ask, as its need is, and with the approval's deadline on the browser's clock.
     await expect(
-      waiting.getByText(/^Conductor last asked \d+ minutes ago\. It is answered in Conductor\.$/),
+      waiting.getByText(/^Coppicer last asked \d+ minutes ago\. It is answered in Coppicer\.$/),
     ).toBeVisible();
     await expect(
       waiting.getByText(/^Denied (tomorrow |on \S+ \S+ )?at \d{2}:\d{2} if unanswered\.$/),
     ).toBeVisible();
-    const answer = waiting.getByRole('link', { name: 'Answer in Conductor for Payments retry' });
+    const answer = waiting.getByRole('link', { name: 'Answer in Coppicer for Payments retry' });
     await expect(answer).toHaveAttribute('href', `${origin}/attention/qu-042`);
     await checkStandInPage(await follow(answer), 'Waiting for you', [['Item', 'qu-042']]);
 
@@ -537,33 +537,33 @@ test.describe('Coppicer stopped', () => {
     ).toEqual([]);
 
     // After the sync time, behind a dot only the eye needs.
-    const note = page.getByText(/^(· )?Conductor not connected$/);
+    const note = page.getByText(/^(· )?Coppicer not connected$/);
     await open(page, `${app.url}/agents`);
     const team = page.getByRole('article', { name: 'Payments retry' });
-    await expect(team.getByText(/^From Conductor, /)).toBeVisible();
+    await expect(team.getByText(/^From Coppicer, /)).toBeVisible();
     await expect(note).toHaveCount(0);
 
     // Coppicer stops. Nothing answers at its address the next time it is read.
     await coppicer.close();
     await expect(async () => {
-      await app.scheduler.runSoon('conductor');
+      await app.scheduler.runSoon('coppicer');
       expect(await state()).toBe('not-running');
     }).toPass({ timeout: 30_000, intervals: [1000, 2000, 5000] });
 
     // The page that is open says so without being told, and keeps the team as last known.
     await expect(note).toHaveCount(1);
-    await expect(team.getByText(/^Last known, from Conductor, /)).toBeVisible();
+    await expect(team.getByText(/^Last known, from Coppicer, /)).toBeVisible();
 
     for (const view of VIEWS) {
       await open(page, `${app.url}${view.path}`);
       // Beside the sync time, once on every page, and never as an alert.
       await expect(note, view.path).toHaveCount(1);
-      await expect(page.getByRole('banner').getByText(/Conductor not connected/)).toHaveCount(1);
-      await expect(page.getByRole('alert').filter({ hasText: /Conductor/ })).toHaveCount(0);
+      await expect(page.getByRole('banner').getByText(/Coppicer not connected/)).toHaveCount(1);
+      await expect(page.getByRole('alert').filter({ hasText: /Coppicer/ })).toHaveCount(0);
       // Nor in other words, anywhere: no line names Coppicer together with a fault.
       const lines = (await page.locator('body').innerText()).split('\n');
       expect(
-        lines.filter((line) => line.includes('Conductor') && FAULT.test(line)),
+        lines.filter((line) => line.includes('Coppicer') && FAULT.test(line)),
         view.path,
       ).toEqual([]);
       await expect(page.getByRole('main').getByText(/not connected/i)).toHaveCount(
@@ -572,7 +572,7 @@ test.describe('Coppicer stopped', () => {
     }
 
     // The settings page has the details, said as a state and not as a fault.
-    const fact = page.locator('dt', { hasText: /^Conductor$/ }).locator('+ dd');
+    const fact = page.locator('dt', { hasText: /^Coppicer$/ }).locator('+ dd');
     await expect(fact.getByText('Not connected', { exact: true })).toBeVisible();
     await expect(fact.getByText(/^Nothing answers at its address/)).toBeVisible();
     await expect(fact.getByText(`At ${coppicer.url}`)).toBeVisible();

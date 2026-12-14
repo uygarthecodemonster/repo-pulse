@@ -165,7 +165,7 @@ describe('startFakeCoppicer', () => {
       expect(answer.headers['content-security-policy']).toBe(
         "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
       );
-      expect(answer.body).toContain('<title>Stand-in for Conductor</title>');
+      expect(answer.body).toContain('<title>Stand-in for Coppicer</title>');
       expect(answer.body).toContain(`<h1>${heading}</h1>`);
       for (const text of shown) expect(answer.body).toContain(`<dd>${text}</dd>`);
     }

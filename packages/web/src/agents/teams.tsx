@@ -231,8 +231,8 @@ export function Teams({ swarms, coppicer, now }: TeamsProps) {
             {line !== null && <p className="text-sm text-muted">{line}</p>}
             {hold !== null && <p className="text-sm font-medium">{hold}</p>}
           </div>
-          <CoppicerLink href={coppicer.link} label="Open Conductor">
-            Open Conductor
+          <CoppicerLink href={coppicer.link} label="Open Coppicer">
+            Open Coppicer
           </CoppicerLink>
         </div>
       )}

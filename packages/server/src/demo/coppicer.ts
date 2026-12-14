@@ -70,13 +70,13 @@ function readFixture(now: Date, url: string) {
   const missions = parseMissions(answer('missions', state.missions), url, readAt);
   const attention = parseAttention(answer('items', state.attention), url);
   if (meta.kind !== 'ok' || missions.kind !== 'ok' || attention.kind !== 'ok') {
-    throw new Error('The demo’s Conductor does not read as Conductor’s answers must.');
+    throw new Error('The demo’s Coppicer does not read as Coppicer’s answers must.');
   }
   const trees = Object.entries(state.trees).map(([mission, agents]) => {
     const tree = parseTree(answer('agents', agents), url, mission);
     // A team that does not read would quietly lose its sessions: say so, as for the rest.
     if (tree.kind !== 'ok')
-      throw new Error(`The demo’s Conductor has a team that does not read: ${mission}.`);
+      throw new Error(`The demo’s Coppicer has a team that does not read: ${mission}.`);
     return { mission, agents: tree.value };
   });
   return { readAt, meta: meta.value, missions: missions.value, attention: attention.value, trees };

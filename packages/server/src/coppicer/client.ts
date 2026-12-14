@@ -163,14 +163,14 @@ export function createCoppicerClient({
   now = () => new Date(),
   timeoutMs = READ_TIMEOUT_MS,
 }: CoppicerClientOptions): CoppicerClient {
-  if (loopbackOrigin(url) !== url) throw new Error('Conductor is read only on this machine.');
+  if (loopbackOrigin(url) !== url) throw new Error('Coppicer is read only on this machine.');
   /** When each address was last asked for, without its query: the contract's limits are per address. */
   const askedAt = new Map<string, number>();
   /** The last answer to each read, query included. */
   const answers = new Map<string, Answer>();
 
   const read = async (path: string): Promise<ReadResult> => {
-    if (!READ_PATH.test(path)) throw new Error("Not a read of Conductor's status API.");
+    if (!READ_PATH.test(path)) throw new Error("Not a read of Coppicer's status API.");
     const address = path.split('?')[0] ?? path;
     const at = now().getTime();
     const last = askedAt.get(address);

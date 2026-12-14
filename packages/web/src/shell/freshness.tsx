@@ -40,16 +40,16 @@ export function describeCoppicer(
   if (coppicer === null || coppicer.state === 'off') return { note: null, detail: [] };
   const { state, readAt } = coppicer;
   if (state === 'connected') {
-    return { note: null, detail: readAt === null ? [] : [`Conductor read ${since(readAt, now)}.`] };
+    return { note: null, detail: readAt === null ? [] : [`Coppicer read ${since(readAt, now)}.`] };
   }
-  if (state === 'connecting') return { note: null, detail: ['Connecting to Conductor.'] };
+  if (state === 'connecting') return { note: null, detail: ['Connecting to Coppicer.'] };
   return {
     note: COPPICER_WORDS[state].header,
     detail: [
       coppicerMeaning(coppicer),
       readAt === null
-        ? 'Nothing has been read from Conductor yet.'
-        : `Last read from Conductor ${since(readAt, now)}.`,
+        ? 'Nothing has been read from Coppicer yet.'
+        : `Last read from Coppicer ${since(readAt, now)}.`,
       'Settings has the details.',
     ],
   };

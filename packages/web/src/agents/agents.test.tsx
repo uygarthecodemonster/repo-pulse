@@ -351,12 +351,12 @@ describe('Coppicer’s teams on the Agents view', () => {
     }).parentElement;
     if (card === null) throw new Error('the card is missing');
     expect(
-      within(card).getByText('Conductor last asked 4 minutes ago. It is answered in Conductor.'),
+      within(card).getByText('Coppicer last asked 4 minutes ago. It is answered in Coppicer.'),
     ).toBeDefined();
     expect(within(card).getByText('The team waits until you answer.')).toBeDefined();
     expect(
       within(card)
-        .getByRole('link', { name: 'Answer in Conductor for Payments retry' })
+        .getByRole('link', { name: 'Answer in Coppicer for Payments retry' })
         .getAttribute('href'),
     ).toBe(`${COPPICER}/attention/i-1`);
     expect(
@@ -397,7 +397,7 @@ describe('Coppicer’s teams on the Agents view', () => {
         repo: 'fernhill-labs/quillmark',
         title: 'Fixture cleanup is held at its budget',
         evidence: 'Spend $10.00 of $10.00.',
-        risk: 'The team does nothing more until you raise its budget or stop it in Conductor.',
+        risk: 'The team does nothing more until you raise its budget or stop it in Coppicer.',
         since: ago(11),
         primary: { label: 'Open mission', method: 'link', target: `${COPPICER}/missions/m-3` },
         more: [],
@@ -431,7 +431,7 @@ describe('Coppicer’s teams on the Agents view', () => {
     expect(within(review).getByText('docs-site')).toBeDefined();
     expect(within(review).getByText('9 files changed, +340 −52, checks passed.')).toBeDefined();
     expect(
-      within(review).getByText('Nothing of it is merged until you review it in Conductor.'),
+      within(review).getByText('Nothing of it is merged until you review it in Coppicer.'),
     ).toBeDefined();
     expect(
       within(review)
@@ -466,11 +466,11 @@ describe('Coppicer’s teams on the Agents view', () => {
     expect(within(region_).getByText('1 team, 1 under way')).toBeDefined();
     expect(
       within(region_).getByText(
-        'Conductor: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
+        'Coppicer: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
       ),
     ).toBeDefined();
     // What Coppicer says of itself is seen to on its front page.
-    const front = within(region_).getByRole('link', { name: 'Open Conductor' });
+    const front = within(region_).getByRole('link', { name: 'Open Coppicer' });
     expect(front.getAttribute('href')).toBe(`${COPPICER}/`);
     expect(front.getAttribute('target')).toBe('_blank');
     const team = within(region_).getByRole('article', { name: 'Payments retry' });
@@ -480,7 +480,7 @@ describe('Coppicer’s teams on the Agents view', () => {
       '/repos/tidewater/harbor-api',
     );
     expect(within(team).getByText('3 of 7 agents done')).toBeDefined();
-    expect(within(team).getByText('From Conductor, just now')).toBeDefined();
+    expect(within(team).getByText('From Coppicer, just now')).toBeDefined();
     expect(
       within(team).getByRole('link', { name: 'Open mission Payments retry' }).getAttribute('href'),
     ).toBe(`${COPPICER}/missions/m-1`);
@@ -530,11 +530,11 @@ describe('Coppicer’s teams on the Agents view', () => {
     server(teams({ sessions: [], swarms: [held], coppicer: coppicer({ onHold: true }) }));
     renderPage(<AgentsPage />);
     const region_ = await region('Teams');
-    expect(within(region_).getByText('Everything is on hold in Conductor')).toBeDefined();
+    expect(within(region_).getByText('Everything is on hold in Coppicer')).toBeDefined();
     // One way into Coppicer for its line and its hold, where the hold is lifted.
     expect(
       within(region_)
-        .getAllByRole('link', { name: 'Open Conductor' })
+        .getAllByRole('link', { name: 'Open Coppicer' })
         .map((link) => link.getAttribute('href')),
     ).toEqual([`${COPPICER}/`]);
     const team = within(region_).getByRole('article', { name: 'Payments retry' });
@@ -581,7 +581,7 @@ describe('Coppicer’s teams on the Agents view', () => {
     expect(within(waiting).getByText('An agent stopped to ask')).toBeDefined();
     expect(within(waiting).getByRole('heading', { name: 'Waiting in harbor-api' })).toBeDefined();
     const region_ = await region('Teams');
-    expect(within(region_).queryByText(/^Conductor:/)).toBeNull();
+    expect(within(region_).queryByText(/^Coppicer:/)).toBeNull();
     const team = within(region_).getByRole('article', { name: 'Payments retry' });
     expect(within(team).getByText('From hook events')).toBeDefined();
     expect(within(team).queryByRole('link', { name: /^Open mission/ })).toBeNull();
@@ -640,7 +640,7 @@ describe('Coppicer’s teams on the Agents view', () => {
 
     const teams_ = await region('Teams');
     // While Coppicer is not connected, it says nothing of itself, so there is no way to its front page.
-    expect(within(teams_).queryByRole('link', { name: 'Open Conductor' })).toBeNull();
+    expect(within(teams_).queryByRole('link', { name: 'Open Coppicer' })).toBeNull();
     const team = within(teams_).getByRole('article', { name: 'Payments retry' });
     const outline = within(team).getByRole('list', { name: 'Agents of Payments retry' });
     expect(within(outline).queryByRole('link', { name: /^Open agent/ })).toBeNull();
@@ -655,8 +655,8 @@ describe('Coppicer’s teams on the Agents view', () => {
     server(none);
     renderPage(<AgentsPage />);
     const region_ = await region('Teams');
-    expect(within(region_).getByText('No team of Conductor’s this week')).toBeDefined();
-    expect(within(region_).getByText('Conductor: today $4.20 of $25.00 (estimated)')).toBeDefined();
+    expect(within(region_).getByText('No team of Coppicer’s this week')).toBeDefined();
+    expect(within(region_).getByText('Coppicer: today $4.20 of $25.00 (estimated)')).toBeDefined();
     expect(within(region_).queryByRole('article')).toBeNull();
   });
 
@@ -708,14 +708,14 @@ describe('Coppicer’s teams on the Agents view', () => {
     const both = renderPage(<AgentsPage />);
     await region('Teams');
     expect(subtitle()).toBe(
-      'Your Claude Code sessions on this machine and Conductor’s teams: what they did, never what was said.',
+      'Your Claude Code sessions on this machine and Coppicer’s teams: what they did, never what was said.',
     );
     both.unmount();
 
     server(teams({ enabled: false }));
     renderPage(<AgentsPage />);
     await region('Teams');
-    expect(subtitle()).toBe('Conductor’s teams: what they did, never what was said.');
+    expect(subtitle()).toBe('Coppicer’s teams: what they did, never what was said.');
   });
 
   it('brings the team a link names into view', async () => {

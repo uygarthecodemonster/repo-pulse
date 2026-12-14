@@ -156,9 +156,9 @@ function TeamCard({
         <p className="text-sm font-medium text-fail-fg">{words.risk}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <ActionButton
-            action={{ label: 'Answer in Conductor', method: 'link', target: waiting.link }}
+            action={{ label: 'Answer in Coppicer', method: 'link', target: waiting.link }}
             variant="primary"
-            name={`Answer in Conductor for ${swarm.name}`}
+            name={`Answer in Coppicer for ${swarm.name}`}
           />
           <a
             href={`#${teamAnchor(swarm.id)}`}

@@ -70,7 +70,7 @@ describe('what Coppicer waits for', () => {
       // The newest item's, so one that comes in after a dismiss brings it back.
       since: at(-3),
       primary: {
-        label: 'Answer in Conductor',
+        label: 'Answer in Coppicer',
         method: 'link',
         target: `${COPPICER_URL}/attention/qu-1`,
       },
@@ -231,7 +231,7 @@ describe('a mission that failed', () => {
       repo: 'tidewater/harbor-api',
       title: 'Cache warmup failed',
       evidence: 'Its lead failed. 2 parts of the task left undone.',
-      risk: 'The team has stopped. What becomes of its work is decided in Conductor.',
+      risk: 'The team has stopped. What becomes of its work is decided in Coppicer.',
       since: at(-60),
       primary: {
         label: 'Open result',
@@ -299,7 +299,7 @@ describe('a mission that is ready to review', () => {
       repo: 'tidewater/harbor-api',
       title: 'Docs pass is ready to review',
       evidence: '9 files changed, +340 −52, checks passed.',
-      risk: 'Nothing of it is merged until you review it in Conductor.',
+      risk: 'Nothing of it is merged until you review it in Coppicer.',
       since: at(-20),
       primary: {
         label: 'Review result',
@@ -362,7 +362,7 @@ describe('a mission held at its budget', () => {
       title: 'Fixture cleanup is held at its budget',
       evidence:
         'Spend $10.00 of $10.00 (estimated), Tokens 3 M of 3 M, Time 95 min of 90 min, Agents 4 of 4.',
-      risk: 'The team does nothing more until you raise its budget or stop it in Conductor.',
+      risk: 'The team does nothing more until you raise its budget or stop it in Coppicer.',
       since: at(-11),
       primary: { label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-1` },
       more: [],
@@ -394,7 +394,7 @@ describe('a mission that stalled', () => {
       repo: 'tidewater/harbor-api',
       title: 'Timezone fixes has stalled',
       evidence: 'No progress for 25 min.',
-      risk: 'It goes no further until someone looks at it in Conductor.',
+      risk: 'It goes no further until someone looks at it in Coppicer.',
       since: at(-25),
       primary: { label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-1` },
       more: [],

@@ -208,7 +208,7 @@ describe('the MCP server', () => {
       evidence: 'Approval: a shell command.',
       why: 'Denied at 12:14 if unanswered.',
       since: ago(3),
-      next_step: 'Answer it in Conductor. Only the user can.',
+      next_step: 'Answer it in Coppicer. Only the user can.',
     });
     expect(JSON.stringify(waiting)).not.toContain('/attention/');
     expect(stalled).toMatchObject({

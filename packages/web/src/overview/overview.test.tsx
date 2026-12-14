@@ -289,7 +289,7 @@ describe('the overview', () => {
           evidence: 'Approval: a shell command. For refunds, through lead.',
           risk: 'Denied at 15:14 if unanswered.',
           primary: {
-            label: 'Answer in Conductor',
+            label: 'Answer in Coppicer',
             method: 'link',
             target: `${coppicer}/attention/ap-1`,
           },
@@ -298,7 +298,7 @@ describe('the overview', () => {
         need('mission-stalled:m-2', {
           kind: 'mission-stalled',
           title: 'Timezone fixes has stalled',
-          risk: 'It goes no further until someone looks at it in Conductor.',
+          risk: 'It goes no further until someone looks at it in Coppicer.',
           primary: { label: 'Open mission', method: 'link', target: `${coppicer}/missions/m-2` },
           more: [],
         }),
@@ -311,7 +311,7 @@ describe('the overview', () => {
       name: (_name, element) => element.textContent.includes('Approval waiting in Payments retry'),
     });
     expect(within(card).getByText('Denied at 15:14 if unanswered.')).toBeDefined();
-    const answer = within(card).getByRole('link', { name: 'Answer in Conductor' });
+    const answer = within(card).getByRole('link', { name: 'Answer in Coppicer' });
     expect(answer.getAttribute('href')).toBe(`${coppicer}/attention/ap-1`);
     expect(answer.getAttribute('target')).toBe('_blank');
     expect(within(card).getByRole('link', { name: 'Open mission' }).getAttribute('href')).toBe(
@@ -370,7 +370,7 @@ describe('the overview', () => {
         moving('mission-held:m-2', {
           kind: 'mission-held',
           title: 'Docs pass',
-          detail: 'Paused in Conductor',
+          detail: 'Paused in Coppicer',
           url: 'http://127.0.0.1:3000/missions/m-2',
           team: '/agents#mission-m-2',
         }),

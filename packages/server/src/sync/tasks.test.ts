@@ -265,11 +265,11 @@ describe('createSyncTasks', () => {
           },
         },
       });
-    expect(tasks().map((task) => task.name)).not.toContain('conductor');
+    expect(tasks().map((task) => task.name)).not.toContain('coppicer');
     config.coppicer.url = 'http://127.0.0.1:3999';
     const names = tasks().map((task) => task.name);
-    expect(names.indexOf('conductor')).toBe(names.indexOf('preflight') + 1);
-    const coppicer = tasks().find((task) => task.name === 'conductor');
+    expect(names.indexOf('coppicer')).toBe(names.indexOf('preflight') + 1);
+    const coppicer = tasks().find((task) => task.name === 'coppicer');
     expect([coppicer?.intervalMs, coppicer?.github]).toEqual([15_000, false]);
     // Never a failed sync: how it stands is said in the cache.
     expect(await coppicer?.run()).toEqual(['coppicer']);

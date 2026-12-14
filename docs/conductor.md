@@ -37,7 +37,7 @@ repo-pulse's side.
   agent's worktree is not one of your projects, so it is not counted as a
   clone. The swarm files there are read, never written.
 - **Mission names stay on this machine.** Telegram only ever says what kind
-  of thing Conductor waits for ("Conductor is waiting for you"). It never
+  of thing Conductor waits for ("Coppicer is waiting for you"). It never
   names the mission, its project or what it asks. Desktop notifications
   leave Conductor out altogether.
 - **It is calm when Conductor is away.** Conductor not running is a normal
@@ -140,13 +140,13 @@ kind already goes.
 
 | From Conductor                                       | Where                    | How                                                                                                       |
 | ---------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Approvals and questions waiting for you              | Needs you, **now**       | One card per mission: "3 approvals and 1 question waiting in Payments retry". "Answer in Conductor"       |
+| Approvals and questions waiting for you              | Needs you, **now**       | One card per mission: "3 approvals and 1 question waiting in Payments retry". "Answer in Coppicer"        |
 | A mission that failed                                | Needs you, soon          | The reason in words, and how many parts were left undone. "Open result"                                   |
 | A mission ready to review                            | Needs you, soon          | "9 files changed, +340 −52, checks passed". "Review result"                                               |
 | A mission held at its budget                         | Needs you, soon          | Each budget that is used up: "Spend $10.00 of $10.00 (estimated)". "Open mission"                         |
 | A running mission that has stalled                   | Needs you, soon          | "No progress for 25 min". "Open mission", and "Send a team" to take over                                  |
 | A running mission                                    | Moving                   | Agents done of total, spend against its limit, time since its last progress. "Show team" goes to its tree |
-| A mission paused in Conductor, or everything on hold | Moving, last             | "Paused in Conductor", "Everything is on hold in Conductor", or "Conductor's kill switch was used"        |
+| A mission paused in Conductor, or everything on hold | Moving, last             | "Paused in Coppicer", "Everything is on hold in Coppicer", or "Coppicer's kill switch was used"           |
 | A mission completed and accepted or merged           | Done this week           | A row and a brick in the week's picture. In the weekly review, listed and counted per week and project    |
 | A team and its agents                                | Agents, under "Teams"    | An outline, with budgets, state words and a link to each agent                                            |
 | Live agents in a project                             | The fleet                | Counted in the tile's words and its tooltip                                                               |
@@ -186,15 +186,15 @@ place shows an error about Conductor.
 | Off                | nothing                                  | `coppicer.url` is not set                                             |
 | Connecting         | nothing (the tooltip says it)            | Conductor has not been read yet at this address                       |
 | Connected          | nothing (the tooltip gives the age)      | Read well                                                             |
-| Not connected      | "Conductor not connected"                | Nothing answers at the address. Normal while Conductor is not running |
-| No status API yet  | "Conductor has no status API yet"        | Something answered, but `meta` was not found                          |
-| Needs a read token | "Conductor needs a read token"           | Conductor asked for a token and none was found                        |
-| Refused the token  | "Conductor refused the read token"       | Conductor did not accept the token that was sent                      |
-| Different contract | "Conductor speaks a different contract"  | It speaks another version. Nothing more is read until both agree      |
-| Not understood     | "Conductor's answer was not understood"  | An answer that is not one of Conductor's, or a redirect               |
+| Not connected      | "Coppicer not connected"                 | Nothing answers at the address. Normal while Conductor is not running |
+| No status API yet  | "Coppicer has no status API yet"         | Something answered, but `meta` was not found                          |
+| Needs a read token | "Coppicer needs a read token"            | Conductor asked for a token and none was found                        |
+| Refused the token  | "Coppicer refused the read token"        | Conductor did not accept the token that was sent                      |
+| Different contract | "Coppicer speaks a different contract"   | It speaks another version. Nothing more is read until both agree      |
+| Not understood     | "Coppicer's answer was not understood"   | An answer that is not one of Conductor's, or a redirect               |
 
 On a mismatch, Settings names both versions: "repo-pulse speaks contract 1;
-this Conductor speaks 2."
+this Coppicer speaks 2."
 
 Whatever the state, Settings also says when sessions marked with another
 contract were left out, and how many swarm files speak another contract
@@ -212,7 +212,7 @@ When it is not live, what was read is kept and shown with its age:
 
 - Needs you and Moving show nothing of Conductor.
 - The Agents view keeps the last known teams, each with where it came from
-  and when ("Last known, from Conductor, 14:02").
+  and when ("Last known, from Coppicer, 14:02").
 - Done keeps finished missions. That is history.
 - A team's sessions behave as ordinary agent sessions again, so an agent
   that waits for you is never lost while Conductor is away. One that waits
@@ -234,7 +234,7 @@ id (only its folder named its team, or the hook had no valid agent id) has
 "Open mission" instead.
 
 Above the teams, the page's "Waiting for you" lists the teams that wait
-for you: first one that asks something, with "Answer in Conductor", then,
+for you: first one that asks something, with "Answer in Coppicer", then,
 in the order Needs you has them, one ready to review, with "Review result",
 and one held at its budget, with "Open mission". Each card says what its
 need in Needs you says, and "Show team" goes to its outline. A team whose
@@ -246,7 +246,7 @@ when you snoozed or dismissed its need, or set its project aside.
 
 The tree comes from the first of these that exists:
 
-1. **Conductor's status API**, while it can be read ("From Conductor, 8 s
+1. **Conductor's status API**, while it can be read ("From Coppicer, 8 s
    ago").
 2. **The swarm file** Conductor leaves at
    `<home>/missions/<mission>/swarm.json`, read only while Conductor is not
@@ -299,10 +299,10 @@ show as "Unknown": the file cannot say what they do now.
   listed with it, and left out of Needs you, Moving, the Agents lists and
   the MCP tools. What waits there is Conductor's to say.
 - While Conductor is connected, a line above the teams gives its own
-  budgets and how much of each usage window is used: "Conductor: today
+  budgets and how much of each usage window is used: "Coppicer: today
   $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at
   16:00". While it is live, it also says when everything is on hold or the
-  kill switch was used. "Open Conductor" beside it goes to Conductor's front
+  kill switch was used. "Open Coppicer" beside it goes to Conductor's front
   page, the configured address.
 
 ### How a session is known to be a team's
@@ -441,7 +441,7 @@ ends early when you work on the project again.
 
 ## How often, and how much
 
-- The `conductor` task runs every 15 seconds while `coppicer.url` is set.
+- The `coppicer` task runs every 15 seconds while `coppicer.url` is set.
   A round reads `meta`, then `attention`, then `missions`, then the trees of
   up to 4 open missions, those read longest ago first.
 - Each address is asked for at most every 5 seconds (`meta`, `attention`)
@@ -456,7 +456,7 @@ ends early when you work on the project again.
   usage sources are kept from one answer.
 - Missions are kept for 400 days after they ended, as the history of what
   was done. An unfinished mission Conductor no longer lists is kept for 30
-  days after it was last read, and at most 5,000 are kept. The `conductor` task does
+  days after it was last read, and at most 5,000 are kept. The `coppicer` task does
   this cleaning itself, once a day, so it works without GitHub.
 - When the address changes, everything read from the old one is forgotten.
 
@@ -570,5 +570,5 @@ Still to settle with Conductor:
 `repo-pulse demo` runs a stand-in Conductor on this machine, on the port
 after the demo's (or a free one when that is taken), with invented teams and its own token. It answers the
 status reads the way Conductor does, and it shows a plain page, "Stand-in
-for Conductor", at each address that a link goes to. The demo never reads
+for Coppicer", at each address that a link goes to. The demo never reads
 your own Conductor, whatever your configuration says.

@@ -12,7 +12,7 @@ follow [Semantic Versioning](https://semver.org).
   address on this machine, and repo-pulse reads its status API, with `GET`
   only. Off until you set it. See [docs/conductor.md](docs/conductor.md).
 - **Needs you**: approvals and questions a team waits for, grouped by
-  mission, with "Answer in Conductor"; missions that failed, stalled, are
+  mission, with "Answer in Coppicer"; missions that failed, stalled, are
   ready to review or are held at their budget.
 - **Moving**: running missions, with agents done, spend and the time since
   their last progress, and missions paused in Conductor. **Done**: finished

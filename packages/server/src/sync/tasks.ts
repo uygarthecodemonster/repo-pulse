@@ -131,7 +131,7 @@ export function createSyncTasks({
       ? []
       : [
           {
-            name: 'conductor',
+            name: 'coppicer',
             intervalMs: seconds(COPPICER_SECONDS),
             github: false,
             run: createCoppicerTask({

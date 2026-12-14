@@ -88,14 +88,14 @@ describe('what Coppicer waits for', () => {
       needLine(need(kind, { title: 'Payments retry is ready to review' }), everything),
     );
     expect(lines).toEqual([
-      '• Conductor is waiting for you',
-      '• A mission in Conductor failed',
-      '• A mission in Conductor has stalled',
-      '• A mission in Conductor is ready to review',
-      '• A mission in Conductor is held at its budget',
+      '• Coppicer is waiting for you',
+      '• A mission in Coppicer failed',
+      '• A mission in Coppicer has stalled',
+      '• A mission in Coppicer is ready to review',
+      '• A mission in Coppicer is held at its budget',
     ]);
     expect(needLine(need('mission-waiting'), { named: () => false })).toBe(
-      '• Conductor is waiting for you',
+      '• Coppicer is waiting for you',
     );
     const text = digestText(
       kinds.map((kind) =>
@@ -124,7 +124,7 @@ describe('what Coppicer waits for', () => {
       wording(),
     );
     expect(text.split('\n').at(-1)).toBe(
-      'Also: 2 missions waiting in Conductor, 1 failed mission, 1 stalled mission, 2 missions ready to review, 2 missions held at their budget.',
+      'Also: 2 missions waiting in Coppicer, 1 failed mission, 1 stalled mission, 2 missions ready to review, 2 missions held at their budget.',
     );
   });
 });

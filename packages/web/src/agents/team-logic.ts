@@ -207,9 +207,9 @@ export function waitingWords(
   waiting: NonNullable<Swarm['waiting']>,
   now: Date,
 ): { asked: string; risk: string } {
-  const who = waiting.count === 1 ? 'Conductor asked' : 'Conductor last asked';
+  const who = waiting.count === 1 ? 'Coppicer asked' : 'Coppicer last asked';
   return {
-    asked: `${who} ${forWords(waiting.since, now)} ago. It is answered in Conductor.`,
+    asked: `${who} ${forWords(waiting.since, now)} ago. It is answered in Coppicer.`,
     risk:
       waiting.expiresAt === null
         ? 'The team waits until you answer.'
@@ -230,7 +230,7 @@ function percent(share: number): number {
 export function coppicerLine(coppicer: AgentsCoppicer, now: Date): string {
   const { live, readAt } = coppicer;
   const head =
-    live || readAt === null ? 'Conductor' : `Conductor, last known at ${clockWords(readAt, now)}`;
+    live || readAt === null ? 'Coppicer' : `Coppicer, last known at ${clockWords(readAt, now)}`;
   const spend = coppicer.budgets.find((budget) => budget.name === 'spendUsd');
   const parts = [
     spend === undefined
@@ -246,26 +246,26 @@ export function coppicerLine(coppicer: AgentsCoppicer, now: Date): string {
     ),
   ].filter((part) => part !== null);
   return parts.length === 0
-    ? 'Conductor is connected, and said nothing of its budgets.'
+    ? 'Coppicer is connected, and said nothing of its budgets.'
     : `${head}: ${parts.join(' · ')}`;
 }
 
 /** What holds every team, while Coppicer is live: the kill switch, else a hold on everything. */
 export function holdWords(coppicer: AgentsCoppicer | null): string | null {
   if (coppicer?.live !== true) return null;
-  if (coppicer.killed) return "Conductor's kill switch was used";
-  return coppicer.onHold ? 'Everything is on hold in Conductor' : null;
+  if (coppicer.killed) return "Coppicer's kill switch was used";
+  return coppicer.onHold ? 'Everything is on hold in Coppicer' : null;
 }
 
 /** Where what is shown of a team comes from, and how old it is. */
 export function freshness(swarm: Swarm, now: Date): string {
   const { source, readAt, live } = swarm;
   if (source === 'sessions') return 'From hook events';
-  if (readAt === null) return source === 'manifest' ? 'From the swarm file' : 'From Conductor';
+  if (readAt === null) return source === 'manifest' ? 'From the swarm file' : 'From Coppicer';
   if (source === 'manifest') return `Last known, from the swarm file, ${clockWords(readAt, now)}`;
   return live
-    ? `From Conductor, ${ageWords(readAt, now)}`
-    : `Last known, from Conductor, ${clockWords(readAt, now)}`;
+    ? `From Coppicer, ${ageWords(readAt, now)}`
+    : `Last known, from Coppicer, ${clockWords(readAt, now)}`;
 }
 
 /** How long an agent has been at it, or was: "34 min". Null when it never started. */
@@ -277,7 +277,7 @@ export function elapsedWords(agent: SwarmAgent, now: Date): string | null {
 
 /** What the teams are, in a few words: "3 teams, 2 under way". Only a live team is said to be under way. */
 export function teamsSummary(swarms: readonly Swarm[]): string {
-  if (swarms.length === 0) return 'No team of Conductor’s this week';
+  if (swarms.length === 0) return 'No team of Coppicer’s this week';
   const open = swarms.filter(
     (swarm) => swarm.live && swarm.state !== null && OPEN_MISSION_STATES.includes(swarm.state),
   ).length;
@@ -353,7 +353,7 @@ export function agentsSubtitle(
   agents: Pick<Agents, 'enabled' | 'swarms' | 'coppicer'> | undefined,
 ): string {
   const sessions = 'Your Claude Code sessions on this machine';
-  const teams = 'Conductor’s teams';
+  const teams = 'Coppicer’s teams';
   const what =
     agents === undefined || !showsTeams(agents)
       ? sessions

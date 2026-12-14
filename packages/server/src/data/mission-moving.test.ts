@@ -92,7 +92,7 @@ describe('buildMissionMoving', () => {
     expect(held).toMatchObject({
       id: 'mission-held:m-1',
       kind: 'mission-held',
-      detail: 'Paused in Conductor',
+      detail: 'Paused in Coppicer',
       progress: null,
       team: '/agents#mission-m-1',
     });
@@ -116,11 +116,11 @@ describe('buildMissionMoving', () => {
       'mission-held:review',
     ]);
     expect(new Set(held.map((item) => item.detail))).toEqual(
-      new Set(['Everything is on hold in Conductor']),
+      new Set(['Everything is on hold in Coppicer']),
     );
     expect(held.every((item) => item.progress === null)).toBe(true);
     expect(moving({ missions, onHold: true, killed: true })[0]?.detail).toBe(
-      "Conductor's kill switch was used",
+      "Coppicer's kill switch was used",
     );
   });
 });

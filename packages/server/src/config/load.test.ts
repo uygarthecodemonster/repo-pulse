@@ -174,7 +174,7 @@ describe("Coppicer's address", () => {
         message = (error as Error).message;
       }
       expect(message, bad).toContain(
-        "coppicer.url: expected Conductor's address on this machine with its port",
+        "coppicer.url: expected Coppicer's address on this machine with its port",
       );
       expect(message).not.toContain('made-up-password');
     }
@@ -243,7 +243,7 @@ describe("Coppicer's home", () => {
       linux('[scan]\nroots = ["~/.coppicer/worktrees"]'),
       windows('[scan]\nroots = ["c:/users/SAM/.coppicer"]'),
     ]) {
-      expect(() => loadConfig(env)).toThrow("is inside Conductor's home");
+      expect(() => loadConfig(env)).toThrow("is inside Coppicer's home");
     }
     // Coppicer's home inside a scan root is how it usually is.
     expect(loadConfig(linux('[scan]\nroots = ["~"]')).config.scan.roots).toEqual(['/home/sam']);

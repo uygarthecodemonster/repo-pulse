@@ -77,7 +77,7 @@ const coppicerUrl = z
   .string()
   .refine((text) => text === '' || loopbackOrigin(text) !== null, {
     error:
-      'expected Conductor\'s address on this machine with its port, such as "http://127.0.0.1:3000", or "" for off',
+      'expected Coppicer\'s address on this machine with its port, such as "http://127.0.0.1:3000", or "" for off',
   })
   .transform((text) => loopbackOrigin(text) ?? '');
 

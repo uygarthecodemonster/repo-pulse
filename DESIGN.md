@@ -115,7 +115,7 @@ while another one runs.
 | `local`        | 30 s             | Local clones: status, branches, stashes                                   | `sync.local_seconds`    |
 | `agents`       | 15 s             | Claude Code's session files, from where each was last read                | fixed                   |
 | `preflight`    | 60 s             | `preflight` in clones whose uncommitted changes are new, at most 3 a pass | fixed                   |
-| `conductor`    | 15 s             | Conductor's status, missions, what waits and up to 4 teams (when set)     | fixed                   |
+| `coppicer`     | 15 s             | Conductor's status, missions, what waits and up to 4 teams (when set)     | fixed                   |
 | `repositories` | 5 min            | The list of your repositories                                             | `sync.activity_seconds` |
 | `needs`        | 60 s             | Open pull requests and issues that involve you; CI runs                   | `sync.needs_seconds`    |
 | `activity`     | 5 min            | Work that ended in the last 8 days; repository events                     | `sync.activity_seconds` |
@@ -294,7 +294,7 @@ one file (`data/needs.ts`) with their thresholds named.
 | ---------------------------------------- | ----------------------------------------- | ------------------------------------------ |
 | Secret in changes                        | now                                       | Open in editor, at the line                |
 | Agent waiting                            | now                                       | Open in editor, or copy the resume command |
-| Conductor waiting (approvals, questions) | now                                       | Answer in Conductor                        |
+| Conductor waiting (approvals, questions) | now                                       | Answer in Coppicer                         |
 | Review requested                         | soon; now after 3 days                    | Review changes                             |
 | Checks failing on your pull request      | soon                                      | Open the failing run                       |
 | Conflict                                 | soon                                      | Open conflicts                             |

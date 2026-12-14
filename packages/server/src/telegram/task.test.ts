@@ -219,7 +219,7 @@ describe('alerts', () => {
     };
     ask(start);
     await later(MINUTE);
-    expect(sent).toEqual(['repo-pulse · needs you now\n• Conductor is waiting for you']);
+    expect(sent).toEqual(['repo-pulse · needs you now\n• Coppicer is waiting for you']);
     // The same item, still waiting: not news.
     ask(start);
     await later(MINUTE);
@@ -252,7 +252,7 @@ describe('alerts', () => {
       attention: [attentionItem('ap-0', at)],
     });
     await later(MINUTE);
-    expect(sent).toEqual(['repo-pulse · needs you now\n• Conductor is waiting for you']);
+    expect(sent).toEqual(['repo-pulse · needs you now\n• Coppicer is waiting for you']);
   });
 
   it('is quiet about what comes back soon, and speaks again after a long absence', async () => {

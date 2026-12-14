@@ -399,7 +399,7 @@ describe('loadOverview', () => {
     });
     const overview = loadOverview(db, options);
     expect(overview.moving.find((item) => item.id === 'mission-held:m-run')).toMatchObject({
-      detail: 'Everything is on hold in Conductor',
+      detail: 'Everything is on hold in Coppicer',
       progress: null,
     });
     expect(overview.moving.map((item) => item.kind)).not.toContain('mission-running');

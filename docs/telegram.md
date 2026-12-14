@@ -25,7 +25,7 @@ It is off until you turn it on, and it only ever sends.
     the line or the kind;
   - a waiting agent is only ever "an agent is waiting for you": never what
     the session is about;
-  - what Conductor waits for is only ever its kind, such as "Conductor is
+  - what Conductor waits for is only ever its kind, such as "Coppicer is
     waiting for you": never the mission, its project or what it asks;
   - nothing from a file, a comment, a prompt or a session is ever part of a
     message.

@@ -195,7 +195,7 @@ your projects. When you give repo-pulse its address, this page is where
 you watch them, and Conductor is where you act:
 
 - **What a team waits for** is at the top of the page: approvals and
-  questions, grouped by mission, each with "Answer in Conductor". A mission
+  questions, grouped by mission, each with "Answer in Coppicer". A mission
   that failed, stalled, is ready to review or is held at its budget is a
   need too.
 - **Running missions** are in Moving, with agents done, spend against the

@@ -36,12 +36,12 @@ const ABOUT: Record<string, string> = {
   'telegram.digest_time': 'When the morning digest is sent',
   'telegram.alert_secrets': 'Send at once when a secret is found in uncommitted work',
   'telegram.alert_failing_ci': 'Send at once when CI fails on a branch of yours',
-  'telegram.alert_agents': 'Send at once when an agent or Conductor waits for you',
+  'telegram.alert_agents': 'Send at once when an agent or Coppicer waits for you',
   'telegram.weekly_review': 'Send the weekly review on Sunday',
   'telegram.weekly_time': 'When on Sunday the weekly review is sent',
   'telegram.name_private': 'Name private repositories in messages',
-  'coppicer.url': "Conductor's address on this machine, where its status is read",
-  'coppicer.home': "Conductor's folder, never scanned for clones",
+  'coppicer.url': "Coppicer's address on this machine, where its status is read",
+  'coppicer.home': "Coppicer's folder, never scanned for clones",
   'neglect.quiet_days': 'When a project you work on is raised as gone quiet',
   'neglect.projects': 'Projects with a time of their own, in days',
 };
@@ -55,7 +55,7 @@ const SECTION: Record<string, string> = {
   claude: 'Claude Code',
   preflight: 'preflight',
   telegram: 'Telegram',
-  coppicer: 'Conductor',
+  coppicer: 'Coppicer',
   neglect: 'Neglect',
 };
 
@@ -205,7 +205,7 @@ export const COPPICER_STORE_COMMAND: Record<CredentialStore, string> = {
 export const COPPICER_TOKEN_WORDS: Record<Exclude<CoppicerTokenFrom, 'none'>, string> = {
   environment: 'The read token comes from REPO_PULSE_COPPICER_TOKEN.',
   store: 'The read token comes from the credential store of this system.',
-  demo: 'The demo uses a read token of its own, for its stand-in Conductor.',
+  demo: 'The demo uses a read token of its own, for its stand-in Coppicer.',
 };
 
 type TokenFacts = Pick<CoppicerStatus, 'state' | 'tokenFrom'>;
@@ -222,7 +222,7 @@ export function coppicerTokenWords(
 ): string | null {
   if (state === 'off' || state === 'connecting') return null;
   if (tokenFrom !== 'none') return COPPICER_TOKEN_WORDS[tokenFrom];
-  if (state === 'connected') return 'Conductor is read without a token.';
+  if (state === 'connected') return 'Coppicer is read without a token.';
   if (state !== 'no-token') return null;
   const where =
     store === null ? '' : ', or put one into the credential store with the command below';

@@ -69,9 +69,9 @@ export function buildMissionMoving({
 
 /** Why a mission is held, or null when it is not. The kill switch says the most, then a hold on everything. */
 function heldWords(mission: Mission, onHold: boolean, killed: boolean): string | null {
-  if (killed) return "Conductor's kill switch was used";
-  if (onHold) return 'Everything is on hold in Conductor';
-  return mission.state === 'held' ? 'Paused in Conductor' : null;
+  if (killed) return "Coppicer's kill switch was used";
+  if (onHold) return 'Everything is on hold in Coppicer';
+  return mission.state === 'held' ? 'Paused in Coppicer' : null;
 }
 
 /** Where a running team stands: "3 of 7 agents done · $2.40 of $10.00 (est.) · progress 2 min ago". */

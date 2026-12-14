@@ -124,7 +124,7 @@ describe('describeFreshness', () => {
       NOW,
     );
     expect(connected).toMatchObject({ glyph: 'ok', text: 'Synced 14s ago', coppicer: null });
-    expect(connected.detail).toContain('Conductor read 8s ago.');
+    expect(connected.detail).toContain('Coppicer read 8s ago.');
     expect(
       describeCoppicer({ state: 'connected', readAt: null, theirContract: null }, NOW),
     ).toEqual({ note: null, detail: [] });
@@ -132,7 +132,7 @@ describe('describeFreshness', () => {
     // Never on screen while it connects: it would flicker at every start.
     expect(
       describeCoppicer({ state: 'connecting', readAt: null, theirContract: null }, NOW),
-    ).toEqual({ note: null, detail: ['Connecting to Conductor.'] });
+    ).toEqual({ note: null, detail: ['Connecting to Coppicer.'] });
   });
 
   it('says calmly when Coppicer cannot be read, and never turns the mark into a warning', () => {
@@ -149,12 +149,12 @@ describe('describeFreshness', () => {
       return fresh.coppicer;
     });
     expect(notes).toEqual([
-      'Conductor not connected',
-      'Conductor has no status API yet',
-      'Conductor needs a read token',
-      'Conductor refused the read token',
-      'Conductor speaks a different contract',
-      "Conductor's answer was not understood",
+      'Coppicer not connected',
+      'Coppicer has no status API yet',
+      'Coppicer needs a read token',
+      'Coppicer refused the read token',
+      'Coppicer speaks a different contract',
+      "Coppicer's answer was not understood",
     ]);
 
     const down = describeFreshness(
@@ -170,17 +170,17 @@ describe('describeFreshness', () => {
     );
     // After what is wrong with the sync, before the GitHub budget.
     expect(down.detail.slice(-4, -1)).toEqual([
-      'Nothing answers at its address, which is fine while Conductor is not running. It is tried again every 15 seconds; until then its missions are shown as last known.',
-      'Last read from Conductor 14 minutes ago.',
+      'Nothing answers at its address, which is fine while Coppicer is not running. It is tried again every 15 seconds; until then its missions are shown as last known.',
+      'Last read from Coppicer 14 minutes ago.',
       'Settings has the details.',
     ]);
     expect(down.detail.at(-1)).toMatch(/^GitHub graphql: /);
 
     const never = describeCoppicer({ state: 'mismatch', readAt: null, theirContract: 2 }, NOW);
     expect(never.detail[0]).toBe(
-      'repo-pulse speaks contract 1; this Conductor speaks 2. Update repo-pulse. Nothing is read from it until both speak the same one.',
+      'repo-pulse speaks contract 1; this Coppicer speaks 2. Update repo-pulse. Nothing is read from it until both speak the same one.',
     );
-    expect(never.detail[1]).toBe('Nothing has been read from Conductor yet.');
+    expect(never.detail[1]).toBe('Nothing has been read from Coppicer yet.');
 
     // A GitHub problem keeps its own glyph; Coppicer adds no warning of its own.
     expect(
@@ -192,7 +192,7 @@ describe('describeFreshness', () => {
         'open',
         NOW,
       ),
-    ).toMatchObject({ glyph: 'warn', coppicer: "Conductor's answer was not understood" });
+    ).toMatchObject({ glyph: 'warn', coppicer: "Coppicer's answer was not understood" });
   });
 });
 
@@ -244,14 +244,14 @@ describe('Shell', () => {
       }),
     });
     shell();
-    const note = await screen.findByText('Conductor not connected');
+    const note = await screen.findByText('Coppicer not connected');
     expect(note.className).toContain('max-sm:hidden');
     expect(note.className).not.toContain('font-medium');
     // In a tight header the note gives way first, not the sync time.
     expect(note.className).toContain('shrink-100');
     // One focusable mark: the note is part of what the tooltip explains.
     expect(note.closest('[tabindex="0"]')?.textContent).toMatch(
-      /^Synced .*· Conductor not connected$/,
+      /^Synced .*· Coppicer not connected$/,
     );
   });
 

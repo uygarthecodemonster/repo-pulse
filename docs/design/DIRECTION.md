@@ -474,7 +474,7 @@ Conductor is a separate project that launches and manages teams of agents across
 
 | Conductor | Where it goes | How it is drawn |
 |---|---|---|
-| A pending approval or question | Needs you, **now** | A card, like an agent waiting. Evidence: the oldest item's title, and the agent and the lead it came through. Reason: when it will be denied if unanswered. Action: "Answer in Conductor" |
+| A pending approval or question | Needs you, **now** | A card, like an agent waiting. Evidence: the oldest item's title, and the agent and the lead it came through. Reason: when it will be denied if unanswered. Action: "Answer in Coppicer" |
 | A failed mission | Needs you, **soon** | A row. Evidence: the fixed code for why it failed, in words. Action: "Open result" |
 | A stalled mission | Needs you, **soon** | A row. Evidence: time since the last progress. Action: "Open mission", and "Send a team" in its menu |
 | A mission held at its budget | Needs you, **soon** | A row. Evidence: what was used against which limit. Action: "Open mission" |
@@ -498,7 +498,7 @@ Conductor is a separate project that launches and manages teams of agents across
 - **Neglect** is a project that has been quiet for longer than its threshold and was not set aside. It is the lowest urgency, it is raised once for a project and not once a day, and it always offers "Set aside" in its menu. It never becomes amber or red by getting older. Quiet is not a failure (P5); the item exists so that a project is quiet on purpose and not by accident.
 - **Set aside** is the user saying "not now". It is stored in repo-pulse's own database and changes nothing in any other tool; repo-pulse's own API leaves the put-away needs out, as the page does. It takes effect at once and can be undone (P4). It lasts until a date, and, if the user chose so, only until they work in the project again. While it lasts the project raises nothing that can wait (a secret, an agent or a team that waits, and a team held at its budget still show), its tile is dimmed, and its quiet weeks are drawn as nothing in every progress picture.
 
-**Freshness (P10).** Conductor's data has its own age: in the tooltip beside the sync time, on each team, and on a need read more than a minute ago. When Conductor is not running the page says "Conductor not connected" beside the sync time, keeps the last known teams with their age, and everything else works. What was read more than two minutes ago raises nothing and moves nothing.
+**Freshness (P10).** Conductor's data has its own age: in the tooltip beside the sync time, on each team, and on a need read more than a minute ago. When Conductor is not running the page says "Coppicer not connected" beside the sync time, keeps the last known teams with their age, and everything else works. What was read more than two minutes ago raises nothing and moves nothing.
 
 **Links.** Every Conductor object carries its own link, and repo-pulse uses it when it leads to the configured Conductor, rebuilt on that address; otherwise it uses the object's fixed page from the contract. An agent the marks give no id, and a team's session shown with the user's own, use their mission's. Conductor's own budgets and hold link to its front page, the configured address, which the contract does not list. The one link repo-pulse builds itself is "Send a team", on a quiet project, a stalled mission and a repository's page, which opens Conductor's new-mission form prefilled and starts nothing. It is never offered for a secret.
 

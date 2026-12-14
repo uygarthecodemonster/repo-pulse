@@ -127,7 +127,7 @@ describe('the words of Coppicer’s teams', () => {
 
   it('says what Coppicer says of itself in one line, on the user’s clock', () => {
     expect(coppicerLine(coppicer(), NOW)).toBe(
-      'Conductor: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
+      'Coppicer: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
     );
     expect(
       coppicerLine(
@@ -141,26 +141,26 @@ describe('the words of Coppicer’s teams', () => {
         NOW,
       ),
     ).toBe(
-      'Conductor: today $1.00 · Weekly 41% of the window, resets on 16 Mar at 09:00 · Other 10% of the window',
+      'Coppicer: today $1.00 · Weekly 41% of the window, resets on 16 Mar at 09:00 · Other 10% of the window',
     );
     // Not live, the line says when Coppicer said it.
     expect(coppicerLine(coppicer({ live: false, readAt: ago(58) }), NOW)).toBe(
-      'Conductor, last known at 14:02: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
+      'Coppicer, last known at 14:02: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
     );
     expect(coppicerLine(coppicer({ budgets: [], usage: [] }), NOW)).toBe(
-      'Conductor is connected, and said nothing of its budgets.',
+      'Coppicer is connected, and said nothing of its budgets.',
     );
   });
 
   it('says when a team last asked, and what happens if nobody answers, on the user’s clock', () => {
     const waiting = { count: 1, link: 'x', title: 't', since: ago(3), expiresAt: null };
     expect(waitingWords(waiting, NOW)).toEqual({
-      asked: 'Conductor asked 3 minutes ago. It is answered in Conductor.',
+      asked: 'Coppicer asked 3 minutes ago. It is answered in Coppicer.',
       risk: 'The team waits until you answer.',
     });
     // Coppicer denies an approval with a deadline; the card says when, as the need does.
     expect(waitingWords({ ...waiting, count: 2, expiresAt: ago(-14) }, NOW)).toEqual({
-      asked: 'Conductor last asked 3 minutes ago. It is answered in Conductor.',
+      asked: 'Coppicer last asked 3 minutes ago. It is answered in Coppicer.',
       risk: 'Denied at 15:14 if unanswered.',
     });
     // Past midnight it is tomorrow, as the need says it; later than that, a date.
@@ -174,9 +174,9 @@ describe('the words of Coppicer’s teams', () => {
 
   it('says what holds every team, only while Coppicer is live', () => {
     expect(holdWords(coppicer({ killed: true, onHold: true }))).toBe(
-      "Conductor's kill switch was used",
+      "Coppicer's kill switch was used",
     );
-    expect(holdWords(coppicer({ onHold: true }))).toBe('Everything is on hold in Conductor');
+    expect(holdWords(coppicer({ onHold: true }))).toBe('Everything is on hold in Coppicer');
     expect(holdWords(coppicer())).toBeNull();
     expect(holdWords(coppicer({ onHold: true, live: false }))).toBeNull();
     expect(holdWords(null)).toBeNull();
@@ -185,16 +185,16 @@ describe('the words of Coppicer’s teams', () => {
   it('says where what is shown of a team comes from, and how old it is', () => {
     expect(clockWords(ago(58), NOW)).toBe('14:02');
     expect(clockWords(ago(24 * 60 + 58), NOW)).toBe('12 Mar 14:02');
-    expect(freshness(swarm(), NOW)).toBe('From Conductor, just now');
-    expect(freshness(swarm({ readAt: ago(3) }), NOW)).toBe('From Conductor, 3 minutes ago');
+    expect(freshness(swarm(), NOW)).toBe('From Coppicer, just now');
+    expect(freshness(swarm({ readAt: ago(3) }), NOW)).toBe('From Coppicer, 3 minutes ago');
     expect(freshness(swarm({ live: false, readAt: ago(58) }), NOW)).toBe(
-      'Last known, from Conductor, 14:02',
+      'Last known, from Coppicer, 14:02',
     );
     expect(freshness(swarm({ source: 'manifest', live: false, readAt: ago(58) }), NOW)).toBe(
       'Last known, from the swarm file, 14:02',
     );
     expect(freshness(swarm({ source: 'sessions', readAt: ago(1) }), NOW)).toBe('From hook events');
-    expect(freshness(swarm({ readAt: null }), NOW)).toBe('From Conductor');
+    expect(freshness(swarm({ readAt: null }), NOW)).toBe('From Coppicer');
     expect(freshness(swarm({ source: 'manifest', readAt: null }), NOW)).toBe('From the swarm file');
   });
 
@@ -205,7 +205,7 @@ describe('the words of Coppicer’s teams', () => {
   });
 
   it('counts the teams, and the ones under way', () => {
-    expect(teamsSummary([])).toBe('No team of Conductor’s this week');
+    expect(teamsSummary([])).toBe('No team of Coppicer’s this week');
     expect(teamsSummary([swarm(), swarm({ id: 'm-2', state: 'completed' })])).toBe(
       '2 teams, 1 under way',
     );
@@ -274,10 +274,10 @@ describe('the words of Coppicer’s teams', () => {
     expect(agentsSubtitle({ enabled: true, swarms: [], coppicer: null })).toBe(sessions);
     expect(agentsSubtitle({ enabled: false, swarms: [], coppicer: null })).toBe(sessions);
     expect(agentsSubtitle({ enabled: true, swarms: [swarm()], coppicer: null })).toBe(
-      'Your Claude Code sessions on this machine and Conductor’s teams: what they did, never what was said.',
+      'Your Claude Code sessions on this machine and Coppicer’s teams: what they did, never what was said.',
     );
     expect(agentsSubtitle({ enabled: false, swarms: [], coppicer: coppicer() })).toBe(
-      'Conductor’s teams: what they did, never what was said.',
+      'Coppicer’s teams: what they did, never what was said.',
     );
   });
 });

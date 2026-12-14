@@ -218,7 +218,7 @@ export function teamNeed(changes: Partial<NeedItem> = {}): NeedItem {
     repo: 'fernhill-labs/docs-site',
     title: 'Docs pass is ready to review',
     evidence: '9 files changed, +340 −52, checks passed.',
-    risk: 'Nothing of it is merged until you review it in Conductor.',
+    risk: 'Nothing of it is merged until you review it in Coppicer.',
     since: ago(20),
     primary: { label: 'Review result', method: 'link', target: `${COPPICER}/missions/m-2/result` },
     more: [{ label: 'Open mission', method: 'link', target: `${COPPICER}/missions/m-2` }],

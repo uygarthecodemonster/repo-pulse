@@ -257,7 +257,7 @@ describe('createCoppicerClient on its own', () => {
       '',
     ]) {
       expect(() => createCoppicerClient({ url, token: () => Promise.resolve(null) }), url).toThrow(
-        'Conductor is read only on this machine.',
+        'Coppicer is read only on this machine.',
       );
     }
   });
@@ -286,9 +286,7 @@ describe('createCoppicerClient on its own', () => {
       '/missions/m 1',
       '/meta?x=<script>',
     ]) {
-      await expect(reader.read(path), path).rejects.toThrow(
-        "Not a read of Conductor's status API.",
-      );
+      await expect(reader.read(path), path).rejects.toThrow("Not a read of Coppicer's status API.");
     }
     expect(calls).toEqual([]);
   });

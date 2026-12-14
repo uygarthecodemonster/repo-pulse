@@ -33,64 +33,64 @@ export const COPPICER_WORDS: Record<CoppicerState, CoppicerWords> = {
     header: null,
     glyph: 'wait',
     text: 'Connecting',
-    detail: 'Conductor has not been read yet. It is read every 15 seconds.',
+    detail: 'Coppicer has not been read yet. It is read every 15 seconds.',
   },
   connected: {
     header: null,
     glyph: 'ok',
     text: 'Connected',
     detail:
-      'Its missions, and what waits for you, are read every 15 seconds. repo-pulse only reads: you answer and act in Conductor.',
+      'Its missions, and what waits for you, are read every 15 seconds. repo-pulse only reads: you answer and act in Coppicer.',
   },
   'not-running': {
-    header: 'Conductor not connected',
+    header: 'Coppicer not connected',
     glyph: 'none',
     text: 'Not connected',
     detail:
-      'Nothing answers at its address, which is fine while Conductor is not running. It is tried again every 15 seconds; until then its missions are shown as last known.',
+      'Nothing answers at its address, which is fine while Coppicer is not running. It is tried again every 15 seconds; until then its missions are shown as last known.',
   },
   'no-api': {
-    header: 'Conductor has no status API yet',
+    header: 'Coppicer has no status API yet',
     glyph: 'none',
     text: 'No status API yet',
     detail:
-      'Conductor answered, but this version of it has no status API to read. Its missions show up here once it has one.',
+      'Coppicer answered, but this version of it has no status API to read. Its missions show up here once it has one.',
   },
   'no-token': {
-    header: 'Conductor needs a read token',
+    header: 'Coppicer needs a read token',
     glyph: 'warn',
     text: 'Needs a read token',
-    detail: 'Conductor asks for a read token, and none was found.',
+    detail: 'Coppicer asks for a read token, and none was found.',
   },
   rejected: {
-    header: 'Conductor refused the read token',
+    header: 'Coppicer refused the read token',
     glyph: 'warn',
     text: 'Refused the read token',
     detail:
-      'The read token is not the one Conductor expects. Put the right one where this one was found; it is looked for again every 10 minutes.',
+      'The read token is not the one Coppicer expects. Put the right one where this one was found; it is looked for again every 10 minutes.',
   },
   mismatch: {
-    header: 'Conductor speaks a different contract',
+    header: 'Coppicer speaks a different contract',
     glyph: 'warn',
     text: 'Speaks a different contract',
     detail: 'Nothing is read from it until both speak the same one.',
   },
   unexpected: {
-    header: "Conductor's answer was not understood",
+    header: "Coppicer's answer was not understood",
     glyph: 'warn',
     text: 'Answer not understood',
     detail:
-      'Conductor answered something repo-pulse could not read. It is tried again every 15 seconds.',
+      'Coppicer answered something repo-pulse could not read. It is tried again every 15 seconds.',
   },
 };
 
 /** Which contract each side speaks, and which one to update: "repo-pulse speaks contract 1; this Coppicer speaks 2." */
 export function contractWords(theirs: number | null): string {
   if (theirs === null) {
-    return `repo-pulse speaks contract ${COPPICER_CONTRACT}; this Conductor speaks another.`;
+    return `repo-pulse speaks contract ${COPPICER_CONTRACT}; this Coppicer speaks another.`;
   }
-  const update = theirs > COPPICER_CONTRACT ? 'Update repo-pulse.' : 'Update Conductor.';
-  return `repo-pulse speaks contract ${COPPICER_CONTRACT}; this Conductor speaks ${theirs}. ${update}`;
+  const update = theirs > COPPICER_CONTRACT ? 'Update repo-pulse.' : 'Update Coppicer.';
+  return `repo-pulse speaks contract ${COPPICER_CONTRACT}; this Coppicer speaks ${theirs}. ${update}`;
 }
 
 /**

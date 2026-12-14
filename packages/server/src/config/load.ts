@@ -219,7 +219,7 @@ function checkCoppicerHome(
       relative === '' || (relative.split(paths.sep)[0] !== '..' && !paths.isAbsolute(relative));
     if (inside) {
       throw new ConfigError(
-        `${file}: scan.roots: "${root}" is inside Conductor's home "${home}", which is never scanned. Set coppicer.home, or COPPICER_HOME, to Conductor's own folder.`,
+        `${file}: scan.roots: "${root}" is inside Coppicer's home "${home}", which is never scanned. Set coppicer.home, or COPPICER_HOME, to Coppicer's own folder.`,
       );
     }
   }

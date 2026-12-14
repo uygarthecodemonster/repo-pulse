@@ -84,7 +84,7 @@ describe('the settings page', () => {
     expect(row(/How often the clones/).getByText('Every 30 seconds')).toBeDefined();
     expect(row(/How often the year of commits/).getByText('Every hour')).toBeDefined();
     expect(row(/^Desktop notifications/).getByText('On')).toBeDefined();
-    expect(row(/Conductor's address/).getByText('Off')).toBeDefined();
+    expect(row(/Coppicer's address/).getByText('Off')).toBeDefined();
     expect(row(/raised as gone quiet/).getByText('After 21 days')).toBeDefined();
   });
 
@@ -112,7 +112,7 @@ describe('the settings page', () => {
       'GitHub',
       'Sync',
       'Notifications',
-      'Conductor',
+      'Coppicer',
       'Neglect',
     ]);
   });
@@ -214,7 +214,7 @@ describe('the settings page', () => {
   });
 
   const coppicerFact = () =>
-    within(screen.getByText('Conductor', { selector: 'dt' }).closest('div') ?? document.body);
+    within(screen.getByText('Coppicer', { selector: 'dt' }).closest('div') ?? document.body);
   const withCoppicer = (coppicer: Partial<Settings['coppicer']>): Settings => ({
     ...SETTINGS,
     coppicer: {
@@ -234,7 +234,7 @@ describe('the settings page', () => {
     const facts = screen.getByRole('region', { name: 'This installation' }).querySelectorAll('dt');
     expect([...facts].map((fact) => fact.textContent).slice(-3)).toEqual([
       'Telegram',
-      'Conductor',
+      'Coppicer',
       'Cache',
     ]);
     expect(coppicerFact().getByText('Off')).toBeDefined();
@@ -301,7 +301,7 @@ describe('the settings page', () => {
     fakeServer({ '/api/v1/settings': withCoppicer({ tokenFrom: 'none' }) });
     const connected = renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(coppicerFact().getByText('Conductor is read without a token.')).toBeDefined();
+    expect(coppicerFact().getByText('Coppicer is read without a token.')).toBeDefined();
     expect(coppicerFact().queryByRole('button')).toBeNull();
     connected.unmount();
 
@@ -318,9 +318,7 @@ describe('the settings page', () => {
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
     expect(
-      coppicerFact().getByText(
-        'The demo uses a read token of its own, for its stand-in Conductor.',
-      ),
+      coppicerFact().getByText('The demo uses a read token of its own, for its stand-in Coppicer.'),
     ).toBeDefined();
   });
 
@@ -341,7 +339,7 @@ describe('the settings page', () => {
     await screen.findByRole('table');
     expect(coppicerFact().getByText('Speaks a different contract')).toBeDefined();
     expect(
-      coppicerFact().getByText(/^repo-pulse speaks contract 1; this Conductor speaks 2\./),
+      coppicerFact().getByText(/^repo-pulse speaks contract 1; this Coppicer speaks 2\./),
     ).toBeDefined();
   });
 
@@ -363,7 +361,7 @@ describe('the settings page', () => {
     expect(line.className).toBe('text-sm text-muted');
     expect(line.querySelector('svg')).toBeNull();
     // The one glyph is the state's, and it is not a warning's.
-    const fact = screen.getByText('Conductor', { selector: 'dt' }).closest('div');
+    const fact = screen.getByText('Coppicer', { selector: 'dt' }).closest('div');
     const glyphs = [...(fact?.querySelectorAll('svg') ?? [])];
     expect(glyphs.map((glyph) => glyph.getAttribute('class'))).toEqual(['text-none']);
   });
@@ -495,14 +493,12 @@ describe('the words for a setting', () => {
       'unexpected',
     ]);
     expect(contractWords(2)).toBe(
-      'repo-pulse speaks contract 1; this Conductor speaks 2. Update repo-pulse.',
+      'repo-pulse speaks contract 1; this Coppicer speaks 2. Update repo-pulse.',
     );
     expect(contractWords(0)).toBe(
-      'repo-pulse speaks contract 1; this Conductor speaks 0. Update Conductor.',
+      'repo-pulse speaks contract 1; this Coppicer speaks 0. Update Coppicer.',
     );
-    expect(contractWords(null)).toBe(
-      'repo-pulse speaks contract 1; this Conductor speaks another.',
-    );
+    expect(contractWords(null)).toBe('repo-pulse speaks contract 1; this Coppicer speaks another.');
     expect(swarmFileWords({ foreignManifests: 1, manifestContract: 2 })).toBe(
       '1 swarm file speaks contract 2; repo-pulse speaks 1. It is ignored.',
     );

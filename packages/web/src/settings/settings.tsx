@@ -68,7 +68,7 @@ function Installation({ settings }: { settings: Settings }) {
         <Fact name="Telegram">
           <TelegramState telegram={settings.telegram} />
         </Fact>
-        <Fact name="Conductor">
+        <Fact name="Coppicer">
           <CoppicerState coppicer={settings.coppicer} store={settings.store} />
         </Fact>
         <Fact name="Cache">

@@ -251,7 +251,7 @@ function waitingNeed(items: readonly AttentionItem[], about: Context): NeedItem 
         ? 'The team waits until you answer.'
         : `Denied ${clockMoment(expires, about.now, about.timeZone)} if unanswered.`,
     since: latest.since,
-    primary: link('Answer in Conductor', oldest.link),
+    primary: link('Answer in Coppicer', oldest.link),
     more: [link('Open mission', missionLink(about))],
   };
 }
@@ -272,7 +272,7 @@ function failedNeed(item: AttentionItem | null, about: Context): NeedItem | null
     repo: item.repo,
     title: `${nameOf(about)} failed`,
     evidence: says(why === '' ? titleOf(item) : why, asOf(about)),
-    risk: 'The team has stopped. What becomes of its work is decided in Conductor.',
+    risk: 'The team has stopped. What becomes of its work is decided in Coppicer.',
     since: item.since,
     primary: link('Open result', result?.link ?? missionLink(about)),
     more: [link('Open mission', missionLink(about))],
@@ -292,7 +292,7 @@ function cappedNeed(item: AttentionItem | null, about: Context): NeedItem | null
       budgets.length === 0 ? titleOf(item) : sentence(budgets.join(', ')),
       asOf(about),
     ),
-    risk: 'The team does nothing more until you raise its budget or stop it in Conductor.',
+    risk: 'The team does nothing more until you raise its budget or stop it in Coppicer.',
     since: item.since,
     primary: link('Open mission', missionLink(about)),
     more: [],
@@ -330,7 +330,7 @@ function reviewNeed(item: AttentionItem | null, about: Context): NeedItem | null
     repo: item.repo,
     title: `${nameOf(about)} is ready to review`,
     evidence: says(changeWords(result) ?? titleOf(item), asOf(about)),
-    risk: 'Nothing of it is merged until you review it in Conductor.',
+    risk: 'Nothing of it is merged until you review it in Coppicer.',
     since: item.since,
     primary: link(
       'Review result',
@@ -364,7 +364,7 @@ function stalledNeed(about: Context): NeedItem | null {
     repo: mission.repo,
     title: `${mission.name} has stalled`,
     evidence: says(`No progress for ${duration(now.getTime() - Date.parse(since))}.`, asOf(about)),
-    risk: 'It goes no further until someone looks at it in Conductor.',
+    risk: 'It goes no further until someone looks at it in Coppicer.',
     since,
     primary: link('Open mission', mission.link),
     more: team === null ? [] : [link(SEND_A_TEAM, team)],
