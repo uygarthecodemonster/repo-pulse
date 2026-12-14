@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
 import { childEnvironment } from '../git/environment.js';
+import { execTimed } from '../git/exec-timed.js';
 import { parseReport, type ParsedReport } from './report.js';
 
 /** What came of running a program: how it ended and what it printed, or why it did not run. */
@@ -22,33 +22,25 @@ const VERSION_TIMEOUT_MS = 10_000;
  * Runs a program without a shell and never rejects. Nothing it prints to
  * standard error is kept: only what it printed as its result.
  */
-export const execProgram: Exec = (program, args, { cwd, timeoutMs }) =>
-  new Promise((resolve) => {
-    execFile(
-      program,
-      [...args],
-      {
-        cwd,
-        timeout: timeoutMs,
-        maxBuffer: 16 * 1024 * 1024,
-        windowsHide: true,
-        encoding: 'utf8',
-        // Without repo-pulse's tokens, as for git: preflight reads a clone and needs none.
-        env: childEnvironment({
-          // preflight runs git: it must not rewrite the index or wait for a password either.
-          GIT_OPTIONAL_LOCKS: '0',
-          GIT_TERMINAL_PROMPT: '0',
-          NO_COLOR: '1',
-        }),
-      },
-      (error, stdout) => {
-        if (error === null) resolve({ code: 0, stdout });
-        else if ((error as NodeJS.ErrnoException).code === 'ENOENT') resolve('missing');
-        else if (error.killed === true) resolve('timeout');
-        else resolve({ code: typeof error.code === 'number' ? error.code : -1, stdout });
-      },
-    );
+export const execProgram: Exec = async (program, args, { cwd, timeoutMs }) => {
+  const { error, stdout, tooSlow } = await execTimed(program, args, {
+    cwd,
+    timeoutMs,
+    maxBuffer: 16 * 1024 * 1024,
+    // Without repo-pulse's tokens, as for git: preflight reads a clone and needs none.
+    env: childEnvironment({
+      // preflight runs git: it must not rewrite the index or wait for a password either.
+      GIT_OPTIONAL_LOCKS: '0',
+      GIT_TERMINAL_PROMPT: '0',
+      NO_COLOR: '1',
+    }),
   });
+  // First: what a program that took too long printed may be cut short, even when it ended well.
+  if (tooSlow) return 'timeout';
+  if (error === null) return { code: 0, stdout };
+  if (error.code === 'ENOENT') return 'missing';
+  return { code: typeof error.code === 'number' ? error.code : -1, stdout };
+};
 
 export type Detected = { state: 'ready'; version: string | null } | { state: 'not-installed' };
 

@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from 'node:fs';
+import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../db/open.js';
@@ -56,9 +56,11 @@ describe('refreshClones', () => {
     const db = openDatabase(':memory:');
     await refreshClones(db, options());
 
-    // A folder that looks like a repository to the scan and is not one to git.
+    // A folder that looks like a repository to the scan and is not one to git: a worktree whose
+    // repository is gone. Git fails there at once, without looking for a repository in the
+    // folders above, which a test cannot know.
     const broken = path.join(repos.root, 'code', 'broken');
-    mkdirSync(path.join(broken, '.git'), { recursive: true });
+    repos.write(broken, '.git', 'gitdir: gone\n');
     try {
       const result = await refreshClones(db, { ...options(), concurrency: 0 });
       expect(result.failed).toEqual([{ path: broken, failure: 'failed' }]);

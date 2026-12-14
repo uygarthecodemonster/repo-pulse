@@ -1,9 +1,13 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   FAKE_TOKEN,
   printEnvironment,
   type SeenEnvironment,
 } from '../git/environment.test-support.js';
+import { busyUntilEnded, endingAtOnce } from '../git/late-end.test-support.js';
 import { CLEAN_REPORT, sampleReport } from './preflight.test-support.js';
 import { checkClone, detect, execProgram, type Exec, type Ran } from './run.js';
 
@@ -137,8 +141,21 @@ describe('execProgram', () => {
     expect(await execProgram('repo-pulse-no-such-program', [], { timeoutMs: 5000 })).toBe(
       'missing',
     );
-    expect(await execProgram(node, ['-e', 'setTimeout(() => {}, 30000)'], { timeoutMs: 300 })).toBe(
+    // It never ends by itself, so on a machine however busy, only being stopped can end it.
+    expect(await execProgram(node, ['-e', 'setInterval(() => {}, 1000)'], { timeoutMs: 300 })).toBe(
       'timeout',
     );
+  });
+
+  it('says how a program ended by itself, even when that is seen after its time', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'repo-pulse-preflight-'));
+    try {
+      const marker = path.join(dir, 'failed-at-once');
+      const ran = execProgram(node, endingAtOnce(marker), { timeoutMs: 1 });
+      busyUntilEnded(marker);
+      expect(await ran).toEqual({ code: 1, stdout: '' });
+    } finally {
+      await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
   });
 });

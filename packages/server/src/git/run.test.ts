@@ -2,6 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FAKE_TOKEN, printEnvironment, type SeenEnvironment } from './environment.test-support.js';
+import { busyUntilEnded, endingAtOnce } from './late-end.test-support.js';
 import { GitError, isReadOnly, runGit, runUnchecked } from './run.js';
 import { TempRepos } from './temp-repo.test-support.js';
 
@@ -145,11 +146,25 @@ describe('runGit', () => {
   });
 
   it('stops a command that takes too long', async () => {
-    const error = await runUnchecked(['-e', 'setTimeout(() => {}, 10000)'], {
+    // It never ends by itself, so on a machine however busy, only being stopped can end it.
+    const error = await runUnchecked(['-e', 'setInterval(() => {}, 1000)'], {
       cwd: repo,
       program: process.execPath,
       timeoutMs: 200,
     }).catch((e: unknown) => e);
     expect((error as GitError).failure).toBe('timeout');
+  });
+
+  it('calls a command that failed at once a failure, even when that is seen after its time', async () => {
+    const marker = path.join(repos.root, 'failed-at-once');
+    const ran = runUnchecked(endingAtOnce(marker), {
+      cwd: repo,
+      program: process.execPath,
+      timeoutMs: 1,
+    }).catch((e: unknown) => e);
+    busyUntilEnded(marker);
+    const error = await ran;
+    expect((error as GitError).failure).toBe('failed');
+    expect((error as GitError).message).toBe('git exited with code 1.');
   });
 });

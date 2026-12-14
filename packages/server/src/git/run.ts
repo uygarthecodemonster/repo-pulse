@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
 import { childEnvironment } from './environment.js';
+import { execTimed } from './exec-timed.js';
 
 export type GitFailure = 'not-installed' | 'timeout' | 'failed';
 
@@ -74,43 +74,32 @@ export function runGit(args: readonly string[], options: RunOptions): Promise<st
   return run([...ALWAYS, ...args], options);
 }
 
-function run(args: readonly string[], { cwd, timeoutMs = 10_000, program = 'git' }: RunOptions) {
-  return new Promise<string>((resolve, reject) => {
-    execFile(
-      program,
-      args,
-      {
-        cwd,
-        timeout: timeoutMs,
-        maxBuffer: 32 * 1024 * 1024,
-        windowsHide: true,
-        encoding: 'utf8',
-        // Without repo-pulse's tokens: a clone's hooks and config may name a program to run.
-        env: childEnvironment({
-          GIT_OPTIONAL_LOCKS: '0',
-          // Never wait for a password or a passphrase: there is nobody to type one.
-          GIT_TERMINAL_PROMPT: '0',
-          // Messages in one language, so the few that are read can be recognised.
-          LC_ALL: 'C',
-        }),
-      },
-      (error, stdout, stderr) => {
-        if (error === null) {
-          resolve(stdout);
-        } else if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-          reject(new GitError('not-installed', `Could not run "${program}". Is git installed?`));
-        } else if (error.killed) {
-          reject(
-            new GitError('timeout', `git ${args.at(-1) ?? ''} took longer than ${timeoutMs}ms.`),
-          );
-        } else {
-          reject(
-            new GitError('failed', `git exited with code ${error.code ?? 'unknown'}.`, stderr),
-          );
-        }
-      },
-    );
+async function run(
+  args: readonly string[],
+  { cwd, timeoutMs = 10_000, program = 'git' }: RunOptions,
+): Promise<string> {
+  const { error, stdout, stderr, tooSlow } = await execTimed(program, args, {
+    cwd,
+    timeoutMs,
+    maxBuffer: 32 * 1024 * 1024,
+    // Without repo-pulse's tokens: a clone's hooks and config may name a program to run.
+    env: childEnvironment({
+      GIT_OPTIONAL_LOCKS: '0',
+      // Never wait for a password or a passphrase: there is nobody to type one.
+      GIT_TERMINAL_PROMPT: '0',
+      // Messages in one language, so the few that are read can be recognised.
+      LC_ALL: 'C',
+    }),
   });
+  // First: what a program that took too long printed may be cut short, even when it ended well.
+  if (tooSlow) {
+    throw new GitError('timeout', `git ${args.at(-1) ?? ''} took longer than ${timeoutMs}ms.`);
+  }
+  if (error === null) return stdout;
+  if (error.code === 'ENOENT') {
+    throw new GitError('not-installed', `Could not run "${program}". Is git installed?`);
+  }
+  throw new GitError('failed', `git exited with code ${error.code ?? 'unknown'}.`, stderr);
 }
 
 /** For tests only: runs any program through the same path, without the read-only check. */
