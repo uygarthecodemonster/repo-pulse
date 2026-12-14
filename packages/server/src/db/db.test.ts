@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
+import { readConfigView } from '../config/view.js';
 import { migrate, schemaVersion } from './migrate.js';
 import { MIGRATIONS, type Migration } from './migrations.js';
 import { databaseFile, dataDir, openDatabase, openReadOnly } from './open.js';
@@ -141,7 +142,8 @@ describe('the move of the cache to Coppicer’s name', () => {
       },
     ]);
     expect(rows(db, 'sync_state', 'key').map((row) => [row['key'], row['value']])).toEqual([
-      ['config.view', '{"conductor":{"url":"","home":""}}'],
+      // The settings view is the next migration's to move.
+      ['config.view', '{"coppicer":{"url":"","home":""}}'],
       ['coppicer.foreignSessions', '2'],
       ['coppicer.status', '{"state":"connected"}'],
     ]);
@@ -179,6 +181,62 @@ describe('the move of the cache to Coppicer’s name', () => {
       'index coppicer_missions_by_end',
       'table coppicer_trees',
     ]);
+  });
+});
+
+describe('the move of the settings view to Coppicer’s name', () => {
+  /** Found by version, so a later migration cannot leave the view unmoved. */
+  const MOVE = MIGRATIONS.findIndex((m) => m.version === 18);
+  const READ_AT = '2026-03-09T10:00:00.000Z';
+  const NEGLECT = { quietDays: 30, projects: ['tidewater/harbor-api=0'] };
+
+  /** A cache as the version before the move left it, holding this as the view. */
+  function before(view: string): DatabaseSync {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, MIGRATIONS.slice(0, MOVE));
+    db.prepare('INSERT INTO sync_state (key, value, updated_at) VALUES (?, ?, ?)').run(
+      'config.view',
+      view,
+      READ_AT,
+    );
+    return db;
+  }
+  const viewIn = (db: DatabaseSync) =>
+    db.prepare("SELECT value FROM sync_state WHERE key = 'config.view'").get()?.['value'];
+
+  it('is the migration that moves the view', () => {
+    expect(MIGRATIONS[MOVE]?.name).toBe('the settings view under Coppicer’s name');
+  });
+
+  it('keeps the user’s settings, with Coppicer’s part under its new name', () => {
+    const db = before(
+      JSON.stringify({
+        conductor: { url: 'http://127.0.0.1:3000', home: '/home/sam' },
+        neglect: NEGLECT,
+      }),
+    );
+    expect(migrate(db)).toEqual(MIGRATIONS.slice(MOVE).map((m) => m.version));
+    expect(JSON.parse(String(viewIn(db)))).toEqual({
+      coppicer: { url: 'http://127.0.0.1:3000', home: '/home/sam' },
+      neglect: NEGLECT,
+    });
+    expect(readConfigView(db)).toEqual({
+      coppicer: { url: 'http://127.0.0.1:3000', home: '/home/sam' },
+      neglect: NEGLECT,
+    });
+  });
+
+  it('leaves a view that is not one under the old name as it was', () => {
+    for (const view of [
+      JSON.stringify({ coppicer: { url: '', home: '' }, neglect: NEGLECT }),
+      JSON.stringify({ conductor: 'off', neglect: NEGLECT }),
+      '"off"',
+      'not json',
+    ]) {
+      const db = before(view);
+      migrate(db);
+      expect(viewIn(db)).toBe(view);
+    }
   });
 });
 

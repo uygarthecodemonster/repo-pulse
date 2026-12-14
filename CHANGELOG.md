@@ -8,7 +8,7 @@ follow [Semantic Versioning](https://semver.org).
 
 ### Conductor
 
-- **Watch Conductor's teams of agents.** Set `conductor.url` to Conductor's
+- **Watch Conductor's teams of agents.** Set `coppicer.url` to Conductor's
   address on this machine, and repo-pulse reads its status API, with `GET`
   only. Off until you set it. See [docs/conductor.md](docs/conductor.md).
 - **Needs you**: approvals and questions a team waits for, grouped by
@@ -29,7 +29,7 @@ follow [Semantic Versioning](https://semver.org).
   starts nothing.
 - The hook copies Conductor's marks from a session's environment, so a
   team's sessions are grouped under their mission.
-- The read token comes from `REPO_PULSE_CONDUCTOR_TOKEN` or the credential
+- The read token comes from `REPO_PULSE_COPPICER_TOKEN` or the credential
   store, and goes only to the address you set.
 
 ### Your projects

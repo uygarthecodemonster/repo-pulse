@@ -62,10 +62,10 @@ async function takenPort(): Promise<{ port: number; free: () => Promise<void> }>
 describe('demoConfigView', () => {
   it('names the stand-in, and leaves neglect as it is by default', () => {
     expect(demoConfigView('http://127.0.0.1:4400')).toEqual({
-      conductor: { url: 'http://127.0.0.1:4400', home: '' },
+      coppicer: { url: 'http://127.0.0.1:4400', home: '' },
       neglect: { quietDays: 21, projects: [] },
     });
-    expect(demoConfigView(null).conductor).toEqual({ url: '', home: '' });
+    expect(demoConfigView(null).coppicer).toEqual({ url: '', home: '' });
   });
 });
 
@@ -74,21 +74,21 @@ describe('demoSettings', () => {
     const config = {
       ...defaultConfig(),
       port: 5000,
-      conductor: { url: 'http://127.0.0.1:7070', home: '/home/rowan/.coppicer' },
+      coppicer: { url: 'http://127.0.0.1:7070', home: '/home/rowan/.coppicer' },
       neglect: { quietDays: 7, projects: ['rowan-vale/homelab'] },
     };
     const listed = demoSettings(config, demoConfigView('http://127.0.0.1:5001'), {
       port: 'file',
-      'conductor.url': 'file',
+      'coppicer.url': 'file',
       'neglect.quiet_days': 'file',
     });
     const row = (key: string) => listed.find((setting) => setting.key === key);
-    expect(row('conductor.url')).toEqual({
-      key: 'conductor.url',
+    expect(row('coppicer.url')).toEqual({
+      key: 'coppicer.url',
       value: 'http://127.0.0.1:5001',
       source: 'default',
     });
-    expect(row('conductor.home')?.value).toBe('');
+    expect(row('coppicer.home')?.value).toBe('');
     expect(row('neglect.quiet_days')).toEqual({
       key: 'neglect.quiet_days',
       value: 21,
@@ -126,7 +126,7 @@ describe('seedDemoCoppicer', () => {
 describe('startDemoCoppicer', () => {
   it('reads its stand-in with its own token, and finds nothing new until the state is made again', async () => {
     const { db, coppicer, at } = await demo();
-    expect(readConfigView(db).conductor.url).toBe(coppicer.url);
+    expect(readConfigView(db).coppicer.url).toBe(coppicer.url);
     // The seed is what a first round reads: nothing changes, and the read is fresh.
     expect(await coppicer.sync(at(30_000))).toEqual([]);
     expect(readCoppicerStatus(db, coppicer.url)).toMatchObject({

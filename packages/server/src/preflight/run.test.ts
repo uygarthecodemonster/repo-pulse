@@ -118,7 +118,7 @@ describe('execProgram', () => {
         'GITHUB_TOKEN',
         'GH_ENTERPRISE_TOKEN',
         'REPO_PULSE_TELEGRAM_TOKEN',
-        'REPO_PULSE_CONDUCTOR_TOKEN',
+        'REPO_PULSE_COPPICER_TOKEN',
       ];
       for (const name of secrets) vi.stubEnv(name, FAKE_TOKEN);
       vi.stubEnv('REPO_PULSE_CONFIG', 'kept');

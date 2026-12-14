@@ -74,7 +74,7 @@ export interface Config {
    * Reading Coppicer's status on this machine. Its read token is not a
    * setting: it comes from the environment or from the credential store.
    */
-  conductor: {
+  coppicer: {
     /**
      * Coppicer's address on this machine, origin only, such as
      * `http://127.0.0.1:3000`. Empty: the integration is off. Setting it is

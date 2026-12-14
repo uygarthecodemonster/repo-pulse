@@ -506,7 +506,7 @@ What this asked of the code before any of it was built, and still holds: an item
 
 ### Settled
 
-- **Conductor's read token** comes from an environment variable (`REPO_PULSE_CONDUCTOR_TOKEN`) or the system's credential store, like the Telegram token. repo-pulse takes no secret through its interface, and it sends the token only to the address the user set.
+- **Conductor's read token** comes from an environment variable (`REPO_PULSE_COPPICER_TOKEN`) or the system's credential store, like the Telegram token. repo-pulse takes no secret through its interface, and it sends the token only to the address the user set.
 - **The neglect threshold** is three weeks by default, with a setting per project, and 0 for never. It does not follow each project's own rhythm.
 
 ### Still open

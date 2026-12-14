@@ -86,7 +86,7 @@ export function loadMissionLinks(
 ): ReadonlyMap<string, string> {
   const ids = [...new Set(sessions.flatMap((session) => session.mission?.id ?? []))];
   if (ids.length === 0) return new Map();
-  const { url } = readConfigView(db).conductor;
+  const { url } = readConfigView(db).coppicer;
   const { state } = readCoppicerStatus(db, url);
   if (state === 'off') return new Map();
   const given = new Map(
@@ -171,7 +171,7 @@ function loadCoppicerNeeds(
  * since.
  */
 function loadQuiet(db: DatabaseSync, now: Date, timeZone: string): QuietInput | null {
-  const { conductor, neglect } = readConfigView(db);
+  const { coppicer, neglect } = readConfigView(db);
   const watching =
     neglect.quietDays > 0 || neglect.projects.some((entry) => (neglectEntry(entry)?.days ?? 0) > 0);
   if (!watching) return null;
@@ -182,7 +182,7 @@ function loadQuiet(db: DatabaseSync, now: Date, timeZone: string): QuietInput | 
       loadLiveCoppicer(db, now) === null
         ? []
         : findMissions(db, { states: OPEN_MISSION_STATES }).filter((mission) => !mission.gone),
-    coppicerUrl: conductor.url,
+    coppicerUrl: coppicer.url,
     timeZone,
   };
 }

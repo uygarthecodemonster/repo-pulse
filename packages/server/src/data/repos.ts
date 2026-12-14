@@ -73,7 +73,7 @@ export function loadRepoDetail(
       overview.aside[0] === undefined
         ? null
         : { reason: overview.aside[0].reason, until: overview.aside[0].until },
-    sendTeam: sendTeamLink(readConfigView(db).conductor.url, repos, id, workTask(row.name)),
+    sendTeam: sendTeamLink(readConfigView(db).coppicer.url, repos, id, workTask(row.name)),
     clones: listClones(db).filter((clone) => cloneRepoId(clone) === id),
     preflight: loadPreflight(db, id),
     pullRequests: listPullRequests(db, { state: 'open', repo: id }),

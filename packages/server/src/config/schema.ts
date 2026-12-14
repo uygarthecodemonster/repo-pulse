@@ -158,7 +158,7 @@ export const fileSchema = z.strictObject({
     })
     .optional(),
   // No setting for Coppicer's read token either: it comes from the environment or the credential store.
-  conductor: z
+  coppicer: z
     .strictObject({
       url: coppicerUrl.optional(),
       home: z.string().min(1).max(4096).optional(),
@@ -207,7 +207,7 @@ export function defaultConfig(): Config {
       weeklyTime: '18:00',
       namePrivate: false,
     },
-    conductor: { url: '', home: '~/.coppicer' },
+    coppicer: { url: '', home: '~/.coppicer' },
     neglect: { quietDays: 21, projects: [] },
   };
 }
@@ -242,8 +242,8 @@ export const SETTINGS: Record<string, (config: Config, value?: unknown) => void>
   'telegram.weekly_review': (c, v) => void (c.telegram.weeklyReview = v as boolean),
   'telegram.weekly_time': (c, v) => void (c.telegram.weeklyTime = v as string),
   'telegram.name_private': (c, v) => void (c.telegram.namePrivate = v as boolean),
-  'conductor.url': (c, v) => void (c.conductor.url = v as string),
-  'conductor.home': (c, v) => void (c.conductor.home = v as string),
+  'coppicer.url': (c, v) => void (c.coppicer.url = v as string),
+  'coppicer.home': (c, v) => void (c.coppicer.home = v as string),
   'neglect.quiet_days': (c, v) => void (c.neglect.quietDays = v as number),
   'neglect.projects': (c, v) => void (c.neglect.projects = v as string[]),
 };

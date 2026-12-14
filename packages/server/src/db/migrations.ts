@@ -400,4 +400,26 @@ export const MIGRATIONS: readonly Migration[] = [
         WHERE substr(key, 1, 10) = 'conductor.';
     `,
   },
+  {
+    version: 18,
+    name: 'the settings view under Coppicer’s name',
+    sql: `
+      -- The settings the server leaves for the MCP server, rp and the need
+      -- log now hold Coppicer's part under "coppicer". A view left under
+      -- "conductor" would read as nothing set until the server starts
+      -- again, and so lose the neglect settings too. Only the name moves:
+      -- the values are the ones the server checked when it wrote them.
+      UPDATE sync_state
+        SET value = json_set(
+          json_remove(value, '$.conductor'),
+          '$.coppicer',
+          json(json_extract(value, '$.conductor'))
+        )
+        WHERE key = 'config.view'
+          AND CASE WHEN json_valid(value)
+            THEN json_type(value, '$.conductor') = 'object' AND json_type(value, '$.coppicer') IS NULL
+            ELSE 0
+          END;
+    `,
+  },
 ];

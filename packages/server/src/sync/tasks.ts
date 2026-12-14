@@ -116,7 +116,7 @@ export function createSyncTasks({
             markedAll = true;
             const marked = markSessionFolders(
               db,
-              config.conductor.home,
+              config.coppicer.home,
               listSessionFolders(db, since),
             );
             return result.read > 0 || marked > 0 ? ['agents'] : [];
@@ -127,7 +127,7 @@ export function createSyncTasks({
 
   // Only once an address is set: that is the user's choice of where the read token may go.
   const coppicer: SyncTask[] =
-    config.conductor.url === ''
+    config.coppicer.url === ''
       ? []
       : [
           {
@@ -136,8 +136,8 @@ export function createSyncTasks({
             github: false,
             run: createCoppicerTask({
               db,
-              url: config.conductor.url,
-              home: config.conductor.home,
+              url: config.coppicer.url,
+              home: config.coppicer.home,
               tokens: reach.tokens ?? coppicerTokenReader({ env: process.env }, now),
               now,
               ...(reach.fetch && { fetch: reach.fetch }),
@@ -171,7 +171,7 @@ export function createSyncTasks({
         // Coppicer's worktrees belong to its agents, whether or not Coppicer is read.
         const result = await refreshClones(db, {
           ...config.scan,
-          skip: [config.conductor.home],
+          skip: [config.coppicer.home],
           now,
         });
         return result.changed.length > 0 || result.removed > 0 ? ['clones'] : [];

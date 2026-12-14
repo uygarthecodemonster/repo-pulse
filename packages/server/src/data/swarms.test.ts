@@ -722,7 +722,7 @@ describe('loadAgents with Coppicer', () => {
   it('uses nothing in the cache until the Coppicer at the configured address was read', () => {
     const db = cache();
     const config = defaultConfig();
-    config.conductor.url = COPPICER_URL;
+    config.coppicer.url = COPPICER_URL;
     writeConfigView(db, configView(config), NOW);
     saveTree(db, { mission: 'm-1', source: 'coppicer', agents: [], readAt: READ });
     const agents = loadAgents(db, NOW, 'UTC');

@@ -2,10 +2,10 @@ import { Secret } from '../github/token.js';
 import { readSecret, type CredentialSource, type SecretFrom } from '../telegram/credentials.js';
 
 /** The environment variable that holds Coppicer's read token. */
-export const COPPICER_TOKEN_VARIABLE = 'REPO_PULSE_CONDUCTOR_TOKEN';
+export const COPPICER_TOKEN_VARIABLE = 'REPO_PULSE_COPPICER_TOKEN';
 
 /** Its account in the credential store of the operating system, under the service `repo-pulse`. */
-export const STORE_COPPICER_TOKEN = 'conductor-token';
+export const STORE_COPPICER_TOKEN = 'coppicer-token';
 
 /** How long a missing token is taken as missing before both places are looked at again. */
 export const MISSING_RECHECK_MS = 10 * 60 * 1000;
@@ -25,7 +25,7 @@ export interface CoppicerToken {
 }
 
 /**
- * Coppicer's read token: from `REPO_PULSE_CONDUCTOR_TOKEN`, else from the
+ * Coppicer's read token: from `REPO_PULSE_COPPICER_TOKEN`, else from the
  * credential store. It is never read from the configuration file and never
  * written anywhere; it is wrapped at once so that it cannot be printed by
  * mistake. Null when it is in neither place or is not a usable token.

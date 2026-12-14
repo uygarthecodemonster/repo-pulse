@@ -26,7 +26,7 @@ export const COPPICER_WORDS: Record<CoppicerState, CoppicerWords> = {
     glyph: 'none',
     text: 'Off',
     detail:
-      'Nothing is read. To follow its missions here, see docs/conductor.md and set url under [conductor] to its address on this machine.',
+      'Nothing is read. To follow its missions here, see docs/conductor.md and set url under [coppicer] to its address on this machine.',
   },
   // Said in the header's hover text only: on screen it would flicker at every start.
   connecting: {

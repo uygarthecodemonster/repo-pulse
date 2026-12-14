@@ -106,7 +106,7 @@ export interface CoppicerCache {
 /** Leaves Coppicer in the cache as the server and its sync task would: on, at {@link COPPICER_URL}, and read. */
 export function seedCoppicer(db: DatabaseSync, cache: CoppicerCache): void {
   const config = defaultConfig();
-  config.conductor.url = COPPICER_URL;
+  config.coppicer.url = COPPICER_URL;
   const at = new Date(cache.readAt);
   writeConfigView(db, configView(config), at);
   writeStoredStatus(

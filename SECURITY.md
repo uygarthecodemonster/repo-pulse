@@ -148,7 +148,7 @@ route is not covered by repo-pulse's tests the way the `gh` one is.
   and without repo-pulse's own credentials: no `GITHUB_TOKEN`, `GH_TOKEN`
   or their enterprise forms, and none of repo-pulse's variables that name
   a token, a chat, a secret, a password or a credential
-  (`REPO_PULSE_CONDUCTOR_TOKEN` and `REPO_PULSE_TELEGRAM_*` among them). A
+  (`REPO_PULSE_COPPICER_TOKEN` and `REPO_PULSE_TELEGRAM_*` among them). A
   clone's hooks and config can name a program to run, and an agent may have
   written them; reading needs no credential, so repo-pulse hands none on.
   Other variables of your shell are passed on as they are. This holds for
@@ -212,7 +212,7 @@ session is working, waiting or done.
 
 ### Conductor: read only, on this machine only
 
-Off until you set `conductor.url`. The whole integration is in
+Off until you set `coppicer.url`. The whole integration is in
 [docs/conductor.md](docs/conductor.md); what matters for safety is here.
 
 - **Only `GET`.** The client that talks to Conductor sends nothing else, to
@@ -220,12 +220,12 @@ Off until you set `conductor.url`. The whole integration is in
   MCP server or in Telegram answers, approves, starts or stops anything in
   Conductor. Every action is a link to Conductor's own page, where you act
   in your own session.
-- **Only to the address you set.** `conductor.url` must be an address on
+- **Only to the address you set.** `coppicer.url` must be an address on
   this machine (`127.0.0.1`, `localhost` or `[::1]`) with its port written
   out and nothing else. There is no default, so the read token is never
   sent to whatever happens to listen on a common port. A redirect is
   treated as an error, so the token cannot be led elsewhere.
-- **The read token** comes from `REPO_PULSE_CONDUCTOR_TOKEN` or from the
+- **The read token** comes from `REPO_PULSE_COPPICER_TOKEN` or from the
   credential store, never from the configuration file (a file that holds a
   token is refused, without repeating it). It is kept in memory inside an
   object that prints as `[redacted]`, taken out only to build the
@@ -315,7 +315,7 @@ Being honest about the limits is part of the model.
   `PATH`, or from the path you configured. If one of those is replaced by
   something hostile, repo-pulse runs that.
 - **A program at Conductor's address.** Whatever listens at the address in
-  `conductor.url` gets the read token and can pretend to be Conductor: it
+  `coppicer.url` gets the read token and can pretend to be Conductor: it
   can make up missions and choose which of its own pages the links open.
   Set the address to the port your Conductor really uses. The token opens
   Conductor's reads only, and links can never leave that address.

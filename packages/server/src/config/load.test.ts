@@ -81,8 +81,8 @@ describe('the Telegram token', () => {
 describe('the Coppicer token', () => {
   it('is no setting either, and the refusal does not repeat it', () => {
     const load = () =>
-      loadConfig(linux('[conductor]\nurl = "http://127.0.0.1:3000"\ntoken = "made-up-read-token"'));
-    expect(load).toThrow('conductor.token: unknown setting');
+      loadConfig(linux('[coppicer]\nurl = "http://127.0.0.1:3000"\ntoken = "made-up-read-token"'));
+    expect(load).toThrow('coppicer.token: unknown setting');
     let message = '';
     try {
       load();
@@ -93,9 +93,48 @@ describe('the Coppicer token', () => {
   });
 });
 
+describe('the [conductor] section, as the settings were called before Coppicer', () => {
+  const refusal = (text: string) => {
+    try {
+      loadConfig(linux(text));
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      return (error as Error).message;
+    }
+    throw new Error('the file was read');
+  };
+
+  it('is refused with one line that says what it is called now', () => {
+    const message = refusal(
+      '[conductor]\nurl = "http://127.0.0.1:3000"\nhome = "~/made-up-home"\ntoken = "made-up-read-token"',
+    );
+    expect(message).toBe(
+      '/home/sam/.config/repo-pulse/config.toml has a setting to fix:\n' +
+        '  conductor: the section is now called [coppicer], with the same settings',
+    );
+  });
+
+  it('is named among the other mistakes, and never repeats what it holds', () => {
+    // An address with a made-up password in it, put together so no check takes it for a real one.
+    const address = ['http://someone', 'made-up-password@127.0.0.1:3000'].join(':');
+    const message = refusal(`port = 1\n[conductor]\nurl = "${address}"`);
+    expect(message.split('\n').slice(1)).toEqual([
+      '  port: too small: expected number to be >=1024',
+      '  conductor: the section is now called [coppicer], with the same settings',
+    ]);
+    expect(message).not.toContain('made-up-password');
+  });
+
+  it('is told apart from a setting of that name inside another section', () => {
+    expect(refusal('[telegram]\nconductor = true')).toContain(
+      'telegram.conductor: unknown setting',
+    );
+  });
+});
+
 describe("Coppicer's address", () => {
   const url = (text: string) =>
-    loadConfig(linux(`[conductor]\nurl = "${text}"`)).config.conductor.url;
+    loadConfig(linux(`[coppicer]\nurl = "${text}"`)).config.coppicer.url;
 
   it('is kept as its origin, on this machine and with its port', () => {
     expect(url('http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
@@ -135,7 +174,7 @@ describe("Coppicer's address", () => {
         message = (error as Error).message;
       }
       expect(message, bad).toContain(
-        "conductor.url: expected Conductor's address on this machine with its port",
+        "coppicer.url: expected Conductor's address on this machine with its port",
       );
       expect(message).not.toContain('made-up-password');
     }
@@ -166,28 +205,28 @@ describe("Coppicer's address", () => {
 describe("Coppicer's home", () => {
   it('follows COPPICER_HOME, unless the file says where', () => {
     const moved = loadConfig(linux(null, { COPPICER_HOME: '/srv/coppicer' }));
-    expect(moved.config.conductor.home).toBe('/srv/coppicer');
-    expect(moved.sources['conductor.home']).toBe('environment');
+    expect(moved.config.coppicer.home).toBe('/srv/coppicer');
+    expect(moved.sources['coppicer.home']).toBe('environment');
 
     const set = loadConfig(
-      linux('[conductor]\nhome = "~/crew"', { COPPICER_HOME: '/srv/coppicer' }),
+      linux('[coppicer]\nhome = "~/crew"', { COPPICER_HOME: '/srv/coppicer' }),
     );
-    expect(set.config.conductor.home).toBe('/home/sam/crew');
-    expect(set.sources['conductor.home']).toBe('file');
+    expect(set.config.coppicer.home).toBe('/home/sam/crew');
+    expect(set.sources['coppicer.home']).toBe('file');
 
-    expect(loadConfig(linux(null, { COPPICER_HOME: '' })).config.conductor.home).toBe(
+    expect(loadConfig(linux(null, { COPPICER_HOME: '' })).config.coppicer.home).toBe(
       '/home/sam/.coppicer',
     );
-    expect(loadConfig(windows()).config.conductor.home).toBe('C:\\Users\\sam\\.coppicer');
-    expect(() => loadConfig(linux('[conductor]\nhome = "coppicer"'))).toThrow(
-      'conductor.home: "coppicer" must be an absolute path or start with ~',
+    expect(loadConfig(windows()).config.coppicer.home).toBe('C:\\Users\\sam\\.coppicer');
+    expect(() => loadConfig(linux('[coppicer]\nhome = "coppicer"'))).toThrow(
+      'coppicer.home: "coppicer" must be an absolute path or start with ~',
     );
   });
 
   it('no longer reads CONDUCTOR_HOME, the name Coppicer had as Conductor', () => {
     const old = loadConfig(linux(null, { CONDUCTOR_HOME: '/srv/conductor' }));
-    expect(old.config.conductor.home).toBe('/home/sam/.coppicer');
-    expect(old.sources['conductor.home']).toBe('default');
+    expect(old.config.coppicer.home).toBe('/home/sam/.coppicer');
+    expect(old.sources['coppicer.home']).toBe('default');
     expect(() => loadConfig(linux(null, { CONDUCTOR_HOME: 'conductor' }))).not.toThrow();
   });
 
@@ -315,7 +354,7 @@ describe('loadConfig', () => {
       namePrivate: false,
     });
     // Coppicer is not read until its address is set: that is also where its read token may go.
-    expect(config.conductor).toEqual({ url: '', home: '/home/sam/.coppicer' });
+    expect(config.coppicer).toEqual({ url: '', home: '/home/sam/.coppicer' });
     expect(config.neglect).toEqual({ quietDays: 21, projects: [] });
     expect(new Set(Object.values(sources))).toEqual(new Set(['default']));
   });
@@ -372,7 +411,7 @@ describe('loadConfig', () => {
         weekly_time = "20:00"
         name_private = true
 
-        [conductor]
+        [coppicer]
         url = "http://127.0.0.1:3000"
         home = "~/agents/coppicer"
 
@@ -404,7 +443,7 @@ describe('loadConfig', () => {
         weeklyTime: '20:00',
         namePrivate: true,
       },
-      conductor: { url: 'http://127.0.0.1:3000', home: '/home/sam/agents/coppicer' },
+      coppicer: { url: 'http://127.0.0.1:3000', home: '/home/sam/agents/coppicer' },
       neglect: {
         quietDays: 30,
         projects: ['tidewater/harbor-api=14', 'local:/srv/git/sketches=0'],

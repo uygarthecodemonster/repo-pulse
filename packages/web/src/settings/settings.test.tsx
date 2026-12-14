@@ -30,7 +30,7 @@ const SETTINGS: Settings = {
     { key: 'sync.local_seconds', value: 30, source: 'default' },
     { key: 'sync.stats_seconds', value: 3600, source: 'default' },
     { key: 'notifications.desktop', value: true, source: 'file' },
-    { key: 'conductor.url', value: '', source: 'default' },
+    { key: 'coppicer.url', value: '', source: 'default' },
     { key: 'neglect.quiet_days', value: 21, source: 'default' },
   ],
   file: { path: '/home/rowan/.config/repo-pulse/config.toml', found: true },
@@ -238,7 +238,7 @@ describe('the settings page', () => {
       'Cache',
     ]);
     expect(coppicerFact().getByText('Off')).toBeDefined();
-    expect(coppicerFact().getByText(/set url under \[conductor\]/)).toBeDefined();
+    expect(coppicerFact().getByText(/set url under \[coppicer\]/)).toBeDefined();
     // Nothing about a token while nothing is read.
     expect(coppicerFact().queryByText(/read token/)).toBeNull();
     expect(coppicerFact().queryByRole('button')).toBeNull();
@@ -265,7 +265,7 @@ describe('the settings page', () => {
     expect(coppicerFact().getByText('http://127.0.0.1:3000')).toBeDefined();
     expect(coppicerFact().getByText('Last read 2 minutes ago.')).toBeDefined();
     expect(
-      coppicerFact().getByText('The read token comes from REPO_PULSE_CONDUCTOR_TOKEN.'),
+      coppicerFact().getByText('The read token comes from REPO_PULSE_COPPICER_TOKEN.'),
     ).toBeDefined();
     expect(
       coppicerFact().getByText('Ignored 2 sessions marked with another contract.'),
@@ -382,7 +382,7 @@ describe('the settings page', () => {
       await screen.findByRole('table');
       expect(coppicerFact().getByText('Needs a read token')).toBeDefined();
       expect(
-        coppicerFact().getByText(/^No read token was found: set REPO_PULSE_CONDUCTOR_TOKEN, or/),
+        coppicerFact().getByText(/^No read token was found: set REPO_PULSE_COPPICER_TOKEN, or/),
       ).toBeDefined();
       await userEvent.click(coppicerFact().getByRole('button', { name: 'Copy store command' }));
       expect(writeText).toHaveBeenLastCalledWith(COPPICER_STORE_COMMAND[store]);
@@ -400,7 +400,7 @@ describe('the settings page', () => {
     await screen.findByRole('table');
     expect(
       coppicerFact().getByText(
-        'No read token was found: set REPO_PULSE_CONDUCTOR_TOKEN. It is looked for again every 10 minutes.',
+        'No read token was found: set REPO_PULSE_COPPICER_TOKEN. It is looked for again every 10 minutes.',
       ),
     ).toBeDefined();
     expect(coppicerFact().queryByRole('button')).toBeNull();
@@ -448,16 +448,16 @@ describe('the words for a setting', () => {
     expect(valueWords('neglect.projects', ['tidewater/harbor-api=14'])).toEqual([
       'tidewater/harbor-api=14',
     ]);
-    expect(valueWords('conductor.url', '')).toBe('Off');
-    expect(valueWords('conductor.url', 'http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
+    expect(valueWords('coppicer.url', '')).toBe('Off');
+    expect(valueWords('coppicer.url', 'http://127.0.0.1:3000')).toBe('http://127.0.0.1:3000');
   });
 
   it('put the read token where the server looks for it, asking for it rather than taking it', () => {
     expect(COPPICER_STORE_COMMAND).toEqual({
-      windows: 'cmdkey /generic:repo-pulse:conductor-token /user:repo-pulse /pass',
-      mac: 'security add-generic-password -U -s repo-pulse -a conductor-token -w',
+      windows: 'cmdkey /generic:repo-pulse:coppicer-token /user:repo-pulse /pass',
+      mac: 'security add-generic-password -U -s repo-pulse -a coppicer-token -w',
       linux:
-        'secret-tool store --label="repo-pulse Conductor token" service repo-pulse account conductor-token',
+        'secret-tool store --label="repo-pulse Coppicer token" service repo-pulse account coppicer-token',
     });
   });
 

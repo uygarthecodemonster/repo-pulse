@@ -121,7 +121,7 @@ describe('what Coppicer waits for, from the cache', () => {
   it('is nothing once Coppicer is set to another address, until that one is read', () => {
     const db = cache();
     const config = defaultConfig();
-    config.conductor.url = 'http://127.0.0.1:3999';
+    config.coppicer.url = 'http://127.0.0.1:3999';
     writeConfigView(db, configView(config), NOW);
     expect(loadNeeds(db, NOW, 'UTC')).toEqual([]);
     db.close();
@@ -152,7 +152,7 @@ describe('the mission a team’s session leads to, from the cache', () => {
     ]);
     // Until the Coppicer at another address is read, what the cache holds may be another's.
     const config = defaultConfig();
-    config.conductor.url = 'http://127.0.0.1:3999';
+    config.coppicer.url = 'http://127.0.0.1:3999';
     writeConfigView(db, configView(config), NOW);
     expect([...loadMissionLinks(db, [marked('m-1')])]).toEqual([
       ['m-1', 'http://127.0.0.1:3999/missions/m-1'],

@@ -35,7 +35,7 @@ const META = {
 function withCoppicer(url: string) {
   const data = appWithData();
   const config = defaultConfig();
-  config.conductor.url = url;
+  config.coppicer.url = url;
   writeConfigView(data.db, url === '' ? offView() : configView(config), NOW);
   writeStoredStatus(
     data.db,

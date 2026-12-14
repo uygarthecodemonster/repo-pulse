@@ -17,6 +17,8 @@ describe('isSecretVariable', () => {
     for (const name of [
       'REPO_PULSE_TELEGRAM_TOKEN',
       'REPO_PULSE_TELEGRAM_CHAT',
+      'REPO_PULSE_COPPICER_TOKEN',
+      // No longer read, but a token left in it is still a token.
       'REPO_PULSE_CONDUCTOR_TOKEN',
       'REPO_PULSE_TOKEN',
       'REPO_PULSE_WEBHOOK_SECRET',
@@ -65,7 +67,7 @@ describe('childEnvironment', () => {
     GITHUB_ENTERPRISE_TOKEN: 'not-a-real-token',
     REPO_PULSE_TELEGRAM_TOKEN: 'not-a-real-token',
     REPO_PULSE_TELEGRAM_CHAT: '1234',
-    REPO_PULSE_CONDUCTOR_TOKEN: 'not-a-real-token',
+    REPO_PULSE_COPPICER_TOKEN: 'not-a-real-token',
     REPO_PULSE_DATA_DIR: '/home/rowan-vale/cache',
     UNSET: undefined,
   };

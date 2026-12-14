@@ -58,31 +58,27 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
 
   // Coppicer keeps its home where this variable says, so repo-pulse looks there too.
   const coppicerHome = environment.env['COPPICER_HOME'];
-  if (
-    sources['conductor.home'] === 'default' &&
-    coppicerHome !== undefined &&
-    coppicerHome !== ''
-  ) {
-    config.conductor.home = coppicerHome;
-    sources['conductor.home'] = 'environment';
+  if (sources['coppicer.home'] === 'default' && coppicerHome !== undefined && coppicerHome !== '') {
+    config.coppicer.home = coppicerHome;
+    sources['coppicer.home'] = 'environment';
   }
 
   config.scan.roots = config.scan.roots.map((root) =>
     absolute(root, 'scan.roots', file, environment),
   );
   config.claude.dir = absolute(config.claude.dir, 'claude.dir', file, environment);
-  config.conductor.home = absolute(
-    config.conductor.home,
-    'conductor.home',
+  config.coppicer.home = absolute(
+    config.coppicer.home,
+    'coppicer.home',
     file,
     environment,
-    sources['conductor.home'] === 'environment' ? 'COPPICER_HOME' : undefined,
+    sources['coppicer.home'] === 'environment' ? 'COPPICER_HOME' : undefined,
   );
   if (config.preflight.path !== '') {
     config.preflight.path = absolute(config.preflight.path, 'preflight.path', file, environment);
   }
   config.neglect.projects = neglectProjects(config.neglect.projects, file, environment);
-  checkCoppicerHome(config.conductor.home, config.scan.roots, file, environment);
+  checkCoppicerHome(config.coppicer.home, config.scan.roots, file, environment);
   return { config, sources, file: { path: file, found: text !== null } };
 }
 
@@ -116,10 +112,23 @@ function validate(data: unknown, file: string): ConfigFile {
   );
 }
 
+/**
+ * Sections that have a new name, by their old one. A file that still uses
+ * the old name is refused like any other unknown section, since reading it
+ * quietly would keep the old name alive, but its line says what to call it
+ * now. Nothing written under it is repeated: it is not read at all.
+ */
+const RENAMED_SECTIONS: ReadonlyMap<string, string> = new Map([['conductor', 'coppicer']]);
+
 function describe(issue: z.core.$ZodIssue): string[] {
   const key = issue.path.join('.');
   if (issue.code === 'unrecognized_keys') {
-    return issue.keys.map((name) => `${[key, name].filter(Boolean).join('.')}: unknown setting`);
+    return issue.keys.map((name) => {
+      const renamed = key === '' ? RENAMED_SECTIONS.get(name) : undefined;
+      return renamed === undefined
+        ? `${[key, name].filter(Boolean).join('.')}: unknown setting`
+        : `${name}: the section is now called [${renamed}], with the same settings`;
+    });
   }
   const message = issue.message.replace(/^Invalid input: /, '');
   return [`${key}: ${message.charAt(0).toLowerCase()}${message.slice(1)}`];
@@ -210,7 +219,7 @@ function checkCoppicerHome(
       relative === '' || (relative.split(paths.sep)[0] !== '..' && !paths.isAbsolute(relative));
     if (inside) {
       throw new ConfigError(
-        `${file}: scan.roots: "${root}" is inside Conductor's home "${home}", which is never scanned. Set conductor.home, or COPPICER_HOME, to Conductor's own folder.`,
+        `${file}: scan.roots: "${root}" is inside Conductor's home "${home}", which is never scanned. Set coppicer.home, or COPPICER_HOME, to Conductor's own folder.`,
       );
     }
   }

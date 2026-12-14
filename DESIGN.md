@@ -505,7 +505,7 @@ that shapes the code: **repo-pulse watches, Conductor acts.** How to turn it
 on and what the user sees is in [docs/conductor.md](docs/conductor.md).
 
 - **One client, one address.** `coppicer/client.ts` sends only `GET`
-  requests, only to `conductor.url` plus the fixed path `/api/status/v1`.
+  requests, only to `coppicer.url` plus the fixed path `/api/status/v1`.
   It follows no redirect, gives up after 3 s and 1 MiB, sends the last
   `ETag` back, and asks for each address no more often than the contract
   allows (5 s for `meta` and `attention`, 15 s for the rest). A failure is

@@ -48,11 +48,13 @@ repo-pulse's side.
 In `config.toml`:
 
 ```toml
-[conductor]
+[coppicer]
 url = "http://127.0.0.1:3000"
 ```
 
-and restart repo-pulse. Use the port your Conductor listens on.
+and restart repo-pulse. Use the port your Conductor listens on. The section
+was called `[conductor]` before; a file that still has that section is
+refused, with a line that says to call it `[coppicer]`.
 
 - `url` must be an address on this machine (`127.0.0.1`, `localhost` or
   `[::1]`), over `http` or `https`, with its port written out and nothing
@@ -75,9 +77,17 @@ when Conductor was last read.
 Conductor can ask for a read token. That token opens its status reads and
 nothing else. repo-pulse looks for it in two places, in this order:
 
-1. The environment variable `REPO_PULSE_CONDUCTOR_TOKEN`.
+1. The environment variable `REPO_PULSE_COPPICER_TOKEN`.
 2. The credential store of your system, under the service `repo-pulse` and
-   the account `conductor-token`.
+   the account `coppicer-token`.
+
+The names it had before, `REPO_PULSE_CONDUCTOR_TOKEN` and the account
+`conductor-token`, are not read. If you kept a token under them, store it
+again with a command below, then delete the old entry, so no stale token
+stays behind: `cmdkey /delete:repo-pulse:conductor-token` on Windows,
+`security delete-generic-password -s repo-pulse -a conductor-token` on
+macOS, `secret-tool clear service repo-pulse account conductor-token` on
+Linux.
 
 Each of these commands asks for the token, so it does not end up in the
 history of your shell. Each one replaces a token that is already stored.
@@ -86,19 +96,19 @@ The Settings page offers the same command when a token is missing.
 **Windows** (Credential Manager):
 
 ```powershell
-cmdkey /generic:repo-pulse:conductor-token /user:repo-pulse /pass
+cmdkey /generic:repo-pulse:coppicer-token /user:repo-pulse /pass
 ```
 
 **macOS** (Keychain):
 
 ```sh
-security add-generic-password -U -s repo-pulse -a conductor-token -w
+security add-generic-password -U -s repo-pulse -a coppicer-token -w
 ```
 
 **Linux** (Secret Service, with `secret-tool` from libsecret):
 
 ```sh
-secret-tool store --label="repo-pulse Conductor token" service repo-pulse account conductor-token
+secret-tool store --label="repo-pulse Coppicer token" service repo-pulse account coppicer-token
 ```
 
 What happens to it:
@@ -111,10 +121,10 @@ What happens to it:
   log, an error message or the page, and never put in an address. The
   Settings page shows only where it came from.
 - **Sent to one place.** It goes in the header `Authorization: Bearer
-  <token>`, only to the address in `conductor.url`. A redirect is treated as
+  <token>`, only to the address in `coppicer.url`. A redirect is treated as
   an error, so the token cannot be led anywhere else.
 - **Kept out of the programs repo-pulse starts in your clones.** `git` and
-  `preflight` run without `REPO_PULSE_CONDUCTOR_TOKEN` in their
+  `preflight` run without `REPO_PULSE_COPPICER_TOKEN` in their
   environment.
 - **Read once, then kept.** While there is none, both places are looked at
   again every 10 minutes. If Conductor refuses it, it is dropped and looked
@@ -173,7 +183,7 @@ place shows an error about Conductor.
 
 | State              | Beside the sync time                     | What it means                                                         |
 | ------------------ | ---------------------------------------- | --------------------------------------------------------------------- |
-| Off                | nothing                                  | `conductor.url` is not set                                            |
+| Off                | nothing                                  | `coppicer.url` is not set                                             |
 | Connecting         | nothing (the tooltip says it)            | Conductor has not been read yet at this address                       |
 | Connected          | nothing (the tooltip gives the age)      | Read well                                                             |
 | Not connected      | "Conductor not connected"                | Nothing answers at the address. Normal while Conductor is not running |
@@ -342,7 +352,7 @@ http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Pick%20up%20
 
 It is offered on a project gone quiet (its first action), on a stalled
 mission (under more) and in the header of a repository's page. It is
-offered only while `conductor.url` is set, and only for a repository on
+offered only while `coppicer.url` is set, and only for a repository on
 GitHub that the cache knows and that is not archived. It is never offered
 for a secret or for a folder that is not on GitHub, and the MCP tools never
 hand out its link.
@@ -431,7 +441,7 @@ ends early when you work on the project again.
 
 ## How often, and how much
 
-- The `conductor` task runs every 15 seconds while `conductor.url` is set.
+- The `conductor` task runs every 15 seconds while `coppicer.url` is set.
   A round reads `meta`, then `attention`, then `missions`, then the trees of
   up to 4 open missions, those read longest ago first.
 - Each address is asked for at most every 5 seconds (`meta`, `attention`)
@@ -491,7 +501,7 @@ repo-pulse reads leniently and sticks to these assumptions:
   page. Conductor's own line and hold link to its front page, `/` on the
   configured address: §5.3 does not list it, so repo-pulse assumes
   Conductor serves one there. So every item has a link, and it always goes
-  to the Conductor you named. With no `conductor.url`, nothing links to
+  to the Conductor you named. With no `coppicer.url`, nothing links to
   Conductor.
 - **The token** is sent as `Authorization: Bearer <token>`. The contract
   says "in the `Authorization` header" without a scheme.

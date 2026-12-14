@@ -31,8 +31,8 @@ const READ: Record<string, (config: Config) => SettingValue> = {
   'telegram.weekly_review': (c) => c.telegram.weeklyReview,
   'telegram.weekly_time': (c) => c.telegram.weeklyTime,
   'telegram.name_private': (c) => c.telegram.namePrivate,
-  'conductor.url': (c) => c.conductor.url,
-  'conductor.home': (c) => c.conductor.home,
+  'coppicer.url': (c) => c.coppicer.url,
+  'coppicer.home': (c) => c.coppicer.home,
   'neglect.quiet_days': (c) => c.neglect.quietDays,
   'neglect.projects': (c) => c.neglect.projects,
 };

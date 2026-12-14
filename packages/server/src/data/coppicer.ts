@@ -42,7 +42,7 @@ export interface LiveCoppicer {
  * it raises no need and moves nothing, whatever the cache still holds.
  */
 export function loadLiveCoppicer(db: DatabaseSync, now: Date): LiveCoppicer | null {
-  const { url } = readConfigView(db).conductor;
+  const { url } = readConfigView(db).coppicer;
   const status = readCoppicerStatus(db, url);
   if (!isLive(status, now)) return null;
   return { url, onHold: status.onHold, killed: status.killed, readAt: status.readAt };
@@ -77,7 +77,7 @@ export function stillWaiting(items: readonly AttentionItem[], now: Date): Attent
  * nothing of it either.
  */
 export function loadCoppicerOverview(db: DatabaseSync, now: Date): CoppicerOverview {
-  const { url } = readConfigView(db).conductor;
+  const { url } = readConfigView(db).coppicer;
   const status = readCoppicerStatus(db, url);
   if (status.state === 'off' || status.state === 'connecting') {
     return { status, budgets: [], usage: [], waiting: 0 };

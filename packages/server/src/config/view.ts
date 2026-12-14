@@ -11,7 +11,7 @@ import { defaultConfig, loopbackOrigin, neglectEntry } from './schema.js';
  * read the same settings the page uses. It holds no secret.
  */
 export interface ConfigView {
-  conductor: Config['conductor'];
+  coppicer: Config['coppicer'];
   neglect: Config['neglect'];
 }
 
@@ -20,11 +20,11 @@ export const CONFIG_VIEW_KEY = 'config.view';
 
 /** What the view says of a configuration. */
 export function configView({
-  conductor,
+  coppicer,
   neglect,
-}: Pick<Config, 'conductor' | 'neglect'>): ConfigView {
+}: Pick<Config, 'coppicer' | 'neglect'>): ConfigView {
   return {
-    conductor: { url: conductor.url, home: conductor.home },
+    coppicer: { url: coppicer.url, home: coppicer.home },
     neglect: { quietDays: neglect.quietDays, projects: [...neglect.projects] },
   };
 }
@@ -35,12 +35,12 @@ export function configView({
  * since it never uses the user's own settings for these.
  */
 export function offView(): ConfigView {
-  return configView({ conductor: { url: '', home: '' }, neglect: defaultConfig().neglect });
+  return configView({ coppicer: { url: '', home: '' }, neglect: defaultConfig().neglect });
 }
 
 /** The view as it was written. Anything else in the cache is not trusted to be one. */
 const stored = z.strictObject({
-  conductor: z.strictObject({
+  coppicer: z.strictObject({
     // Only ever off, or an address on this machine as the configuration allows it.
     url: z.string().refine((url) => url === '' || loopbackOrigin(url) === url),
     home: z.string().max(4096),

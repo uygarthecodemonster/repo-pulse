@@ -24,7 +24,7 @@ const DAY = 24 * 60 * 60 * 1000;
  * another's, so nothing of it is used.
  */
 function loadCoppicerTeams(db: DatabaseSync, now: Date): AgentsCoppicerInput | null {
-  const { url } = readConfigView(db).conductor;
+  const { url } = readConfigView(db).coppicer;
   const status = readCoppicerStatus(db, url);
   if (status.state === 'off') return null;
   const live = isLive(status, now);

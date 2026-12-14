@@ -178,7 +178,7 @@ describe('createSyncTasks', () => {
       const config = defaultConfig();
       config.scan.roots = [empty];
       config.claude = { enabled: true, dir: claude.root, titles: false };
-      config.conductor.home = '/home/rowan/.coppicer';
+      config.coppicer.home = '/home/rowan/.coppicer';
       const session = new GitHubSession(() => Promise.resolve(null));
       const agents = createSyncTasks({ db, config, session, now }).find(
         (task) => task.name === 'agents',
@@ -202,7 +202,7 @@ describe('createSyncTasks', () => {
       const config = defaultConfig();
       config.scan.roots = [empty];
       config.claude = { enabled: true, dir: claude.root, titles: false };
-      config.conductor.home = '/home/rowan/.coppicer';
+      config.coppicer.home = '/home/rowan/.coppicer';
       const session = new GitHubSession(() => Promise.resolve(null));
       const agents = createSyncTasks({ db, config, session, now }).find(
         (task) => task.name === 'agents',
@@ -266,7 +266,7 @@ describe('createSyncTasks', () => {
         },
       });
     expect(tasks().map((task) => task.name)).not.toContain('conductor');
-    config.conductor.url = 'http://127.0.0.1:3999';
+    config.coppicer.url = 'http://127.0.0.1:3999';
     const names = tasks().map((task) => task.name);
     expect(names.indexOf('conductor')).toBe(names.indexOf('preflight') + 1);
     const coppicer = tasks().find((task) => task.name === 'conductor');
@@ -274,7 +274,7 @@ describe('createSyncTasks', () => {
     // Never a failed sync: how it stands is said in the cache.
     expect(await coppicer?.run()).toEqual(['coppicer']);
     expect(asked).toEqual(['http://127.0.0.1:3999/api/status/v1/meta']);
-    expect(readCoppicerStatus(db, config.conductor.url).state).toBe('no-api');
+    expect(readCoppicerStatus(db, config.coppicer.url).state).toBe('no-api');
   });
 
   it('leaves Claude Code alone when that is turned off', () => {
@@ -294,7 +294,7 @@ describe('createSyncTasks', () => {
     const db = openDatabase(':memory:');
     const config = defaultConfig();
     config.scan.roots = [path.join(repos.root, 'crew-root')];
-    config.conductor.home = path.join(repos.root, 'crew-root', 'coppicer');
+    config.coppicer.home = path.join(repos.root, 'crew-root', 'coppicer');
     repos.init('crew-root/own-project');
     repos.init('crew-root/coppicer/worktrees/m-7');
     const session = new GitHubSession(() => Promise.resolve(null));

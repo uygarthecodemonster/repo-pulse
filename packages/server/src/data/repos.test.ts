@@ -174,7 +174,7 @@ describe('loadRepoDetail', () => {
   it('links to send a team to a repository on GitHub while Coppicer is on, never to a folder or an archive', () => {
     const db = cache();
     const config = defaultConfig();
-    config.conductor.url = COPPICER_URL;
+    config.coppicer.url = COPPICER_URL;
     writeConfigView(db, configView(config), NOW);
     const link = loadRepoDetail(db, ATLAS, NOW, 'UTC')?.sendTeam ?? '';
     const url = new URL(link);

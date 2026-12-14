@@ -159,7 +159,7 @@ describe('startServer', () => {
     await first.close();
 
     const watching = config();
-    watching.conductor = { url: 'http://127.0.0.1:3000', home: path.join(repos.root, 'crew') };
+    watching.coppicer = { url: 'http://127.0.0.1:3000', home: path.join(repos.root, 'crew') };
     watching.neglect = { quietDays: 30, projects: ['tidewater/harbor-api=14'] };
     const second = await startServer({
       config: watching,
@@ -191,7 +191,7 @@ describe('startServer', () => {
     const cache = openDatabase(path.join(dataDir, 'repo-pulse.db'));
     try {
       expect(readConfigView(cache)).toEqual({
-        conductor: { url: 'http://127.0.0.1:3000', home: path.join(repos.root, 'crew') },
+        coppicer: { url: 'http://127.0.0.1:3000', home: path.join(repos.root, 'crew') },
         neglect: { quietDays: 30, projects: ['tidewater/harbor-api=14'] },
       });
     } finally {
@@ -204,7 +204,7 @@ describe('startServer', () => {
     let standIn: string;
     const server = await startServer({
       // The user's own Coppicer is never the demo's.
-      config: { ...config(), conductor: { url: 'http://127.0.0.1:1', home: '' } },
+      config: { ...config(), coppicer: { url: 'http://127.0.0.1:1', home: '' } },
       dataDir,
       version: '1',
       port: 0,
@@ -231,7 +231,7 @@ describe('startServer', () => {
       expect(new URL(standIn).hostname).toBe('127.0.0.1');
       expect((await fetch(`${standIn}/missions/m-4c1e`)).status).toBe(200);
       // Settings lists the Coppicer the demo reads, not the user's it ignores.
-      expect(settings.settings.find((setting) => setting.key === 'conductor.url')?.value).toBe(
+      expect(settings.settings.find((setting) => setting.key === 'coppicer.url')?.value).toBe(
         standIn,
       );
     } finally {

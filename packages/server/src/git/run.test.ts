@@ -112,7 +112,7 @@ describe('runGit', () => {
         GH_TOKEN: FAKE_TOKEN,
         REPO_PULSE_TELEGRAM_TOKEN: FAKE_TOKEN,
         REPO_PULSE_TELEGRAM_CHAT: '1234',
-        REPO_PULSE_CONDUCTOR_TOKEN: FAKE_TOKEN,
+        REPO_PULSE_COPPICER_TOKEN: FAKE_TOKEN,
       };
       for (const [name, value] of Object.entries(secrets)) vi.stubEnv(name, value);
       vi.stubEnv('REPO_PULSE_DATA_DIR', 'kept');

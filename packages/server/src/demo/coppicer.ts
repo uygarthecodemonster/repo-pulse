@@ -35,7 +35,7 @@ export const DEMO_COPPICER_STEP_MS = 10 * 60 * 1000;
 /** The view of the configuration the demo leaves in the cache: its stand-in at `url`, or no Coppicer at all. */
 export function demoConfigView(url: string | null): ConfigView {
   const view = offView();
-  return url === null ? view : { ...view, conductor: { url, home: '' } };
+  return url === null ? view : { ...view, coppicer: { url, home: '' } };
 }
 
 /**
@@ -49,7 +49,7 @@ export function demoSettings(
   sources: EffectiveConfig['sources'] = {},
 ): Setting[] {
   const kept = Object.fromEntries(
-    Object.entries(sources).filter(([key]) => !/^(conductor|neglect)\./.test(key)),
+    Object.entries(sources).filter(([key]) => !/^(coppicer|neglect)\./.test(key)),
   );
   return listSettings({ ...config, ...view }, kept);
 }

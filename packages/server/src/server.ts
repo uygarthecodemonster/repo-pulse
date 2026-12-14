@@ -133,7 +133,7 @@ export async function startServer({
       writeSyncState(db, LAST_SYNC_KEY, at.toISOString(), at);
     },
     lastSyncAt: typeof lastSyncAt === 'string' ? new Date(lastSyncAt) : null,
-    coppicer: () => coppicerSyncStatus(db, view.conductor.url),
+    coppicer: () => coppicerSyncStatus(db, view.coppicer.url),
   });
   const live = {
     bus,
@@ -153,7 +153,7 @@ export async function startServer({
         agents: config.claude.enabled,
         // What the hook spoke of is in the transcript a moment later: read it now, not at the next round.
         onAgentEvent: () => void scheduler.runSoon('agents'),
-        coppicerHome: view.conductor.home,
+        coppicerHome: view.coppicer.home,
         settings: () => ({
           // The demo lists the Coppicer and neglect it uses, not the user's it ignores.
           settings:
@@ -166,7 +166,7 @@ export async function startServer({
           // How it stands, never the bot's token or the chat. The demo sends nothing.
           telegram: readTelegramStatus(db, !demo && config.telegram.enabled),
           // As the sync task left it, so a request never asks Coppicer or the credential store.
-          coppicer: readCoppicerStatus(db, view.conductor.url),
+          coppicer: readCoppicerStatus(db, view.coppicer.url),
           // Where the server looks for a secret, which is not always the browser's system.
           store: storeOf(process.platform),
           dataDir: inMemory ? null : dataDir,

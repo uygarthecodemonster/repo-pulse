@@ -40,8 +40,8 @@ const ABOUT: Record<string, string> = {
   'telegram.weekly_review': 'Send the weekly review on Sunday',
   'telegram.weekly_time': 'When on Sunday the weekly review is sent',
   'telegram.name_private': 'Name private repositories in messages',
-  'conductor.url': "Conductor's address on this machine, where its status is read",
-  'conductor.home': "Conductor's folder, never scanned for clones",
+  'coppicer.url': "Conductor's address on this machine, where its status is read",
+  'coppicer.home': "Conductor's folder, never scanned for clones",
   'neglect.quiet_days': 'When a project you work on is raised as gone quiet',
   'neglect.projects': 'Projects with a time of their own, in days',
 };
@@ -55,7 +55,7 @@ const SECTION: Record<string, string> = {
   claude: 'Claude Code',
   preflight: 'preflight',
   telegram: 'Telegram',
-  conductor: 'Conductor',
+  coppicer: 'Conductor',
   neglect: 'Neglect',
 };
 
@@ -102,7 +102,7 @@ export function valueWords(key: string, value: SettingValue): string | string[] 
   if (typeof value === 'boolean') return value ? 'On' : 'Off';
   if (typeof value === 'number' && key.endsWith('_seconds')) return every(value);
   if (typeof value === 'number' && key.endsWith('_days')) return after(value);
-  if (key === 'conductor.url' && value === '') return 'Off';
+  if (key === 'coppicer.url' && value === '') return 'Off';
   return String(value);
 }
 
@@ -190,20 +190,20 @@ export const TELEGRAM_WORDS: Record<
 /**
  * The command that puts Coppicer's read token into the credential store
  * the server reads, as `storeOf` names it (service `repo-pulse`, account
- * `conductor-token`). Each asks for the token itself, so it never ends up
+ * `coppicer-token`). Each asks for the token itself, so it never ends up
  * in the history of a shell, and never on this page; each replaces a token
  * that is there already.
  */
 export const COPPICER_STORE_COMMAND: Record<CredentialStore, string> = {
-  windows: 'cmdkey /generic:repo-pulse:conductor-token /user:repo-pulse /pass',
-  mac: 'security add-generic-password -U -s repo-pulse -a conductor-token -w',
+  windows: 'cmdkey /generic:repo-pulse:coppicer-token /user:repo-pulse /pass',
+  mac: 'security add-generic-password -U -s repo-pulse -a coppicer-token -w',
   linux:
-    'secret-tool store --label="repo-pulse Conductor token" service repo-pulse account conductor-token',
+    'secret-tool store --label="repo-pulse Coppicer token" service repo-pulse account coppicer-token',
 };
 
 /** Where Coppicer's read token was found, in words. The token itself is never on the page. */
 export const COPPICER_TOKEN_WORDS: Record<Exclude<CoppicerTokenFrom, 'none'>, string> = {
-  environment: 'The read token comes from REPO_PULSE_CONDUCTOR_TOKEN.',
+  environment: 'The read token comes from REPO_PULSE_COPPICER_TOKEN.',
   store: 'The read token comes from the credential store of this system.',
   demo: 'The demo uses a read token of its own, for its stand-in Conductor.',
 };
@@ -226,7 +226,7 @@ export function coppicerTokenWords(
   if (state !== 'no-token') return null;
   const where =
     store === null ? '' : ', or put one into the credential store with the command below';
-  return `No read token was found: set REPO_PULSE_CONDUCTOR_TOKEN${where}. It is looked for again every 10 minutes.`;
+  return `No read token was found: set REPO_PULSE_COPPICER_TOKEN${where}. It is looked for again every 10 minutes.`;
 }
 
 /**

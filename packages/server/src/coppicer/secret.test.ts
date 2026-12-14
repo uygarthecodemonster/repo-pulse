@@ -35,14 +35,14 @@ describe('readCoppicerToken', () => {
   });
 
   it('takes it from its own account in the store when the variable is not set', async () => {
-    const { run, calls } = store({ 'conductor-token': TOKEN });
+    const { run, calls } = store({ 'coppicer-token': TOKEN });
     const found = await readCoppicerToken({ env: {}, platform: 'linux', run });
     expect(found?.from).toBe('store');
     expect(found?.token.reveal()).toBe(TOKEN);
     expect(calls).toEqual([
       {
         program: 'secret-tool',
-        args: ['lookup', 'service', 'repo-pulse', 'account', 'conductor-token'],
+        args: ['lookup', 'service', 'repo-pulse', 'account', 'coppicer-token'],
       },
     ]);
   });
@@ -82,11 +82,32 @@ describe('readCoppicerToken', () => {
     expect(await readCoppicerToken({ env: {}, platform: 'linux', run })).toBeNull();
     expect(await readCoppicerToken({ env: {}, platform: 'aix', run })).toBeNull();
   });
+
+  it('reads Coppicer’s names, and not the ones it had as Conductor', async () => {
+    // Named here, not by the constants, so the check does not trust the code it checks.
+    const found = await readCoppicerToken({ env: { REPO_PULSE_COPPICER_TOKEN: TOKEN } });
+    expect(found?.from).toBe('environment');
+
+    // No token could have been issued under the old names, so none is kept alive by reading them.
+    const { run, calls } = store({ 'conductor-token': TOKEN });
+    const old = await readCoppicerToken({
+      env: { REPO_PULSE_CONDUCTOR_TOKEN: TOKEN },
+      platform: 'linux',
+      run,
+    });
+    expect(old).toBeNull();
+    expect(calls).toEqual([
+      {
+        program: 'secret-tool',
+        args: ['lookup', 'service', 'repo-pulse', 'account', 'coppicer-token'],
+      },
+    ]);
+  });
 });
 
 describe('coppicerTokenReader', () => {
   it('asks the store once, and keeps the token it found', async () => {
-    const { run, calls } = store({ 'conductor-token': TOKEN });
+    const { run, calls } = store({ 'coppicer-token': TOKEN });
     const reader = coppicerTokenReader({ env: {}, platform: 'linux', run });
     for (let round = 0; round < 3; round += 1) {
       expect((await reader.read())?.token.reveal()).toBe(TOKEN);
@@ -95,12 +116,12 @@ describe('coppicerTokenReader', () => {
   });
 
   it('looks again for a missing token only every 10 minutes', async () => {
-    const values: Record<string, string | null> = { 'conductor-token': null };
+    const values: Record<string, string | null> = { 'coppicer-token': null };
     const { run, calls } = store(values);
     let at = new Date('2026-12-12T14:00:00.000Z').getTime();
     const reader = coppicerTokenReader({ env: {}, platform: 'linux', run }, () => new Date(at));
     expect(await reader.read()).toBeNull();
-    values['conductor-token'] = TOKEN;
+    values['coppicer-token'] = TOKEN;
     at += MISSING_RECHECK_MS - 1;
     expect(await reader.read()).toBeNull();
     expect(calls).toHaveLength(1);
@@ -110,11 +131,11 @@ describe('coppicerTokenReader', () => {
   });
 
   it('looks again at once after it is told to forget', async () => {
-    const values: Record<string, string | null> = { 'conductor-token': TOKEN };
+    const values: Record<string, string | null> = { 'coppicer-token': TOKEN };
     const { run, calls } = store(values);
     const reader = coppicerTokenReader({ env: {}, platform: 'linux', run }, () => new Date(0));
     await reader.read();
-    values['conductor-token'] = 'another-made-up-token';
+    values['coppicer-token'] = 'another-made-up-token';
     reader.forget();
     expect((await reader.read())?.token.reveal()).toBe('another-made-up-token');
     expect(calls).toHaveLength(2);

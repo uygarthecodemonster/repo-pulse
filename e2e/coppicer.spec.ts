@@ -455,7 +455,7 @@ interface Built {
     scan: { roots: string[] };
     claude: { enabled: boolean };
     preflight: { enabled: boolean };
-    conductor: { url: string; home: string };
+    coppicer: { url: string; home: string };
   };
   GitHubSession: new (token: () => Promise<null>) => object;
   startFakeCoppicer: (options: { state: unknown }) => Promise<Closing & { requests: Asked[] }>;
@@ -505,7 +505,7 @@ test.describe('Coppicer stopped', () => {
     config.scan.roots = [];
     config.claude.enabled = false;
     config.preflight.enabled = false;
-    config.conductor = { url: coppicer.url, home };
+    config.coppicer = { url: coppicer.url, home };
     const app = await server.startServer({
       config,
       dataDir: ':memory:',
