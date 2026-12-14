@@ -385,7 +385,11 @@ export function fakeCoppicerState(now: Date): FakeCoppicerState {
       onHold: false,
       killSwitch: false,
       budgets: {
-        spendUsd: { used: 4.2, limit: 25, estimated: true },
+        // The global spend in meta (contract §5.1), which Coppicer keeps per day against its
+        // daily cap (SAFETY.md, limit 3): what every mission spent today. The five open teams
+        // started within the last two hours and the other two ended days ago, so it is the
+        // five added up, still under the default daily cap of $25.
+        spendUsd: { used: 17.4, limit: 25, estimated: true },
         tokens: { used: 2_400_000, limit: 10_000_000 },
         // The live agents of every team, added up.
         liveAgents: { used: 8, limit: 16 },

@@ -161,4 +161,34 @@ describe('fakeCoppicerState', () => {
     expect(docs?.progress).toMatchObject({ agentsDone: 1, agentsTotal: 2 });
     expect(trees[docs?.id ?? '']?.map((agent) => agent.state)).toEqual(['review', 'done']);
   });
+
+  it('spends today what the teams that ran today spent', () => {
+    const { missions, meta } = read();
+    // Coppicer's docs say "per day" without saying which day, and the stand-in has no calendar,
+    // only its clock, so today is taken as the 24 hours up to it: a mission ran today when it is
+    // still open or ended within them. The open teams started hours ago and the others ended
+    // days ago, so at its clock a calendar day would count the same.
+    const dayStart = NOW.getTime() - 24 * 60 * MINUTE;
+    const ranToday = missions.value.filter(
+      (mission) => mission.endedAt === null || Date.parse(mission.endedAt) > dayStart,
+    );
+    expect(ranToday.map((mission) => mission.name)).toEqual([
+      'Payments retry',
+      'Search index',
+      'Timezone fixes',
+      'Docs pass',
+      'Fixture cleanup',
+    ]);
+    // Each of them started within the day, so none of its spend fell on the day before.
+    for (const mission of ranToday) {
+      expect(Date.parse(mission.startedAt), mission.name).toBeGreaterThan(dayStart);
+    }
+    const spent = ranToday.reduce((sum, mission) => sum + (mission.budgets.spendUsd?.used ?? 0), 0);
+
+    const today = meta.value.budgets.find((budget) => budget.name === 'spendUsd');
+    expect(today?.used).toBeCloseTo(spent, 2);
+    // A day held at its cap would hold every team; this one is not.
+    expect(today?.used).toBeLessThan(today?.limit ?? 0);
+    expect(today?.estimated).toBe(true);
+  });
 });

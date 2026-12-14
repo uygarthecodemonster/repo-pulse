@@ -267,7 +267,7 @@ test.describe('Coppicer in the demo', () => {
     await open(page, '/agents');
     const teams = page.getByRole('region', { name: 'Teams' });
     await expect(
-      teams.getByText(/^Coppicer: today \$4\.20 of \$25\.00 \(estimated\) · /),
+      teams.getByText(/^Coppicer: today \$17\.40 of \$25\.00 \(estimated\) · /),
     ).toBeVisible();
     // What Coppicer says of itself leads to its front page.
     const front = teams.getByRole('link', { name: 'Open Coppicer' });
