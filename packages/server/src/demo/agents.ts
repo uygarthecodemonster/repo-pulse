@@ -242,12 +242,12 @@ export function seedDemoTeamSessions(
       const end = agent.endedAt === null ? at : Date.parse(agent.endedAt);
       const to = Math.min(end, at - 4 * MINUTE);
       if (to - from < MINUTE) continue;
-      const cwd = `/home/rowan/.conductor/worktrees/${slug}/${mission}/${agent.name}`;
+      const cwd = `/home/rowan/.coppicer/worktrees/${slug}/${mission}/${agent.name}`;
       const session: DemoSession = {
         id: agent.sessionId,
         folder: slug,
         cwd,
-        branch: `conductor/${mission}/${agent.name}`,
+        branch: `coppicer/${mission}/${agent.name}`,
         spans: [{ from, to }],
         last: lastOf(agent.state),
         turns: 1 + Math.floor(next() * 4),

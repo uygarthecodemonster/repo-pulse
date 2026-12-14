@@ -13,7 +13,7 @@ import { appWithData, LOCAL } from './data.test-support.js';
 import { quietLive } from './live.test-support.js';
 
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
-const HOME = 'C:\\Users\\rowan\\.conductor';
+const HOME = 'C:\\Users\\rowan\\.coppicer';
 /** Coppicer's marks on one of its agents, as the hook sends them. Invented values. */
 const MARK = {
   contract: 1,

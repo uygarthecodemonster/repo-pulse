@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { markOfFolder } from './paths.js';
 
-const POSIX = '/home/rowan/.conductor';
-const WINDOWS = 'C:\\Users\\rowan\\.conductor';
+const POSIX = '/home/rowan/.coppicer';
+const WINDOWS = 'C:\\Users\\rowan\\.coppicer';
 
 describe('markOfFolder', () => {
   it('reads the project, the mission and the agent from a worktree’s path', () => {
@@ -23,14 +23,14 @@ describe('markOfFolder', () => {
     const mark = { mission: 'M-7F3a', agentName: 'lead', slug: 'Ledger-Api' };
     expect(markOfFolder(WINDOWS, `${WINDOWS}\\worktrees\\Ledger-Api\\M-7F3a\\lead`)).toEqual(mark);
     expect(
-      markOfFolder(WINDOWS, 'c:/users/ROWAN/.Conductor/worktrees/Ledger-Api/M-7F3a/lead'),
+      markOfFolder(WINDOWS, 'c:/users/ROWAN/.Coppicer/worktrees/Ledger-Api/M-7F3a/lead'),
     ).toEqual(mark);
     expect(
-      markOfFolder('C:/Users/rowan/.conductor', `${WINDOWS}\\worktrees\\Ledger-Api\\M-7F3a\\lead`),
+      markOfFolder('C:/Users/rowan/.coppicer', `${WINDOWS}\\worktrees\\Ledger-Api\\M-7F3a\\lead`),
     ).toEqual(mark);
     // Case is a folder's own elsewhere.
     expect(
-      markOfFolder(POSIX, '/home/Rowan/.conductor/worktrees/ledger-api/m-7f3a/lead'),
+      markOfFolder(POSIX, '/home/Rowan/.coppicer/worktrees/ledger-api/m-7f3a/lead'),
     ).toBeNull();
   });
 

@@ -20,7 +20,7 @@ import { FOREIGN_MARKS_KEY, readCoppicerStatus } from './status.js';
 const NOW = new Date('2026-12-12T14:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 const at = (ms: number) => new Date(NOW.getTime() + ms);
-const HOME = '/home/rowan/.conductor';
+const HOME = '/home/rowan/.coppicer';
 const WORKTREE = `${HOME}/worktrees/ledger-api/m-7f3a/adapter-refunds`;
 
 /** What the hook found in the environment of one of Coppicer's agents. Invented values. */

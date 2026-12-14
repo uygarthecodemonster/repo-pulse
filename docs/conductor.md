@@ -60,8 +60,8 @@ and restart repo-pulse. Use the port your Conductor listens on.
   when the configuration is read. There is no default address, on purpose:
   the read token goes to this address, and many other programs listen on
   port 3000.
-- `home` is Conductor's folder. It defaults to `~/.conductor`, or to
-  `CONDUCTOR_HOME` when that is set. repo-pulse reads the teams' swarm files
+- `home` is Conductor's folder. It defaults to `~/.coppicer`, or to
+  `COPPICER_HOME` when that is set. repo-pulse reads the teams' swarm files
   there, and knows a session as a team's by the folder under it that the
   session works in. It never scans the folder for clones, so `home` must
   not hold one of your `scan.roots`: the configuration is refused if it
@@ -301,12 +301,14 @@ Conductor marks every session it starts. repo-pulse reads the marks in two
 ways.
 
 - **The hook** (`repo-pulse claude install-hooks`) copies
-  `CONDUCTOR_CONTRACT`, `CONDUCTOR_MISSION_ID`, `CONDUCTOR_AGENT_ID`, `CONDUCTOR_PARENT_ID`,
-  `CONDUCTOR_DEPTH`, `CONDUCTOR_AGENT_NAME` and `CONDUCTOR_PROJECT` from the
+  `COPPICER_CONTRACT`, `COPPICER_MISSION_ID`, `COPPICER_AGENT_ID`, `COPPICER_PARENT_ID`,
+  `COPPICER_DEPTH`, `COPPICER_AGENT_NAME` and `COPPICER_PROJECT` from the
   session's environment onto each event. It does so only when the mission id
-  and the contract are both set. Another program sets `CONDUCTOR_PORT` in
-  its own workspaces, so that variable alone means nothing. Each value must
-  match its pattern, or it is left out. The latest valid marks win.
+  and the contract are both set, never on the prefix alone:
+  `COPPICER_AGENT_PORT` is not a mark. The old `CONDUCTOR_` names are not
+  read, since an unrelated program sets `CONDUCTOR_PORT` in its own
+  workspaces. Each value must match its pattern, or it is left out. The
+  latest valid marks win.
 - **The folder.** A session that works under
   `<home>/worktrees/<project>/<mission>/<agent>` belongs to that mission,
   even when no hook marked it. Only the path is looked at.
@@ -363,7 +365,7 @@ work there stopped long enough ago: 21 days by default
   pushed or not. So a feature branch you push for weeks without a pull
   request counts, and someone else merging it does not. A commit is
   dated by when it was written, so a rebase does not move it. Conductor's
-  team branches (`conductor/…`) are left out, even when you check one out
+  team branches (`coppicer/…`) are left out, even when you check one out
   to look over a team's work: their agents commit as you, and a team
   counts by its mission. Once you merge a team's branch into one of yours,
   its commits count. Without a `user.email`, a clone counts only as below.
@@ -461,7 +463,7 @@ repo-pulse reads leniently and sticks to these assumptions:
   mission by its id, when it is read, may come under `mission` or as the
   answer itself.
 - **`meta`'s field names are not fixed by the contract.** It must say
-  `"name": "conductor"` and its `contract`; `generatedAt` may be missing.
+  `"name": "coppicer"` and its `contract`; `generatedAt` may be missing.
   The rest is read under the names Conductor is likely to use: `onHold` or
   `held`, `killSwitch` or `killed`, `budgets` with the known keys `spendUsd`,
   `tokens`, `minutes`, `agents` and `liveAgents`, `usage` entries with

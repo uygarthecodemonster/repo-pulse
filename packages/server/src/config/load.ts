@@ -57,7 +57,7 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
   }
 
   // Coppicer keeps its home where this variable says, so repo-pulse looks there too.
-  const coppicerHome = environment.env['CONDUCTOR_HOME'];
+  const coppicerHome = environment.env['COPPICER_HOME'];
   if (
     sources['conductor.home'] === 'default' &&
     coppicerHome !== undefined &&
@@ -76,7 +76,7 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
     'conductor.home',
     file,
     environment,
-    sources['conductor.home'] === 'environment' ? 'CONDUCTOR_HOME' : undefined,
+    sources['conductor.home'] === 'environment' ? 'COPPICER_HOME' : undefined,
   );
   if (config.preflight.path !== '') {
     config.preflight.path = absolute(config.preflight.path, 'preflight.path', file, environment);
@@ -210,7 +210,7 @@ function checkCoppicerHome(
       relative === '' || (relative.split(paths.sep)[0] !== '..' && !paths.isAbsolute(relative));
     if (inside) {
       throw new ConfigError(
-        `${file}: scan.roots: "${root}" is inside Conductor's home "${home}", which is never scanned. Set conductor.home, or CONDUCTOR_HOME, to Conductor's own folder.`,
+        `${file}: scan.roots: "${root}" is inside Conductor's home "${home}", which is never scanned. Set conductor.home, or COPPICER_HOME, to Conductor's own folder.`,
       );
     }
   }

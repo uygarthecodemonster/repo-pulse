@@ -10,11 +10,11 @@ describe('the configuration view in the cache', () => {
   it('reads back what the server wrote', () => {
     const db = openDatabase(':memory:');
     const config = defaultConfig();
-    config.conductor = { url: 'http://127.0.0.1:3000', home: '/home/rowan/.conductor' };
+    config.conductor = { url: 'http://127.0.0.1:3000', home: '/home/rowan/.coppicer' };
     config.neglect = { quietDays: 30, projects: ['tidewater/harbor-api=14'] };
     writeConfigView(db, configView(config), NOW);
     expect(readConfigView(db)).toEqual({
-      conductor: { url: 'http://127.0.0.1:3000', home: '/home/rowan/.conductor' },
+      conductor: { url: 'http://127.0.0.1:3000', home: '/home/rowan/.coppicer' },
       neglect: { quietDays: 30, projects: ['tidewater/harbor-api=14'] },
     });
     db.close();

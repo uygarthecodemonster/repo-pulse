@@ -229,7 +229,7 @@ describe('the Coppicer task', () => {
       [{ mode: 'no-api' }, {}, 'no-api'],
       [{}, { token: null }, 'no-token'],
       [{ mode: 'redirect' }, {}, 'unexpected'],
-      [{ state: { ...EMPTY_COPPICER, meta: { name: 'not conductor' } } }, {}, 'unexpected'],
+      [{ state: { ...EMPTY_COPPICER, meta: { name: 'not coppicer' } } }, {}, 'unexpected'],
     ];
     for (const [options, setup, state] of cases) {
       const fake = await coppicer(options);
@@ -271,7 +271,7 @@ describe('the Coppicer task', () => {
     const manifests = new Map<string, Manifest>();
     const fake = await coppicer();
     const { db, run, pass, status } = task(fake.url, {
-      home: '/home/rowan/.conductor',
+      home: '/home/rowan/.coppicer',
       readManifest: (home, id) => {
         asked.push(id);
         return Promise.resolve(manifests.get(id) ?? null);
@@ -305,9 +305,9 @@ describe('the Coppicer task', () => {
         {
           event: 'active',
           session,
-          cwd: `/home/rowan/.conductor/worktrees/harbor-api/${mission}/lead`,
+          cwd: `/home/rowan/.coppicer/worktrees/harbor-api/${mission}/lead`,
         },
-        '/home/rowan/.conductor',
+        '/home/rowan/.coppicer',
         new Date(NOW.getTime() - daysAgo * 24 * 60 * 60_000),
       );
     };
@@ -315,7 +315,7 @@ describe('the Coppicer task', () => {
     marked('s-2', 'm-old', MARKED_DAYS + 1);
     const { run } = task('http://127.0.0.1:9', {
       db,
-      home: '/home/rowan/.conductor',
+      home: '/home/rowan/.coppicer',
       readManifest: (_home, id) => {
         asked.push(id);
         return Promise.resolve({ kind: 'ok', agents: [], readAt: '2026-12-12T13:00:00.000Z' });
@@ -343,7 +343,7 @@ describe('the Coppicer task', () => {
   it('takes a manifest written in the future as written now', async () => {
     const fake = await coppicer();
     const { db, run, pass, at } = task(fake.url, {
-      home: '/home/rowan/.conductor',
+      home: '/home/rowan/.coppicer',
       readManifest: () =>
         Promise.resolve({ kind: 'ok', agents: [], readAt: '2099-01-01T00:00:00.000Z' }),
     });
@@ -362,7 +362,7 @@ describe('the Coppicer task', () => {
     ]);
     const fake = await coppicer();
     const { db, run, pass, status } = task(fake.url, {
-      home: '/home/rowan/.conductor',
+      home: '/home/rowan/.coppicer',
       readManifest: (_home, id) => Promise.resolve(manifests.get(id) ?? null),
     });
     await run();
@@ -398,7 +398,7 @@ describe('the Coppicer task', () => {
   it('says no swarm file speaks another contract once Coppicer is connected again', async () => {
     const fake = await coppicer();
     const { run, pass, status } = task(fake.url, {
-      home: '/home/rowan/.conductor',
+      home: '/home/rowan/.coppicer',
       readManifest: () => Promise.resolve({ kind: 'mismatch', contract: 2 }),
     });
     await run();
@@ -426,16 +426,16 @@ describe('the Coppicer task', () => {
         {
           event: 'active',
           session: `s-${n}`,
-          cwd: `/home/rowan/.conductor/worktrees/harbor-api/${mission}/lead`,
+          cwd: `/home/rowan/.coppicer/worktrees/harbor-api/${mission}/lead`,
         },
-        '/home/rowan/.conductor',
+        '/home/rowan/.coppicer',
         NOW,
       );
     }
     const fake = await coppicer();
     const { run, pass, status } = task(fake.url, {
       db,
-      home: '/home/rowan/.conductor',
+      home: '/home/rowan/.coppicer',
       readManifest: () => Promise.resolve({ kind: 'mismatch', contract: 2 }),
     });
     await run();
@@ -455,7 +455,7 @@ describe('the Coppicer task', () => {
   it('passes over a manifest that cannot be read, without a word about Coppicer', async () => {
     const fake = await coppicer();
     const { run, pass, status } = task(fake.url, {
-      home: '/home/rowan/.conductor',
+      home: '/home/rowan/.coppicer',
       readManifest: () => Promise.reject(new Error('made-up failure')),
     });
     await run();
@@ -574,7 +574,7 @@ describe('the Coppicer task, on answers the stand-in never gives', () => {
       const answer =
         answers[path] ??
         (path === '/meta'
-          ? () => envelope({ name: 'conductor' })
+          ? () => envelope({ name: 'coppicer' })
           : () => new Response('', { status: 500 }));
       return Promise.resolve(answer());
     };
@@ -610,7 +610,7 @@ describe('the Coppicer task, on answers the stand-in never gives', () => {
     const { run, pass, status } = task('http://127.0.0.1:3000', {
       fetch: table({
         '/meta': () =>
-          tooOften ? new Response('', { status: 429 }) : envelope({ name: 'conductor' }),
+          tooOften ? new Response('', { status: 429 }) : envelope({ name: 'coppicer' }),
         '/attention': () => envelope({ items: [] }),
         '/missions': () => envelope(state([])),
       }),

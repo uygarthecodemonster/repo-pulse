@@ -460,7 +460,8 @@ function toUsage(raw: unknown): UsageSource | null {
 }
 
 const meta = z.object({
-  name: z.literal('conductor'),
+  // Coppicer was called Conductor until 2026-12-13; an answer under that name is not Coppicer's.
+  name: z.literal('coppicer'),
   onHold: maybe(z.boolean()),
   held: maybe(z.boolean()),
   killSwitch: maybe(z.boolean()),

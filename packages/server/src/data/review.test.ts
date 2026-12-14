@@ -139,7 +139,7 @@ describe('buildReview', () => {
   });
 
   it('counts the hours of Coppicer’s agents for the project their team works on', () => {
-    const worktree = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
+    const worktree = '/home/rowan/.coppicer/worktrees/harbor-web/m-7f3a/lead';
     const team = session(worktree, [[at('2026-03-10', 9), at('2026-03-10', 11)]]);
     const result = review({
       sessions: [team],

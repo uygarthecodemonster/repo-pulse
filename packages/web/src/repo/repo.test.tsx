@@ -284,12 +284,12 @@ describe('a repository’s page', () => {
     const stray = session({
       id: 'stray',
       state: 'waiting',
-      branch: 'conductor/worker',
+      branch: 'coppicer/worker',
       lastAt: ago(1),
       waitingSince: ago(1),
       mission: mark,
     });
-    const quiet = session({ id: 'quiet', branch: 'conductor/quiet', mission: mark });
+    const quiet = session({ id: 'quiet', branch: 'coppicer/quiet', mission: mark });
     server(
       FULL,
       ID,
@@ -305,7 +305,7 @@ describe('a repository’s page', () => {
     const rows = await block.findAllByRole('listitem');
     // The team's waiting session comes first; the one its team speaks for is with the team.
     expect(rows.map((row) => row.querySelector('p')?.textContent)).toEqual([
-      'Waiting for you conductor/worker',
+      'Waiting for you coppicer/worker',
       'Waiting for you feat/idempotency-keys',
       'Done main',
     ]);
@@ -326,7 +326,7 @@ describe('a repository’s page', () => {
     const stray = session({
       id: 'stray',
       state: 'waiting',
-      branch: 'conductor/worker',
+      branch: 'coppicer/worker',
       lastAt: ago(1),
       waitingSince: ago(1),
       mission: { id: 'm-1', agent: null, parent: null, name: null, depth: null },

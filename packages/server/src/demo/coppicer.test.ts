@@ -74,7 +74,7 @@ describe('demoSettings', () => {
     const config = {
       ...defaultConfig(),
       port: 5000,
-      conductor: { url: 'http://127.0.0.1:7070', home: '/home/rowan/.conductor' },
+      conductor: { url: 'http://127.0.0.1:7070', home: '/home/rowan/.coppicer' },
       neglect: { quietDays: 7, projects: ['rowan-vale/homelab'] },
     };
     const listed = demoSettings(config, demoConfigView('http://127.0.0.1:5001'), {

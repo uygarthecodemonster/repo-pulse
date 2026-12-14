@@ -164,44 +164,51 @@ describe("Coppicer's address", () => {
 });
 
 describe("Coppicer's home", () => {
-  it('follows CONDUCTOR_HOME, unless the file says where', () => {
-    const moved = loadConfig(linux(null, { CONDUCTOR_HOME: '/srv/conductor' }));
-    expect(moved.config.conductor.home).toBe('/srv/conductor');
+  it('follows COPPICER_HOME, unless the file says where', () => {
+    const moved = loadConfig(linux(null, { COPPICER_HOME: '/srv/coppicer' }));
+    expect(moved.config.conductor.home).toBe('/srv/coppicer');
     expect(moved.sources['conductor.home']).toBe('environment');
 
     const set = loadConfig(
-      linux('[conductor]\nhome = "~/crew"', { CONDUCTOR_HOME: '/srv/conductor' }),
+      linux('[conductor]\nhome = "~/crew"', { COPPICER_HOME: '/srv/coppicer' }),
     );
     expect(set.config.conductor.home).toBe('/home/sam/crew');
     expect(set.sources['conductor.home']).toBe('file');
 
-    expect(loadConfig(linux(null, { CONDUCTOR_HOME: '' })).config.conductor.home).toBe(
-      '/home/sam/.conductor',
+    expect(loadConfig(linux(null, { COPPICER_HOME: '' })).config.conductor.home).toBe(
+      '/home/sam/.coppicer',
     );
-    expect(loadConfig(windows()).config.conductor.home).toBe('C:\\Users\\sam\\.conductor');
-    expect(() => loadConfig(linux('[conductor]\nhome = "conductor"'))).toThrow(
-      'conductor.home: "conductor" must be an absolute path or start with ~',
+    expect(loadConfig(windows()).config.conductor.home).toBe('C:\\Users\\sam\\.coppicer');
+    expect(() => loadConfig(linux('[conductor]\nhome = "coppicer"'))).toThrow(
+      'conductor.home: "coppicer" must be an absolute path or start with ~',
     );
   });
 
-  it('blames CONDUCTOR_HOME, not the file, for a folder it cannot use', () => {
-    expect(() => loadConfig(linux(null, { CONDUCTOR_HOME: 'conductor' }))).toThrow(
-      'CONDUCTOR_HOME must be an absolute path or start with ~, not "conductor".',
+  it('no longer reads CONDUCTOR_HOME, the name Coppicer had as Conductor', () => {
+    const old = loadConfig(linux(null, { CONDUCTOR_HOME: '/srv/conductor' }));
+    expect(old.config.conductor.home).toBe('/home/sam/.coppicer');
+    expect(old.sources['conductor.home']).toBe('default');
+    expect(() => loadConfig(linux(null, { CONDUCTOR_HOME: 'conductor' }))).not.toThrow();
+  });
+
+  it('blames COPPICER_HOME, not the file, for a folder it cannot use', () => {
+    expect(() => loadConfig(linux(null, { COPPICER_HOME: 'coppicer' }))).toThrow(
+      'COPPICER_HOME must be an absolute path or start with ~, not "coppicer".',
     );
   });
 
   it('may not hold a scan root, since nothing in it is scanned', () => {
     for (const env of [
-      linux(null, { CONDUCTOR_HOME: '/home/sam/projects' }),
-      linux(null, { CONDUCTOR_HOME: '~' }),
-      linux('[scan]\nroots = ["~/.conductor/worktrees"]'),
-      windows('[scan]\nroots = ["c:/users/SAM/.conductor"]'),
+      linux(null, { COPPICER_HOME: '/home/sam/projects' }),
+      linux(null, { COPPICER_HOME: '~' }),
+      linux('[scan]\nroots = ["~/.coppicer/worktrees"]'),
+      windows('[scan]\nroots = ["c:/users/SAM/.coppicer"]'),
     ]) {
       expect(() => loadConfig(env)).toThrow("is inside Conductor's home");
     }
     // Coppicer's home inside a scan root is how it usually is.
     expect(loadConfig(linux('[scan]\nroots = ["~"]')).config.scan.roots).toEqual(['/home/sam']);
-    expect(() => loadConfig(windows('[scan]\nroots = ["D:\\\\.conductor"]'))).not.toThrow();
+    expect(() => loadConfig(windows('[scan]\nroots = ["D:\\\\.coppicer"]'))).not.toThrow();
   });
 });
 
@@ -308,7 +315,7 @@ describe('loadConfig', () => {
       namePrivate: false,
     });
     // Coppicer is not read until its address is set: that is also where its read token may go.
-    expect(config.conductor).toEqual({ url: '', home: '/home/sam/.conductor' });
+    expect(config.conductor).toEqual({ url: '', home: '/home/sam/.coppicer' });
     expect(config.neglect).toEqual({ quietDays: 21, projects: [] });
     expect(new Set(Object.values(sources))).toEqual(new Set(['default']));
   });
@@ -367,7 +374,7 @@ describe('loadConfig', () => {
 
         [conductor]
         url = "http://127.0.0.1:3000"
-        home = "~/agents/conductor"
+        home = "~/agents/coppicer"
 
         [neglect]
         quiet_days = 30
@@ -397,7 +404,7 @@ describe('loadConfig', () => {
         weeklyTime: '20:00',
         namePrivate: true,
       },
-      conductor: { url: 'http://127.0.0.1:3000', home: '/home/sam/agents/conductor' },
+      conductor: { url: 'http://127.0.0.1:3000', home: '/home/sam/agents/coppicer' },
       neglect: {
         quietDays: 30,
         projects: ['tidewater/harbor-api=14', 'local:/srv/git/sketches=0'],

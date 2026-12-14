@@ -59,7 +59,7 @@ describe('startFakeCoppicer', () => {
     expect(await read('/meta')).toMatchObject({
       contract: 1,
       generatedAt: NOW.toISOString(),
-      name: 'conductor',
+      name: 'coppicer',
       waiting: 5,
     });
     expect(((await read('/missions?state=running'))['missions'] as unknown[]).length).toBe(7);

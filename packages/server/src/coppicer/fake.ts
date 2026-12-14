@@ -67,7 +67,7 @@ export interface FakeCoppicer {
 
 /** A Coppicer with nothing to say. */
 export const EMPTY_COPPICER: FakeCoppicerState = {
-  meta: { name: 'conductor', onHold: false, killSwitch: false },
+  meta: { name: 'coppicer', onHold: false, killSwitch: false },
   missions: [],
   trees: {},
   attention: [],

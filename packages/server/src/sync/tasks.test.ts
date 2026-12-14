@@ -178,12 +178,12 @@ describe('createSyncTasks', () => {
       const config = defaultConfig();
       config.scan.roots = [empty];
       config.claude = { enabled: true, dir: claude.root, titles: false };
-      config.conductor.home = '/home/rowan/.conductor';
+      config.conductor.home = '/home/rowan/.coppicer';
       const session = new GitHubSession(() => Promise.resolve(null));
       const agents = createSyncTasks({ db, config, session, now }).find(
         (task) => task.name === 'agents',
       );
-      const cwd = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
+      const cwd = '/home/rowan/.coppicer/worktrees/harbor-web/m-7f3a/lead';
       claude.write([prompt({ at: at(0), cwd })]);
       claude.write([prompt({ at: at(0), session: 'own' })], 'own', '-work-harbor-web-own');
       expect(await agents?.run()).toEqual(['agents']);
@@ -202,7 +202,7 @@ describe('createSyncTasks', () => {
       const config = defaultConfig();
       config.scan.roots = [empty];
       config.claude = { enabled: true, dir: claude.root, titles: false };
-      config.conductor.home = '/home/rowan/.conductor';
+      config.conductor.home = '/home/rowan/.coppicer';
       const session = new GitHubSession(() => Promise.resolve(null));
       const agents = createSyncTasks({ db, config, session, now }).find(
         (task) => task.name === 'agents',
@@ -219,7 +219,7 @@ describe('createSyncTasks', () => {
           tally: {
             ...emptyTally(),
             lastAt,
-            cwd: `/home/rowan/.conductor/worktrees/harbor-web/m-${id}/lead`,
+            cwd: `/home/rowan/.coppicer/worktrees/harbor-web/m-${id}/lead`,
           },
         });
       };
@@ -294,9 +294,9 @@ describe('createSyncTasks', () => {
     const db = openDatabase(':memory:');
     const config = defaultConfig();
     config.scan.roots = [path.join(repos.root, 'crew-root')];
-    config.conductor.home = path.join(repos.root, 'crew-root', 'conductor');
+    config.conductor.home = path.join(repos.root, 'crew-root', 'coppicer');
     repos.init('crew-root/own-project');
-    repos.init('crew-root/conductor/worktrees/m-7');
+    repos.init('crew-root/coppicer/worktrees/m-7');
     const session = new GitHubSession(() => Promise.resolve(null));
     const local = createSyncTasks({ db, config, session, now }).find(
       (task) => task.name === 'local',

@@ -34,29 +34,31 @@ function given(env: HookEnv, name: string, pattern: RegExp): string | null {
 /**
  * Coppicer's marks on a session (contract §4.1), from its environment.
  * Only a mission id together with a contract version says a session is
- * Coppicer's: another program sets `CONDUCTOR_PORT` in its own workspaces,
- * so the prefix alone means nothing. Undefined when the session is not
+ * Coppicer's: Coppicer also sets `COPPICER_AGENT_PORT`, which marks
+ * nothing, so the prefix alone means nothing. The old `CONDUCTOR_` names
+ * are not read: an unrelated program sets `CONDUCTOR_PORT` in its own
+ * workspaces, and that prefix is its now. Undefined when the session is not
  * marked; null when the contract version is not a number. Each mark that is
  * not as the contract says is null, so nothing else from the environment
  * can travel with it.
  */
 export function markOf(env: HookEnv): AgentMark | null | undefined {
-  const contract = env['CONDUCTOR_CONTRACT'];
-  const mission = env['CONDUCTOR_MISSION_ID'];
+  const contract = env['COPPICER_CONTRACT'];
+  const mission = env['COPPICER_MISSION_ID'];
   if (contract === undefined || contract === '' || mission === undefined || mission === '') {
     return undefined;
   }
   if (!/^\d{1,6}$/.test(contract)) return null;
-  const depth = Number(given(env, 'CONDUCTOR_DEPTH', /^\d{1,2}$/) ?? Number.NaN);
+  const depth = Number(given(env, 'COPPICER_DEPTH', /^\d{1,2}$/) ?? Number.NaN);
   return {
     contract: Number(contract),
-    mission: given(env, 'CONDUCTOR_MISSION_ID', COPPICER_ID),
-    agent: given(env, 'CONDUCTOR_AGENT_ID', COPPICER_ID),
+    mission: given(env, 'COPPICER_MISSION_ID', COPPICER_ID),
+    agent: given(env, 'COPPICER_AGENT_ID', COPPICER_ID),
     // Empty for the lead, which has no parent.
-    parent: given(env, 'CONDUCTOR_PARENT_ID', COPPICER_ID),
+    parent: given(env, 'COPPICER_PARENT_ID', COPPICER_ID),
     depth: depth >= 1 && depth <= COPPICER_DEPTH_MAX ? depth : null,
-    name: given(env, 'CONDUCTOR_AGENT_NAME', COPPICER_AGENT_NAME),
-    project: given(env, 'CONDUCTOR_PROJECT', COPPICER_PROJECT),
+    name: given(env, 'COPPICER_AGENT_NAME', COPPICER_AGENT_NAME),
+    project: given(env, 'COPPICER_PROJECT', COPPICER_PROJECT),
   };
 }
 

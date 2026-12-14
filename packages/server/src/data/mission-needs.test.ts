@@ -278,7 +278,7 @@ describe('a mission that is ready to review', () => {
       outcome: 'ready_to_review',
       reason: null,
       gaps: 0,
-      branch: 'conductor/m-1/team',
+      branch: 'coppicer/m-1/team',
       base: 'main',
       filesChanged: 9,
       additions: 340,

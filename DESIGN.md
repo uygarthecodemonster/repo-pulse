@@ -387,7 +387,7 @@ answers it, from your own work only:
   committed on any of its branches or remote-tracking branches, dated by
   when it was written, so a branch you push for weeks without a pull
   request counts, but not someone else's merge of it, once fetched;
-  Conductor's team branches (`conductor/…`) are left out until they are
+  Conductor's team branches (`coppicer/…`) are left out until they are
   merged into one of yours, even when checked out, since their agents
   commit as you;
 - the checked-out commit of a clone, but only of a clone with no remote or
@@ -437,7 +437,7 @@ git config --get-regexp ^remote\..*\.url$
 git config --get user.email
 git log -1 --format=%cI
 git log --fixed-strings --regexp-ignore-case --author=<address> --since=<372 days ago>
-        --format=%at --exclude=conductor/* --branches --exclude=*/conductor/* --remotes
+        --format=%at --exclude=coppicer/* --branches --exclude=*/coppicer/* --remotes
         [HEAD, when detached] --
 ```
 

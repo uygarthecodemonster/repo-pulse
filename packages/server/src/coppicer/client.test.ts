@@ -76,7 +76,7 @@ describe('createCoppicerClient against the stand-in', () => {
       { method: 'GET', path: '/meta', authorization: 'right', ifNoneMatch: true },
     ]);
 
-    fake.set({ ...fakeCoppicerState(NOW), meta: { name: 'conductor', onHold: true } });
+    fake.set({ ...fakeCoppicerState(NOW), meta: { name: 'coppicer', onHold: true } });
     reader.pass(5000);
     const third = await reader.read('/meta');
     expect(third).toMatchObject({ kind: 'ok', changed: true });

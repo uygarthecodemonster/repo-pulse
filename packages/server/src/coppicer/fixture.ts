@@ -141,7 +141,7 @@ export function fakeCoppicerState(now: Date): FakeCoppicerState {
         outcome: 'ready_to_review',
         reason: null,
         gaps: 0,
-        branch: 'conductor/m-6a90/team',
+        branch: 'coppicer/m-6a90/team',
         base: 'main',
         filesChanged: 9,
         additions: 340,
@@ -189,7 +189,7 @@ export function fakeCoppicerState(now: Date): FakeCoppicerState {
         outcome: 'merged',
         reason: null,
         gaps: 0,
-        branch: 'conductor/m-3b55/team',
+        branch: 'coppicer/m-3b55/team',
         base: 'main',
         filesChanged: 14,
         additions: 120,
@@ -218,7 +218,7 @@ export function fakeCoppicerState(now: Date): FakeCoppicerState {
         outcome: 'failed',
         reason: 'lead_failed',
         gaps: 2,
-        branch: 'conductor/m-2f19/team',
+        branch: 'coppicer/m-2f19/team',
         base: 'main',
         filesChanged: null,
         additions: null,
@@ -381,7 +381,7 @@ export function fakeCoppicerState(now: Date): FakeCoppicerState {
 
   return {
     meta: {
-      name: 'conductor',
+      name: 'coppicer',
       onHold: false,
       killSwitch: false,
       budgets: {

@@ -256,12 +256,12 @@ describe('lastActivity', () => {
         sessions: [
           {
             id: 's-lead',
-            cwd: '/home/.conductor/worktrees/harbor-api/m-1/lead',
+            cwd: '/home/.coppicer/worktrees/harbor-api/m-1/lead',
             lastAt: daysAgo(3),
           },
           {
             id: 's-worker',
-            cwd: '/home/.conductor/worktrees/notes-engine/m-2/worker',
+            cwd: '/home/.coppicer/worktrees/notes-engine/m-2/worker',
             lastAt: daysAgo(5),
           },
         ],
@@ -349,7 +349,7 @@ describe('lastActivity', () => {
         sessions: [
           {
             id: 's-lead',
-            cwd: '/home/.conductor/worktrees/harbor-api/m-1/lead',
+            cwd: '/home/.coppicer/worktrees/harbor-api/m-1/lead',
             lastAt: daysAgo(1),
           },
           { id: 's-mine', cwd: '/work/harbor-api', lastAt: daysAgo(6) },
@@ -368,7 +368,7 @@ describe('lastActivity', () => {
         sessions: [
           {
             id: 's-lead',
-            cwd: '/home/.conductor/worktrees/harbor-api/m-1/lead',
+            cwd: '/home/.coppicer/worktrees/harbor-api/m-1/lead',
             lastAt: daysAgo(1),
           },
         ],
@@ -522,7 +522,7 @@ describe('loadLastActivity', () => {
     });
     // A session that a hook spoke of and no transcript yet, marked as one of Coppicer's agents.
     const at = new Date(daysAgo(4));
-    const cwd = '/home/.conductor/worktrees/harbor-api/m-1/lead';
+    const cwd = '/home/.coppicer/worktrees/harbor-api/m-1/lead';
     saveAgentEvent(db, { event: 'active', session: 's-lead', cwd }, at);
     takeMarks(
       db,

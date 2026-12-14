@@ -109,14 +109,14 @@ describe('eventOf', () => {
 
 /** What Coppicer leaves in the environment of a session it starts (contract §4.1). Invented values. */
 const MARKED = {
-  CONDUCTOR_CONTRACT: '1',
-  CONDUCTOR_MISSION_ID: 'm-7f3a',
-  CONDUCTOR_AGENT_ID: 'a-0c41',
-  CONDUCTOR_PARENT_ID: 'a-09be',
-  CONDUCTOR_DEPTH: '3',
-  CONDUCTOR_AGENT_NAME: 'adapter-refunds',
-  CONDUCTOR_PROJECT: 'fernhill-labs/ledger-api',
-  CONDUCTOR_AGENT_PORT: '5173',
+  COPPICER_CONTRACT: '1',
+  COPPICER_MISSION_ID: 'm-7f3a',
+  COPPICER_AGENT_ID: 'a-0c41',
+  COPPICER_PARENT_ID: 'a-09be',
+  COPPICER_DEPTH: '3',
+  COPPICER_AGENT_NAME: 'adapter-refunds',
+  COPPICER_PROJECT: 'fernhill-labs/ledger-api',
+  COPPICER_AGENT_PORT: '5173',
 };
 
 describe('markOf', () => {
@@ -134,12 +134,12 @@ describe('markOf', () => {
 
   it('takes a session as Coppicer’s only by its mission and contract together', () => {
     expect(markOf({})).toBeUndefined();
-    // Another program sets this in its own workspaces.
-    expect(markOf({ CONDUCTOR_PORT: '3000' })).toBeUndefined();
-    expect(markOf({ CONDUCTOR_MISSION_ID: 'm-7f3a' })).toBeUndefined();
-    expect(markOf({ CONDUCTOR_CONTRACT: '1' })).toBeUndefined();
-    expect(markOf({ CONDUCTOR_CONTRACT: '', CONDUCTOR_MISSION_ID: 'm-7f3a' })).toBeUndefined();
-    expect(markOf({ CONDUCTOR_CONTRACT: '1', CONDUCTOR_MISSION_ID: 'm-7f3a' })).toEqual({
+    // Coppicer sets this for the project's dev server; it is not a mark.
+    expect(markOf({ COPPICER_AGENT_PORT: '5173' })).toBeUndefined();
+    expect(markOf({ COPPICER_MISSION_ID: 'm-7f3a' })).toBeUndefined();
+    expect(markOf({ COPPICER_CONTRACT: '1' })).toBeUndefined();
+    expect(markOf({ COPPICER_CONTRACT: '', COPPICER_MISSION_ID: 'm-7f3a' })).toBeUndefined();
+    expect(markOf({ COPPICER_CONTRACT: '1', COPPICER_MISSION_ID: 'm-7f3a' })).toEqual({
       contract: 1,
       mission: 'm-7f3a',
       agent: null,
@@ -150,24 +150,43 @@ describe('markOf', () => {
     });
   });
 
+  it('reads nothing from the names Coppicer had when it was called Conductor', () => {
+    // An unrelated program sets this in its own workspaces.
+    expect(markOf({ CONDUCTOR_PORT: '3000' })).toBeUndefined();
+    const old = Object.fromEntries(
+      Object.entries(MARKED).map(([name, value]) => [
+        name.replace(/^COPPICER_/, 'CONDUCTOR_'),
+        value,
+      ]),
+    );
+    expect(old['CONDUCTOR_MISSION_ID']).toBe('m-7f3a');
+    expect(markOf(old)).toBeUndefined();
+    expect(markOf({ ...old, CONDUCTOR_PORT: '3000' })).toBeUndefined();
+    expect(eventOf({ ...common, hook_event_name: 'Stop' }, old)).toEqual({
+      event: 'stopped',
+      session: SESSION,
+      cwd: '/work/harbor-web',
+    });
+  });
+
   it('keeps another contract’s version, and refuses one that is not a number', () => {
-    expect(markOf({ ...MARKED, CONDUCTOR_CONTRACT: '2' })?.contract).toBe(2);
+    expect(markOf({ ...MARKED, COPPICER_CONTRACT: '2' })?.contract).toBe(2);
     for (const contract of ['one', '1.0', '-1', '1234567', ' 1']) {
-      expect(markOf({ ...MARKED, CONDUCTOR_CONTRACT: contract }), contract).toBeNull();
+      expect(markOf({ ...MARKED, COPPICER_CONTRACT: contract }), contract).toBeNull();
     }
   });
 
   it('reads a mark that is not as the contract says as none', () => {
     expect(
       markOf({
-        CONDUCTOR_CONTRACT: '1',
-        CONDUCTOR_MISSION_ID: 'm 7f3a; rm -rf',
-        CONDUCTOR_AGENT_ID: 'a'.repeat(65),
+        COPPICER_CONTRACT: '1',
+        COPPICER_MISSION_ID: 'm 7f3a; rm -rf',
+        COPPICER_AGENT_ID: 'a'.repeat(65),
         // Empty for the lead.
-        CONDUCTOR_PARENT_ID: '',
-        CONDUCTOR_DEPTH: '11',
-        CONDUCTOR_AGENT_NAME: 'Adapter Refunds',
-        CONDUCTOR_PROJECT: '../ledger-api',
+        COPPICER_PARENT_ID: '',
+        COPPICER_DEPTH: '11',
+        COPPICER_AGENT_NAME: 'Adapter Refunds',
+        COPPICER_PROJECT: '../ledger-api',
       }),
     ).toEqual({
       contract: 1,
@@ -179,9 +198,9 @@ describe('markOf', () => {
       project: null,
     });
     for (const depth of ['0', 'x', '1.5', '']) {
-      expect(markOf({ ...MARKED, CONDUCTOR_DEPTH: depth })?.depth, depth).toBeNull();
+      expect(markOf({ ...MARKED, COPPICER_DEPTH: depth })?.depth, depth).toBeNull();
     }
-    expect(markOf({ ...MARKED, CONDUCTOR_DEPTH: '10' })?.depth).toBe(10);
+    expect(markOf({ ...MARKED, COPPICER_DEPTH: '10' })?.depth).toBe(10);
   });
 });
 
@@ -198,7 +217,7 @@ describe('eventOf with Coppicer’s marks', () => {
       session: SESSION,
       cwd: '/work/harbor-web',
     });
-    expect(eventOf(stop, { ...MARKED, CONDUCTOR_CONTRACT: 'x' })?.coppicer).toBeNull();
+    expect(eventOf(stop, { ...MARKED, COPPICER_CONTRACT: 'x' })?.coppicer).toBeNull();
     // Nothing to tell, marks or not.
     expect(eventOf({ ...common, hook_event_name: 'PreCompact' }, MARKED)).toBeNull();
   });
@@ -226,7 +245,7 @@ describe('runHook', () => {
 
   it('sends Coppicer’s marks from the session’s environment along', async () => {
     const server = await listen((response) => response.writeHead(204).end());
-    const env = { ...MARKED, CONDUCTOR_GOAL: 'SECRET GOAL' };
+    const env = { ...MARKED, COPPICER_GOAL: 'SECRET GOAL' };
     expect(await runHook({ input: () => Promise.resolve(stop), port: server.port, env })).toBe(
       true,
     );

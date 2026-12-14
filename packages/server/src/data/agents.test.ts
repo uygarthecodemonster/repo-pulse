@@ -373,7 +373,7 @@ describe('buildAgents', () => {
   });
 });
 
-const WORKTREE = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
+const WORKTREE = '/home/rowan/.coppicer/worktrees/harbor-web/m-7f3a/lead';
 
 /** Coppicer's marks on a session, as the cache keeps them. Invented values. */
 function mark(session: string, changes: Partial<SessionMark> = {}): SessionMark {

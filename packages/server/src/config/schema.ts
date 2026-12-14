@@ -207,7 +207,7 @@ export function defaultConfig(): Config {
       weeklyTime: '18:00',
       namePrivate: false,
     },
-    conductor: { url: '', home: '~/.conductor' },
+    conductor: { url: '', home: '~/.coppicer' },
     neglect: { quietDays: 21, projects: [] },
   };
 }

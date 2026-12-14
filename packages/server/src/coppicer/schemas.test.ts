@@ -64,8 +64,8 @@ const AGENT = {
   name: 'lead',
   depth: 1,
   sessionId: '6f1d2c3b-0a9e-4c4f-9d51-2b7e8a1c0f42',
-  worktree: '/home/sam/.conductor/worktrees/ledger-api/m-7f3a/lead',
-  branch: 'conductor/m-7f3a/team',
+  worktree: '/home/sam/.coppicer/worktrees/ledger-api/m-7f3a/lead',
+  branch: 'coppicer/m-7f3a/team',
   state: 'working',
   role: 'lead',
   startedAt: '2026-12-12T13:54:00Z',
@@ -326,7 +326,7 @@ describe('parseMissions', () => {
       outcome: 'ready_to_review',
       reason: null,
       gaps: 1,
-      branch: 'conductor/m-7f3a/team',
+      branch: 'coppicer/m-7f3a/team',
       base: 'main',
       filesChanged: 9,
       additions: 340,
@@ -611,7 +611,7 @@ describe('parseTree', () => {
 
 describe('parseMeta', () => {
   const META = {
-    name: 'conductor',
+    name: 'coppicer',
     contract: 1,
     generatedAt: GENERATED,
     onHold: false,
@@ -655,7 +655,7 @@ describe('parseMeta', () => {
 
   it('takes the other likely names of its fields, and does without the ones it lacks', () => {
     expect(
-      parseMeta({ name: 'conductor', contract: 1, held: true, killed: true, attention: 3 }),
+      parseMeta({ name: 'coppicer', contract: 1, held: true, killed: true, attention: 3 }),
     ).toEqual({
       kind: 'ok',
       value: { contract: 1, onHold: true, killed: true, budgets: [], usage: [], waiting: 3 },
@@ -663,7 +663,7 @@ describe('parseMeta', () => {
       skipped: 0,
     });
     expect(
-      parseMeta({ name: 'conductor', contract: 1, onHold: 'yes', usage: 'lots' }),
+      parseMeta({ name: 'coppicer', contract: 1, onHold: 'yes', usage: 'lots' }),
     ).toMatchObject({
       kind: 'ok',
       value: { onHold: false, killed: false, usage: [], waiting: null },
@@ -675,7 +675,7 @@ describe('parseMeta', () => {
       name: `plan ${String(index)}`,
       share: 0.5,
     }));
-    const parsed = parseMeta({ name: 'conductor', contract: 1, usage });
+    const parsed = parseMeta({ name: 'coppicer', contract: 1, usage });
     expect(parsed.kind === 'ok' && parsed.value.usage).toHaveLength(LIMITS.usage);
   });
 
@@ -685,9 +685,11 @@ describe('parseMeta', () => {
       [],
       { contract: 1 },
       { name: 'repo-pulse', contract: 1 },
-      { name: 'Conductor', contract: 1 },
-      { name: 'conductor' },
-      { name: 'conductor', contract: '1' },
+      { name: 'Coppicer', contract: 1 },
+      { name: 'coppicer' },
+      { name: 'coppicer', contract: '1' },
+      // The name it had before it was renamed.
+      { name: 'conductor', contract: 1 },
       { name: 'grafana', contract: 2 },
     ]) {
       expect(parseMeta(body), JSON.stringify(body)).toEqual({ kind: 'unexpected' });
@@ -695,7 +697,7 @@ describe('parseMeta', () => {
   });
 
   it('says which contract it speaks when it is another one', () => {
-    expect(parseMeta({ name: 'conductor', contract: 2 })).toEqual({
+    expect(parseMeta({ name: 'coppicer', contract: 2 })).toEqual({
       kind: 'mismatch',
       contract: 2,
     });

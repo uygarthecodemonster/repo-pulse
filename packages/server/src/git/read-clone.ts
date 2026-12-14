@@ -86,7 +86,7 @@ async function lastCommitAt(
  * branch here or on a remote, by its author date. The commit a clone has
  * checked out moves with every pull, and the commits from GitHub are the
  * default branch's only, so a branch the user pushed and works on for
- * weeks would count nowhere else. Coppicer's team branches (`conductor/<mission>/…`)
+ * weeks would count nowhere else. Coppicer's team branches (`coppicer/<mission>/…`)
  * are left out: they live in the user's repository and their agents
  * commit as the user, but a team's work counts by its mission. `HEAD` is
  * added only when it is detached, since otherwise it is one of the
@@ -128,9 +128,9 @@ async function ownCommitAt(
       `--committer=<${email}>`,
       `--since=${new Date(since).toISOString()}`,
       '--format=%at',
-      '--exclude=conductor/*',
+      '--exclude=coppicer/*',
       '--branches',
-      '--exclude=*/conductor/*',
+      '--exclude=*/coppicer/*',
       '--remotes',
       ...(detached ? ['HEAD'] : []),
       // Ends the revisions, so a file named HEAD is never taken for one. Last, so that the address is

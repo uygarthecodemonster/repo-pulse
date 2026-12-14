@@ -346,7 +346,7 @@ desktop = true
 | `telegram.weekly_time`          | `"18:00"`              | When                                                                     |
 | `telegram.name_private`         | `false`                | Name private repositories in messages                                    |
 | `conductor.url`                 | `""` (off)             | Conductor's address on this machine, such as `"http://127.0.0.1:3000"`   |
-| `conductor.home`                | `~/.conductor`         | Conductor's folder. It is never scanned for clones                       |
+| `conductor.home`                | `~/.coppicer`          | Conductor's folder. It is never scanned for clones                       |
 | `neglect.quiet_days`            | `21`                   | After how many quiet days a project you work on is raised, 0 for never   |
 | `neglect.projects`              | `[]`                   | Days for one project: `"owner/name=14"`, `"local:<folder>=0"`            |
 
@@ -376,7 +376,7 @@ one is refused.
 | `REPO_PULSE_DATA_DIR`                                   | Where the cache is kept                                       |
 | `REPO_PULSE_PORT`                                       | The port, over the one in the file                            |
 | `CLAUDE_CONFIG_DIR`                                     | Where Claude Code keeps its files, unless `claude.dir` is set |
-| `CONDUCTOR_HOME`                                        | Conductor's folder, unless `conductor.home` is set            |
+| `COPPICER_HOME`                                         | Conductor's folder, unless `conductor.home` is set            |
 | `REPO_PULSE_TELEGRAM_TOKEN`, `REPO_PULSE_TELEGRAM_CHAT` | The Telegram bot and chat, instead of the credential store    |
 
 The cache is one SQLite file: `%LOCALAPPDATA%\repo-pulse\repo-pulse.db` on
