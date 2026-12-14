@@ -1,15 +1,16 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemEnvironment } from '../config/load.js';
 import type { ConfigEnvironment } from '../config/paths.js';
+import { execTimed } from '../git/exec-timed.js';
 import { GitHubSession } from '../github/session.js';
 import { resolveToken } from '../github/token.js';
 import { startServer, type Server, type ServerOptions } from '../server.js';
 
 export interface RunResult {
-  /** The program's exit code, or -1 when it could not be started. */
+  /** The program's exit code, or -1 when it could not be started or took too long. */
   code: number;
   stdout: string;
   stderr: string;
@@ -59,17 +60,26 @@ export interface Io {
 }
 
 function run(file: string, args: readonly string[]): Promise<RunResult> {
-  return new Promise((resolve) => {
-    execFile(
-      file,
-      [...args],
-      { timeout: 30_000, windowsHide: true, encoding: 'utf8' },
-      (error, stdout, stderr) => {
-        const code = error === null ? 0 : typeof error.code === 'number' ? error.code : -1;
-        resolve({ code, stdout, stderr });
-      },
-    );
-  });
+  return runFor(file, args, 30_000);
+}
+
+/**
+ * Runs a program and waits for it, for at most `timeoutMs`. One that took
+ * too long ends with code -1, as one that could not be started does, and
+ * what it printed may be cut short. It has this process's own environment:
+ * the programs it runs, such as schtasks and the credential store's, need
+ * the user's. Tests run another program with a shorter time.
+ */
+export async function runFor(
+  file: string,
+  args: readonly string[],
+  timeoutMs: number,
+): Promise<RunResult> {
+  const { error, stdout, stderr, tooSlow } = await execTimed(file, args, { timeoutMs });
+  // First: what a program that took too long printed may be cut short, even when it ended well.
+  if (tooSlow) return { code: -1, stdout, stderr };
+  const code = error === null ? 0 : typeof error.code === 'number' ? error.code : -1;
+  return { code, stdout, stderr };
 }
 
 function launch(file: string, args: readonly string[]): void {
