@@ -16,6 +16,7 @@ import {
   coppicerTokenWords,
   every,
   sectionsOf,
+  TELEGRAM_WORDS,
   valueWords,
 } from './logic';
 import { SettingsPage } from './settings';
@@ -511,6 +512,18 @@ describe('the words for a setting', () => {
     expect(coppicerMeaning({ state: 'rejected', theirContract: null })).toBe(
       COPPICER_WORDS.rejected.detail,
     );
+  });
+
+  // A guide that was renamed or moved would leave the page pointing at nothing.
+  it('point to guides that are in docs, by the names they have now', () => {
+    const guides = Object.keys(import.meta.glob('../../../../docs/*.md')).map((path) =>
+      path.slice(path.lastIndexOf('docs/')),
+    );
+    const named = [...Object.values(COPPICER_WORDS), ...Object.values(TELEGRAM_WORDS)].flatMap(
+      ({ detail }) => detail.match(/docs\/[\w-]+\.md/g) ?? [],
+    );
+    expect(named).toEqual(['docs/coppicer.md', 'docs/telegram.md']);
+    for (const guide of named) expect(guides).toContain(guide);
   });
 
   it('put a setting this page does not know under its own heading, without a description', () => {

@@ -6,31 +6,39 @@ follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
-### Conductor
+### Coppicer
 
-- **Watch Conductor's teams of agents.** Set `coppicer.url` to Conductor's
+- **Watch Coppicer's teams of agents.** Set `coppicer.url` to Coppicer's
   address on this machine, and repo-pulse reads its status API, with `GET`
-  only. Off until you set it. See [docs/conductor.md](docs/conductor.md).
+  only. Off until you set it. See [docs/coppicer.md](docs/coppicer.md).
 - **Needs you**: approvals and questions a team waits for, grouped by
   mission, with "Answer in Coppicer"; missions that failed, stalled, are
   ready to review or are held at their budget.
 - **Moving**: running missions, with agents done, spend and the time since
-  their last progress, and missions paused in Conductor. **Done**: finished
+  their last progress, and missions paused in Coppicer. **Done**: finished
   missions, in the week's picture and the weekly review, which counts them
   beside your last four weeks and for each project.
 - **Agents**: each team as a tree of its agents, with their states, time
-  and spend, and the mission's budgets. From Conductor, from its swarm file
+  and spend, and the mission's budgets. From Coppicer, from its swarm file
   while it is not running, or from the sessions' marks. The teams that wait
   for you, to answer, to review or to raise a budget, are at the top, as
   Needs you words them.
 - **One calm place** for how it stands: a muted line beside the sync time
-  when Conductor cannot be read, and the details on the Settings page.
-- **Send a team** opens Conductor's form for a new mission, filled in. It
+  when Coppicer cannot be read, and the details on the Settings page.
+- **Send a team** opens Coppicer's form for a new mission, filled in. It
   starts nothing.
-- The hook copies Conductor's marks from a session's environment, so a
+- The hook copies Coppicer's marks from a session's environment, so a
   team's sessions are grouped under their mission.
 - The read token comes from `REPO_PULSE_COPPICER_TOKEN` or the credential
   store, and goes only to the address you set.
+- Coppicer was called Conductor while this was built, and its names
+  changed with it: `[conductor]` is now `[coppicer]`,
+  `REPO_PULSE_CONDUCTOR_TOKEN` is `REPO_PULSE_COPPICER_TOKEN`, the
+  credential-store account `conductor-token` is `coppicer-token`,
+  `CONDUCTOR_HOME` and `~/.conductor` are `COPPICER_HOME` and
+  `~/.coppicer`, and the hook reads the `COPPICER_*` marks instead of
+  `CONDUCTOR_*`. The old names are not read, and a `[conductor]` section
+  is refused with a line that says so.
 
 ### Your projects
 

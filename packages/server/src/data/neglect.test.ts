@@ -178,7 +178,7 @@ describe('which projects are watched', () => {
   });
 
   it('keeps commits and sessions past the watched year, for as long as the docs say', () => {
-    // README and docs/conductor.md say commits and sessions are kept 372 days.
+    // README and docs/coppicer.md say commits and sessions are kept 372 days.
     expect(WINDOWS.commitDays).toBe(372);
     expect(WINDOWS.sessionDays).toBe(372);
     expect(WINDOWS.commitDays).toBeGreaterThan(WATCHED_DAYS);

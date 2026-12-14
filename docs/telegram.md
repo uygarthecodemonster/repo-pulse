@@ -25,7 +25,7 @@ It is off until you turn it on, and it only ever sends.
     the line or the kind;
   - a waiting agent is only ever "an agent is waiting for you": never what
     the session is about;
-  - what Conductor waits for is only ever its kind, such as "Coppicer is
+  - what Coppicer waits for is only ever its kind, such as "Coppicer is
     waiting for you": never the mission, its project or what it asks;
   - nothing from a file, a comment, a prompt or a session is ever part of a
     message.
@@ -132,7 +132,7 @@ repo-pulse runs on.
 | `digest_time`      | `"08:00"` | When it is sent. If the machine is off then, it is sent when it comes on, up to four hours later |
 | `alert_secrets`    | `false`   | Write at once when preflight finds a secret in uncommitted work     |
 | `alert_failing_ci` | `false`   | Write at once when CI fails on a pull request or a default branch of yours |
-| `alert_agents`     | `false`   | Write at once when an agent, or Conductor, waits for you            |
+| `alert_agents`     | `false`   | Write at once when an agent, or Coppicer, waits for you             |
 | `weekly_review`    | `false`   | The weekly review, on Sunday                                        |
 | `weekly_time`      | `"18:00"` | When on Sunday                                                      |
 | `name_private`     | `false`   | Name repositories that are not public, and what is in them          |

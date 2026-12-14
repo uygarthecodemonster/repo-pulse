@@ -41,11 +41,11 @@
       ageMin: 4,
     },
     {
-      /* From Conductor, the tool that runs agent teams. repo-pulse links to it and never answers for it. */
+      /* From Coppicer, the tool that runs agent teams. repo-pulse links to it and never answers for it. */
       id: 'n13',
       kind: 'approval',
       severity: 'critical',
-      source: 'conductor',
+      source: 'coppicer',
       title: 'A team needs your approval',
       reason: 'The CSV import team asked to run a command outside its worktree',
       repo: 'rowan-vale/ledger-lite',
@@ -352,7 +352,7 @@
       primary: { label: 'Go to session', how: 'terminal', target: 'notes-engine, session 3f9a' },
       more: [{ label: 'Copy resume command', how: 'copy', target: 'claude --resume 3f9a' }] },
     n13: { evidence: 'CSV import team, agent parser-dates: a command outside its worktree', risk: 'Denied automatically in 12 minutes',
-      primary: { label: 'Answer in Conductor', how: 'link', target: '127.0.0.1:3000/attention/ap-118' },
+      primary: { label: 'Answer in Coppicer', how: 'link', target: '127.0.0.1:3000/attention/ap-118' },
       more: [{ label: 'Open mission', how: 'link', target: '127.0.0.1:3000/missions/m-7f3a' }] },
     n3: { evidence: '9 files, +214 -96, checks passing', risk: 'imani-o has waited 2 days',
       primary: { label: 'Review changes', how: 'link', target: GH + 'tidewater/harbor-web/pull/482/files' }, more: [] },

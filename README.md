@@ -188,11 +188,11 @@ Three optional additions, each one command:
 
 All of it is in [docs/claude-code.md](docs/claude-code.md).
 
-## With Conductor
+## With Coppicer
 
-Conductor is a separate program that starts and runs teams of agents on
+Coppicer is a separate program that starts and runs teams of agents on
 your projects. When you give repo-pulse its address, this page is where
-you watch them, and Conductor is where you act:
+you watch them, and Coppicer is where you act:
 
 - **What a team waits for** is at the top of the page: approvals and
   questions, grouped by mission, each with "Answer in Coppicer". A mission
@@ -202,25 +202,25 @@ you watch them, and Conductor is where you act:
   limit and the time since their last progress. Finished missions are in
   Done, and the weekly review counts them beside your last four weeks.
 - **Each team is a tree** in the Agents view: the lead, its specialists and
-  their workers, each with its state, its time and, when Conductor gives
+  their workers, each with its state, its time and, when Coppicer gives
   it, its spend, and the team's budgets.
-- **Send a team** opens Conductor's form for a new mission, filled in for a
+- **Send a team** opens Coppicer's form for a new mission, filled in for a
   project that went quiet or a mission that stalled. It starts nothing.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/team-dark.png">
-  <img alt="One team of agents: its budgets for spend, time, tokens, agents, live agents and depth, above a tree of its lead, two specialists and their workers, each with its state, its time and a link into Conductor" src="docs/images/team-light.png">
+  <img alt="One team of agents: its budgets for spend, time, tokens, agents, live agents and depth, above a tree of its lead, two specialists and their workers, each with its state, its time and a link into Coppicer" src="docs/images/team-light.png">
 </picture>
 
-repo-pulse only reads Conductor's status API, with `GET` and a read token
+repo-pulse only reads Coppicer's status API, with `GET` and a read token
 from the environment or the credential store, and only at the address you
 set on this machine. It shows ids, names, states, numbers and times, never
-a prompt, a question, a report or other output of an agent. When Conductor
+a prompt, a question, a report or other output of an agent. When Coppicer
 is not running, the page says so in one place and keeps the last known
-teams. Everything is in [docs/conductor.md](docs/conductor.md).
+teams. Everything is in [docs/coppicer.md](docs/coppicer.md).
 
 A project of yours where you have done nothing for three weeks is raised
-gently, whether or not you use Conductor. When that is on purpose, set it
+gently, whether or not you use Coppicer. When that is on purpose, set it
 aside with a reason and a date: it stops asking, and its tile is dimmed
 until then.
 
@@ -272,7 +272,7 @@ The full threat model is in [SECURITY.md](SECURITY.md). The short version:
 - **Read-only.** repo-pulse never writes to GitHub: the client refuses
   anything that is not a `GET` or a GraphQL query. It never changes a
   repository on disk: it runs `git` from a short list of commands that only
-  read. It sends Conductor nothing but a `GET`.
+  read. It sends Coppicer nothing but a `GET`.
 - **Nothing leaves your machine**, except the requests to `api.github.com`
   and, if you turn it on, the messages to your own Telegram bot. There is
   no telemetry and no account.
@@ -341,12 +341,12 @@ desktop = true
 | `telegram.digest_time`          | `"08:00"`              | When, on your own clock                                                  |
 | `telegram.alert_secrets`        | `false`                | An alert for a secret in uncommitted work                                |
 | `telegram.alert_failing_ci`     | `false`                | An alert for newly failing CI                                            |
-| `telegram.alert_agents`         | `false`                | An alert for an agent, or Conductor, that waits for you                  |
+| `telegram.alert_agents`         | `false`                | An alert for an agent, or Coppicer, that waits for you                   |
 | `telegram.weekly_review`        | `false`                | The weekly review, on Sunday                                             |
 | `telegram.weekly_time`          | `"18:00"`              | When                                                                     |
 | `telegram.name_private`         | `false`                | Name private repositories in messages                                    |
-| `coppicer.url`                  | `""` (off)             | Conductor's address on this machine, such as `"http://127.0.0.1:3000"`   |
-| `coppicer.home`                 | `~/.coppicer`          | Conductor's folder. It is never scanned for clones                       |
+| `coppicer.url`                  | `""` (off)             | Coppicer's address on this machine, such as `"http://127.0.0.1:3000"`    |
+| `coppicer.home`                 | `~/.coppicer`          | Coppicer's folder. It is never scanned for clones                        |
 | `neglect.quiet_days`            | `21`                   | After how many quiet days a project you work on is raised, 0 for never   |
 | `neglect.projects`              | `[]`                   | Days for one project: `"owner/name=14"`, `"local:<folder>=0"`            |
 
@@ -355,15 +355,15 @@ The default `scan.roots` are `~/projects`, `~/code`, `~/src`, `~/dev`,
 
 `coppicer.url` has to be an address on this machine (`127.0.0.1`,
 `localhost` or `[::1]`) with its port and nothing after it. Until it is set,
-Conductor is not read. `coppicer.home` must not hold a scan root, since
+Coppicer is not read. `coppicer.home` must not hold a scan root, since
 nothing in it is scanned: the configuration is refused if it does. A
 `local:` folder in `neglect.projects` is a full path or starts with `~`,
 like the other folders, and each project is listed once. A project named
 there is watched however long it has been quiet, but only while the cache
 still holds your last work there: your commits and agent sessions are kept
 for about a year (372 days), though an open pull request of yours, a
-Conductor mission or a commit on no remote yet can date it for longer. See
-[Gone quiet, and set aside](docs/conductor.md#gone-quiet-and-set-aside).
+Coppicer mission or a commit on no remote yet can date it for longer. See
+[Gone quiet, and set aside](docs/coppicer.md#gone-quiet-and-set-aside).
 
 There is no setting for a token, on purpose. A configuration file that holds
 one is refused. A `[conductor]` section, as `[coppicer]` was called before,
@@ -372,20 +372,20 @@ is refused too, with a line that says so.
 | Environment variable                                    | What it does                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------- |
 | `GITHUB_TOKEN`                                          | Used when `gh auth token` gives no token                      |
-| `REPO_PULSE_COPPICER_TOKEN`                             | Conductor's read token, instead of the credential store       |
+| `REPO_PULSE_COPPICER_TOKEN`                             | Coppicer's read token, instead of the credential store        |
 | `REPO_PULSE_CONFIG`                                     | The configuration file to read                                |
 | `REPO_PULSE_DATA_DIR`                                   | Where the cache is kept                                       |
 | `REPO_PULSE_PORT`                                       | The port, over the one in the file                            |
 | `CLAUDE_CONFIG_DIR`                                     | Where Claude Code keeps its files, unless `claude.dir` is set |
-| `COPPICER_HOME`                                         | Conductor's folder, unless `coppicer.home` is set             |
+| `COPPICER_HOME`                                         | Coppicer's folder, unless `coppicer.home` is set              |
 | `REPO_PULSE_TELEGRAM_TOKEN`, `REPO_PULSE_TELEGRAM_CHAT` | The Telegram bot and chat, instead of the credential store    |
 
 The cache is one SQLite file: `%LOCALAPPDATA%\repo-pulse\repo-pulse.db` on
 Windows, `~/.local/share/repo-pulse/repo-pulse.db` elsewhere. Deleting it
-loses nothing that GitHub, Conductor and your clones do not have, except
+loses nothing that GitHub, Coppicer and your clones do not have, except
 what you snoozed, dismissed or set aside, and the history that is kept only
 here (when problems were cleared, agent sessions older than Claude Code
-keeps them, and missions older than Conductor lists them).
+keeps them, and missions older than Coppicer lists them).
 
 ## Questions
 
@@ -434,7 +434,7 @@ of the page shows what was last fetched, with how old it is.
 
 ### Which coding agents does it know?
 
-Claude Code today, alone or in teams that Conductor runs. The page's
+Claude Code today, alone or in teams that Coppicer runs. The page's
 vocabulary for agents (working, waiting, done, failed) is not tied to one
 product.
 

@@ -26,7 +26,7 @@ All data comes from [`shared/demo-data.js`](shared/demo-data.js). Every user, or
 - **Three lanes:** needs you, moving, done this week. The lane a thing sits in is its state.
 - **The river:** twelve weeks of your own commits, a band per repository, a dot per merge.
 
-The demo data includes work from Conductor, the separate tool that runs agent teams: an approval that needs you, a team that is working, a team that finished, and one project set aside on purpose (dimmed in the fleet). They show that such things fit the three lanes without a page of their own. Nothing of Conductor is built; [DIRECTION.md](../DIRECTION.md#room-for-conductor) says where each thing goes.
+The demo data includes work from Coppicer, the separate tool that runs agent teams: an approval that needs you, a team that is working, a team that finished, and one project set aside on purpose (dimmed in the fleet). They show that such things fit the three lanes without a page of their own. Nothing of Coppicer is built; [DIRECTION.md](../DIRECTION.md#room-for-coppicer) says where each thing goes.
 
 Colour means one thing everywhere: red needs you now, amber needs you soon, a grey outline can wait, blue is moving, teal is done. The disc on an item says how urgent it is by its fill and what kind it is by its icon.
 

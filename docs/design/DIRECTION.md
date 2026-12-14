@@ -360,7 +360,7 @@ The overview is described in full in section 5; the rules it follows are here.
 - **Waiting for you on top**, then working, then recent.
 - **Session row:** state glyph and word, repository, branch, elapsed time, tool-call count. Expanding a row shows its timeline of metadata.
 - Below: agent hours per week, and commits split into likely agent-made and other, labelled as an estimate.
-- **Teams** (see [Room for Conductor](#room-for-conductor)): sessions that belong to one mission are one group, drawn as an outline of at most three levels under the mission's name, state and budgets. A team with approvals waiting also gets a card in the waiting lane.
+- **Teams** (see [Room for Coppicer](#room-for-coppicer)): sessions that belong to one mission are one group, drawn as an outline of at most three levels under the mission's name, state and budgets. A team with approvals waiting also gets a card in the waiting lane.
 
 ### Weekly review and Settings
 
@@ -464,15 +464,15 @@ The lowest secondary-text contrast is 5.1:1, on a selected surface.
 
 The sentence, the lit fleet and the three lanes read as one object: the same three colours, in the same order, at three sizes. Everything else stays quiet.
 
-### Room for Conductor
+### Room for Coppicer
 
-Conductor is a separate project that launches and manages teams of agents across the user's projects. repo-pulse is the one place where its work is monitored. **This is built**, as this section fixed it, so that it landed in the existing page and not beside it; where the build had to differ, the text below says what was built. The words follow the integration contract proposed in the Conductor repository (version 1, still a proposal). How it works for the user is in [docs/conductor.md](../conductor.md).
+Coppicer is a separate project that launches and manages teams of agents across the user's projects. repo-pulse is the one place where its work is monitored. **This is built**, as this section fixed it, so that it landed in the existing page and not beside it; where the build had to differ, the text below says what was built. The words follow the integration contract in Coppicer's `docs/command-center/INTEGRATION.md` (version 1, still a proposal). How it works for the user is in [docs/coppicer.md](../coppicer.md).
 
-**The rule that shapes everything: repo-pulse watches, Conductor acts.** repo-pulse reads Conductor's status and links into it. It never approves, answers, starts or stops anything, and it shows no prompt, question, report or output of an agent. That is the same promise repo-pulse already makes about GitHub.
+**The rule that shapes everything: repo-pulse watches, Coppicer acts.** repo-pulse reads Coppicer's status and links into it. It never approves, answers, starts or stops anything, and it shows no prompt, question, report or output of an agent. That is the same promise repo-pulse already makes about GitHub.
 
-**No new state, no new colour, no new page.** Every Conductor thing is already one of the three states of work:
+**No new state, no new colour, no new page.** Every Coppicer thing is already one of the three states of work:
 
-| Conductor | Where it goes | How it is drawn |
+| Coppicer | Where it goes | How it is drawn |
 |---|---|---|
 | A pending approval or question | Needs you, **now** | A card, like an agent waiting. Evidence: the oldest item's title, and the agent and the lead it came through. Reason: when it will be denied if unanswered. Action: "Answer in Coppicer" |
 | A failed mission | Needs you, **soon** | A row. Evidence: the fixed code for why it failed, in words. Action: "Open result" |
@@ -480,12 +480,12 @@ Conductor is a separate project that launches and manages teams of agents across
 | A mission held at its budget | Needs you, **soon** | A row. Evidence: what was used against which limit. Action: "Open mission" |
 | A result ready to review | Needs you, **soon** | A row, like a review requested. Evidence: files changed and whether checks passed. Action: "Review result" |
 | A running mission | Moving, with the work in flight | One row per mission, not per agent: the turning ring, agents done of total in words, spend against its limit, time since the last progress, and "Show team" |
-| A mission paused in Conductor, or everything on hold | Moving, last | A row with the word and no ring |
+| A mission paused in Coppicer, or everything on hold | Moving, last | A row with the word and no ring |
 | A finished mission, accepted or merged | Done this week | A row, and one mark in the week's picture, drawn apart from commits like a merge is |
-| A project gone quiet | Needs you, **can wait** | A row with the grey outline. Evidence: how long it has been quiet and what was left open. Actions: "Send a team" when Conductor is set, else "Open in editor" or "Open on GitHub"; "Set aside this project…" in the more menu, as on other needs |
+| A project gone quiet | Needs you, **can wait** | A row with the grey outline. Evidence: how long it has been quiet and what was left open. Actions: "Send a team" when Coppicer is set, else "Open in editor" or "Open on GitHub"; "Set aside this project…" in the more menu, as on other needs |
 | A project set aside on purpose | The fleet, and the put-away part of Needs you | A dimmed tile with a pause mark. It raises nothing that can wait and counts for nothing |
 
-**Many approvals are one thing.** A team can ask several questions at once. They are grouped by mission into one card ("3 approvals and 1 question waiting in Payments retry"), so a busy team cannot turn the page red (P2). The card links to the oldest item: the contract gives no link to one mission's list, and repo-pulse builds no address of Conductor's.
+**Many approvals are one thing.** A team can ask several questions at once. They are grouped by mission into one card ("3 approvals and 1 question waiting in Payments retry"), so a busy team cannot turn the page red (P2). The card links to the oldest item: the contract gives no link to one mission's list, and repo-pulse builds no address of Coppicer's.
 
 **The fleet's unit is a project.** A tile is a project, which today is one repository. A project with a running mission is blue, like any work in flight, and shows how many agents are live. Clicking the tile filters the page to that project, missions included.
 
@@ -498,21 +498,21 @@ Conductor is a separate project that launches and manages teams of agents across
 - **Neglect** is a project that has been quiet for longer than its threshold and was not set aside. It is the lowest urgency, it is raised once for a project and not once a day, and it always offers "Set aside" in its menu. It never becomes amber or red by getting older. Quiet is not a failure (P5); the item exists so that a project is quiet on purpose and not by accident.
 - **Set aside** is the user saying "not now". It is stored in repo-pulse's own database and changes nothing in any other tool; repo-pulse's own API leaves the put-away needs out, as the page does. It takes effect at once and can be undone (P4). It lasts until a date, and, if the user chose so, only until they work in the project again. While it lasts the project raises nothing that can wait (a secret, an agent or a team that waits, and a team held at its budget still show), its tile is dimmed, and its quiet weeks are drawn as nothing in every progress picture.
 
-**Freshness (P10).** Conductor's data has its own age: in the tooltip beside the sync time, on each team, and on a need read more than a minute ago. When Conductor is not running the page says "Coppicer not connected" beside the sync time, keeps the last known teams with their age, and everything else works. What was read more than two minutes ago raises nothing and moves nothing.
+**Freshness (P10).** Coppicer's data has its own age: in the tooltip beside the sync time, on each team, and on a need read more than a minute ago. When Coppicer is not running the page says "Coppicer not connected" beside the sync time, keeps the last known teams with their age, and everything else works. What was read more than two minutes ago raises nothing and moves nothing.
 
-**Links.** Every Conductor object carries its own link, and repo-pulse uses it when it leads to the configured Conductor, rebuilt on that address; otherwise it uses the object's fixed page from the contract. An agent the marks give no id, and a team's session shown with the user's own, use their mission's. Conductor's own budgets and hold link to its front page, the configured address, which the contract does not list. The one link repo-pulse builds itself is "Send a team", on a quiet project, a stalled mission and a repository's page, which opens Conductor's new-mission form prefilled and starts nothing. It is never offered for a secret.
+**Links.** Every Coppicer object carries its own link, and repo-pulse uses it when it leads to the configured Coppicer, rebuilt on that address; otherwise it uses the object's fixed page from the contract. An agent the marks give no id, and a team's session shown with the user's own, use their mission's. Coppicer's own budgets and hold link to its front page, the configured address, which the contract does not list. The one link repo-pulse builds itself is "Send a team", on a quiet project, a stalled mission and a repository's page, which opens Coppicer's new-mission form prefilled and starts nothing. It is never offered for a secret.
 
 What this asked of the code before any of it was built, and still holds: an item's action is a link, a copy or a local open and nothing else; items belong to a project by `owner/name`; and the local API is versioned from its first route.
 
 ### Settled
 
-- **Conductor's read token** comes from an environment variable (`REPO_PULSE_COPPICER_TOKEN`) or the system's credential store, like the Telegram token. repo-pulse takes no secret through its interface, and it sends the token only to the address the user set.
+- **Coppicer's read token** comes from an environment variable (`REPO_PULSE_COPPICER_TOKEN`) or the system's credential store, like the Telegram token. repo-pulse takes no secret through its interface, and it sends the token only to the address the user set.
 - **The neglect threshold** is three weeks by default, with a setting per project, and 0 for never. It does not follow each project's own rhythm.
 
 ### Still open
 
 - **The Orbit picture** is kept as a candidate for the weekly review page, where a picture to look at for a while is the point. It is not part of the overview.
-- **Words for agent states.** Conductor's draft calls them Working, Your turn, Finished and Uncertain. repo-pulse ships Working, Waiting for you, Done, Failed and Unknown, with Waiting on its team, Queued, Paused and Stopped for agents in a team. Both sides still have to agree on one set.
+- **Words for agent states.** Coppicer's draft calls them Working, Your turn, Finished and Uncertain. repo-pulse ships Working, Waiting for you, Done, Failed and Unknown, with Waiting on its team, Queued, Paused and Stopped for agents in a team. Both sides still have to agree on one set.
 - **"Go to session"** depends on whether a running agent's terminal can be brought to the front. Until that is tested, the action falls back to copying the resume command (R20).
 
 ## 6. Review checklist

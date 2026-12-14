@@ -15,7 +15,7 @@ want it.
 ## What is worth protecting
 
 1. **Your GitHub token.** It can read your private repositories, and with
-   the scopes `gh` gives it, it could write to them. Conductor's read token
+   the scopes `gh` gives it, it could write to them. Coppicer's read token
    too, if you use one: it reads the state of every mission.
 2. **What your private work looks like**: the names of repositories,
    branches, pull requests and people, and what your agents are doing.
@@ -34,7 +34,7 @@ want it.
   screenshot.
 - **Data that repo-pulse reads**: a pull request's title, a branch name, a
   file name, a line of a session file, a mission's name, a swarm file in
-  Conductor's folder, the marks in a session's environment. Somebody else,
+  Coppicer's folder, the marks in a session's environment. Somebody else,
   or an agent, may have written it.
 - **A bug in repo-pulse**, or in something it depends on.
 
@@ -162,15 +162,15 @@ The cache is one SQLite file in your user profile. It holds what the page
 shows: repositories, pull requests and issues that involve you, CI runs,
 the feed, counts for your local clones, and metadata of agent sessions.
 
-- **Never a token**, of GitHub, of Telegram or of Conductor.
+- **Never a token**, of GitHub, of Telegram or of Coppicer.
 - For your commits: when, where, how many lines, and whether you committed
   it yourself, not who did. **No commit messages.**
 - For your clones: counts, branch names and when you last committed
   there. **No file names, no remote address, no email address.**
-- From Conductor: ids, names, states, numbers, times, links and titles
+- From Coppicer: ids, names, states, numbers, times, links and titles
   built from fixed wording, each text cleaned on the way in. **No prompt,
   question, report or output.** Agents' short names, which a lead
-  chooses, are kept cleaned and cut to 120 characters. Conductor's address,
+  chooses, are kept cleaned and cut to 120 characters. Coppicer's address,
   its folder and your quiet thresholds are kept too, so that `rp` and the
   MCP server read the same settings as the page.
 - For a project you set aside: the reason in your own words and the last
@@ -210,15 +210,15 @@ session is working, waiting or done.
 - The MCP server's tools only read the cache. They are marked read-only,
   and none of them returns a secret's text, a prompt or a file's contents.
 
-### Conductor: read only, on this machine only
+### Coppicer: read only, on this machine only
 
 Off until you set `coppicer.url`. The whole integration is in
-[docs/conductor.md](docs/conductor.md); what matters for safety is here.
+[docs/coppicer.md](docs/coppicer.md); what matters for safety is here.
 
-- **Only `GET`.** The client that talks to Conductor sends nothing else, to
+- **Only `GET`.** The client that talks to Coppicer sends nothing else, to
   one fixed path (`/api/status/v1`). Nothing on the page, in `rp`, in the
   MCP server or in Telegram answers, approves, starts or stops anything in
-  Conductor. Every action is a link to Conductor's own page, where you act
+  Coppicer. Every action is a link to Coppicer's own page, where you act
   in your own session.
 - **Only to the address you set.** `coppicer.url` must be an address on
   this machine (`127.0.0.1`, `localhost` or `[::1]`) with its port written
@@ -237,21 +237,21 @@ Off until you set `coppicer.url`. The whole integration is in
   Each answer is checked with a schema; every text is put on one line,
   stripped of invisible, reordering and hiding characters, and cut to a
   fixed length. Ids, states and codes must match a narrow pattern.
-- **Links go to your Conductor only.** A link from Conductor is used only
+- **Links go to your Coppicer only.** A link from Coppicer is used only
   when it leads to this machine on the configured port, without a user name
   or password, and it is then rebuilt on the configured address. Anything
-  else is replaced by Conductor's fixed page for that object.
-- **Swarm files are read with care.** An agent can write in Conductor's
+  else is replaced by Coppicer's fixed page for that object.
+- **Swarm files are read with care.** An agent can write in Coppicer's
   folder, so a swarm file must itself be a plain file, not a link (on
   Windows this is checked just before it is opened, so the folders above
   it are not checked), is read up to 1 MiB within 2 seconds, and is never
   written. Nothing
-  under Conductor's folder is ever written or scanned for clones.
-- **Session marks are checked.** The hook copies Conductor's marks from a
+  under Coppicer's folder is ever written or scanned for clones.
+- **Session marks are checked.** The hook copies Coppicer's marks from a
   session's environment only when the mission id and the contract are both
   set, and each value must match its pattern. Nothing else from the
   environment travels with them.
-- **Send a team starts nothing.** It opens Conductor's form for a new
+- **Send a team starts nothing.** It opens Coppicer's form for a new
   mission, filled in with repo-pulse's own fixed words and a short ref, and
   never a folder's path. It is never offered for a secret, and the MCP
   tools never hand it out.
@@ -274,7 +274,7 @@ Off unless you turn it on.
 - **A message leaves your machine**, so it says less than the page. A
   private repository is counted and not named, unless you set
   `telegram.name_private`. A secret is only ever "a secret in uncommitted
-  work". What Conductor waits for is only ever its kind: never a mission's
+  work". What Coppicer waits for is only ever its kind: never a mission's
   name, its project or a title. The reason you set a project aside is never
   sent. Nothing from a file, a comment or a session is ever in a message.
 
@@ -289,7 +289,7 @@ Off unless you turn it on.
 ### Nothing else leaves the machine
 
 repo-pulse talks to `api.github.com`, to `api.telegram.org` if you
-turned that on, and to Conductor on this machine if you set its address.
+turned that on, and to Coppicer on this machine if you set its address.
 There is no telemetry, no update check, no crash report, and no font,
 script or picture from another host.
 
@@ -314,11 +314,11 @@ Being honest about the limits is part of the model.
 - **The programs it starts.** `git`, `gh` and `preflight` are run from your
   `PATH`, or from the path you configured. If one of those is replaced by
   something hostile, repo-pulse runs that.
-- **A program at Conductor's address.** Whatever listens at the address in
-  `coppicer.url` gets the read token and can pretend to be Conductor: it
+- **A program at Coppicer's address.** Whatever listens at the address in
+  `coppicer.url` gets the read token and can pretend to be Coppicer: it
   can make up missions and choose which of its own pages the links open.
-  Set the address to the port your Conductor really uses. The token opens
-  Conductor's reads only, and links can never leave that address.
+  Set the address to the port your Coppicer really uses. The token opens
+  Coppicer's reads only, and links can never leave that address.
 - **Its dependencies.** They are few and pinned in the lockfile, but a
   problem in one of them is a problem here.
 
@@ -327,7 +327,7 @@ Being honest about the limits is part of the model.
 - The tests include the checks on `Host`, `Origin` and `Sec-Fetch-Site`,
   the headers, the refusal of mutations and of git commands that write, and
   that the token does not appear in errors or in anything stored.
-- Conductor's client is tested against the stand-in: that it sends only
+- Coppicer's client is tested against the stand-in: that it sends only
   `GET`, follows no redirect, stops at the size and time limits, keeps no
   error message, and reads a broken, cyclic or oversized answer calmly.
 - The end-to-end tests check that the page asks no other host for
