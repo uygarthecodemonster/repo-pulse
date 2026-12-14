@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { busyUntilEnded, endingAtOnce } from '../git/late-end.test-support.js';
 import {
   CHAT_VARIABLE,
   readCredentials,
+  readOutput,
   readSecret,
   storeOf,
   TOKEN_VARIABLE,
@@ -192,6 +197,31 @@ describe('readCredentials', () => {
     // The real command runner, with a store that this machine may or may not have: either way no error.
     const found = await readCredentials({ env: { [TOKEN_VARIABLE]: 't' }, platform: 'aix' });
     expect(found).toBeNull();
+  });
+});
+
+describe('readOutput', () => {
+  const node = process.execPath;
+  let dir: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'repo-pulse-credentials-'));
+  });
+  afterAll(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+  it('keeps what a program printed when its end is seen only after its time ran out', async () => {
+    const marker = path.join(dir, 'stored');
+    const read = readOutput(
+      node,
+      endingAtOnce(marker, { code: 0, prints: 'not-a-real-secret\n' }),
+      1,
+    );
+    busyUntilEnded(marker);
+    expect(await read).toBe('not-a-real-secret\n');
+  });
+
+  it('reads a program that takes too long as nothing', async () => {
+    // It never ends by itself, so on a machine however busy, only being stopped can end it.
+    expect(await readOutput(node, ['-e', 'setInterval(() => {}, 1000)'], 200)).toBeNull();
   });
 });
 

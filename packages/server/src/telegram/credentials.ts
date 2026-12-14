@@ -1,5 +1,5 @@
 import type { CredentialStore } from '@repo-pulse/shared';
-import { execFile } from 'node:child_process';
+import { execTimed } from '../git/exec-timed.js';
 
 /** The bot's token and the chat it writes to. Held in memory only, for as long as the program runs. */
 export interface TelegramCredentials {
@@ -19,17 +19,27 @@ export const STORE_CHAT = 'telegram-chat';
 /** Runs a program and gives what it printed, or null when it failed or is not there. Nothing it prints is kept anywhere else. */
 export type ReadCommand = (program: string, args: readonly string[]) => Promise<string | null>;
 
-const runCommand: ReadCommand = (program, args) =>
-  new Promise((resolve) => {
-    execFile(
-      program,
-      [...args],
-      { timeout: 15_000, windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 },
-      (error, stdout) => {
-        resolve(error === null ? stdout : null);
-      },
-    );
+const runCommand: ReadCommand = (program, args) => readOutput(program, args, 15_000);
+
+/**
+ * Runs a program and returns what it printed, or null when it failed, could
+ * not be found, took too long or printed more than 64 KiB. It has this
+ * process's own environment: the programs that read the credential store
+ * need the user's. Tests run another program with a shorter time.
+ */
+export async function readOutput(
+  program: string,
+  args: readonly string[],
+  timeoutMs: number,
+): Promise<string | null> {
+  const { error, stdout, tooSlow } = await execTimed(program, args, {
+    timeoutMs,
+    maxBuffer: 64 * 1024,
   });
+  // First: what a program that took too long printed may be cut short, even when it ended well.
+  if (tooSlow) return null;
+  return error === null ? stdout : null;
+}
 
 /**
  * Reads a generic credential from the Windows Credential Manager. There is
