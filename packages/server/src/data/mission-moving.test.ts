@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONDUCTOR_URL, mission } from '../conductor/conductor.test-support.js';
+import { COPPICER_URL, mission } from '../coppicer/coppicer.test-support.js';
 import { NOW } from './data.test-support.js';
 import { buildMissionMoving, type MissionMovingInput } from './mission-moving.js';
 
@@ -37,7 +37,7 @@ describe('buildMissionMoving', () => {
         detail: '3 of 7 agents done · $2.40 of $10.00 (est.) · progress 2 min ago',
         since: at(-40),
         progress: 3 / 7,
-        url: `${CONDUCTOR_URL}/missions/m-1`,
+        url: `${COPPICER_URL}/missions/m-1`,
         team: '/agents#mission-m-1',
       },
     ]);
@@ -87,7 +87,7 @@ describe('buildMissionMoving', () => {
     expect(moving({ missions, needed: new Set(['asks']) })).toEqual([]);
   });
 
-  it('shows a team Conductor paused as held, without a bar', () => {
+  it('shows a team Coppicer paused as held, without a bar', () => {
     const [held] = moving({ missions: [mission('m-1', at(0), { state: 'held' })] });
     expect(held).toMatchObject({
       id: 'mission-held:m-1',

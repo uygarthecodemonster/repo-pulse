@@ -23,8 +23,8 @@ export interface Action {
 
 /**
  * The kinds of thing that can need the user, in their default order of rank.
- * The `mission-` kinds are what Conductor's teams wait for: they are answered
- * in Conductor, and only raised while what it said is live. A project that
+ * The `mission-` kinds are what Coppicer's teams wait for: they are answered
+ * in Coppicer, and only raised while what it said is live. A project that
  * has gone quiet comes last: nothing in it is broken, it is only left.
  */
 export const NEED_KINDS = [
@@ -70,8 +70,8 @@ export interface NeedItem {
 
 /**
  * The kinds of work in flight: first what is running, then what waits on
- * other people, and last a team that Conductor holds. The `mission-` kinds
- * are Conductor's teams, shown only while what it said is live.
+ * other people, and last a team that Coppicer holds. The `mission-` kinds
+ * are Coppicer's teams, shown only while what it said is live.
  */
 export const MOVING_KINDS = [
   'mission-running',
@@ -106,7 +106,7 @@ export interface MovingItem {
 
 /**
  * The kinds of finished work that count as done. A `mission` is a team of
- * Conductor's whose result was merged or is ready to review.
+ * Coppicer's whose result was merged or is ready to review.
  */
 export const DONE_KINDS = [
   'merged',
@@ -146,7 +146,7 @@ export interface FleetTile {
   needs: number;
   /** How many things are moving here. */
   moving: number;
-  /** How many agents of Conductor's teams are live here, while what it said is live. */
+  /** How many agents of Coppicer's teams are live here, while what it said is live. */
   agents: number;
   isPrivate: boolean;
   /** Why and until when the user set it aside, or null when they did not. */

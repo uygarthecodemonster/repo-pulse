@@ -4,7 +4,7 @@ import {
   OPEN_MISSION_STATES,
   type Agents,
   type AgentSession,
-  type AgentsConductor,
+  type AgentsCoppicer,
   type Budget,
   type MissionBudgets,
   type Swarm,
@@ -18,7 +18,7 @@ import type { GlyphKind } from '../ui/glyph';
 import { activeWords } from './logic';
 
 /*
- * What the Agents view says of Conductor's teams, apart from the drawing.
+ * What the Agents view says of Coppicer's teams, apart from the drawing.
  * Numbers and times are put in words with a named locale, so they read the
  * same on every machine; times are on the user's own clock.
  */
@@ -48,8 +48,8 @@ export interface TeamState {
 /**
  * A team's state as its head shows it. A held team, or every open one while
  * everything is on hold, is paused and does not turn; a stalled one does not
- * turn either, nor one Conductor said was running but is not live: it may
- * have stopped since. A team Conductor never described is what its
+ * turn either, nor one Coppicer said was running but is not live: it may
+ * have stopped since. A team Coppicer never described is what its
  * sessions are.
  */
 export function teamState(swarm: Swarm, held: boolean): TeamState {
@@ -91,7 +91,7 @@ function sessionsState({ sessions, claimed }: Swarm): TeamState {
   return { glyph: 'none', word: 'Unknown' };
 }
 
-/** How far along a team is: "3 of 7 agents done", else in steps, or null when Conductor did not say. */
+/** How far along a team is: "3 of 7 agents done", else in steps, or null when Coppicer did not say. */
 export function doneWords(progress: Swarm['progress']): string | null {
   if (progress === null) return null;
   if (progress.agentsTotal > 0) {
@@ -129,7 +129,7 @@ const BUDGETS = [
 ] as const;
 
 export interface BudgetRow {
-  /** Which budget, as Conductor names it. */
+  /** Which budget, as Coppicer names it. */
   name: (typeof BUDGETS)[number][0];
   /** It in words: "Spend $2.40 of $10.00 (estimated)". */
   words: string;
@@ -141,7 +141,7 @@ export interface BudgetRow {
 
 /**
  * A team's budgets, each in words with how much of it is used. A budget
- * Conductor did not give is left out. One used up is marked only while the
+ * Coppicer did not give is left out. One used up is marked only while the
  * team is held at its budgets: a team that uses all the depth or the live
  * agents it may have is working as it should, not waiting for anyone.
  */
@@ -200,7 +200,7 @@ function laterWords(at: string, now: Date): string {
 /**
  * What the card of a team that waits says of its asks: when the newest
  * came in, as the need on the overview counts it, and what happens if
- * nobody answers. Conductor denies an approval that has a deadline; the
+ * nobody answers. Coppicer denies an approval that has a deadline; the
  * rest wait as long as it takes.
  */
 export function waitingWords(
@@ -217,28 +217,28 @@ export function waitingWords(
   };
 }
 
-/** A share of a window as a whole percent. Conductor may give it from 0 to 1 or from 0 to 100. */
+/** A share of a window as a whole percent. Coppicer may give it from 0 to 1 or from 0 to 100. */
 function percent(share: number): number {
   return Math.round(share <= 1 ? share * 100 : share);
 }
 
 /**
- * What Conductor says of itself, in one line: "Conductor: today $4.20 of
+ * What Coppicer says of itself, in one line: "Coppicer: today $4.20 of
  * $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00".
  * When it is not live, the line says when it was read, as a team does.
  */
-export function conductorLine(conductor: AgentsConductor, now: Date): string {
-  const { live, readAt } = conductor;
+export function coppicerLine(coppicer: AgentsCoppicer, now: Date): string {
+  const { live, readAt } = coppicer;
   const head =
     live || readAt === null ? 'Conductor' : `Conductor, last known at ${clockWords(readAt, now)}`;
-  const spend = conductor.budgets.find((budget) => budget.name === 'spendUsd');
+  const spend = coppicer.budgets.find((budget) => budget.name === 'spendUsd');
   const parts = [
     spend === undefined
       ? null
       : `today ${money(spend.used)}${spend.limit === null ? '' : ` of ${money(spend.limit)}`}${
           spend.estimated ? ' (estimated)' : ''
         }`,
-    ...conductor.usage.map(
+    ...coppicer.usage.map(
       (source) =>
         `${source.name} ${String(percent(source.usedShare))}% of the window${
           source.resetsAt === null ? '' : `, resets ${laterWords(source.resetsAt, now)}`
@@ -250,11 +250,11 @@ export function conductorLine(conductor: AgentsConductor, now: Date): string {
     : `${head}: ${parts.join(' · ')}`;
 }
 
-/** What holds every team, while Conductor is live: the kill switch, else a hold on everything. */
-export function holdWords(conductor: AgentsConductor | null): string | null {
-  if (conductor?.live !== true) return null;
-  if (conductor.killed) return "Conductor's kill switch was used";
-  return conductor.onHold ? 'Everything is on hold in Conductor' : null;
+/** What holds every team, while Coppicer is live: the kill switch, else a hold on everything. */
+export function holdWords(coppicer: AgentsCoppicer | null): string | null {
+  if (coppicer?.live !== true) return null;
+  if (coppicer.killed) return "Conductor's kill switch was used";
+  return coppicer.onHold ? 'Everything is on hold in Conductor' : null;
 }
 
 /** Where what is shown of a team comes from, and how old it is. */
@@ -290,7 +290,7 @@ export function teamsSummary(swarms: readonly Swarm[]): string {
 export const teamAnchor = (id: string) => `mission-${id}`;
 
 /**
- * The teams that wait for the user, while Conductor is live: the ones that
+ * The teams that wait for the user, while Coppicer is live: the ones that
  * ask something first, as their needs are the more urgent, then the ones
  * whose result is ready to review or that are held at their budget, in the
  * order Needs you has their needs: by urgency, by kind, the longest waiting
@@ -312,7 +312,7 @@ export function waitingTeams(swarms: readonly Swarm[]): Swarm[] {
 
 /**
  * The sessions that wait for the user: the user's own, and those of a team
- * that does not speak for them (Conductor is off, not live, or the mission
+ * that does not speak for them (Coppicer is off, not live, or the mission
  * is not open), so that an agent that waits is never lost. The latest first.
  */
 export function waitingSessions(agents: Pick<Agents, 'sessions' | 'swarms'>): AgentSession[] {
@@ -322,14 +322,14 @@ export function waitingSessions(agents: Pick<Agents, 'sessions' | 'swarms'>): Ag
 /**
  * The team a session works for, as its marks say: for a session of a team
  * that is shown with the user's own, so it still leads to its mission in
- * Conductor. Undefined for the user's own sessions.
+ * Coppicer. Undefined for the user's own sessions.
  */
 export function teamOf(session: AgentSession, swarms: readonly Swarm[]): Swarm | undefined {
   const id = session.mission?.id;
   return id === undefined ? undefined : swarms.find((swarm) => swarm.id === id);
 }
 
-/** What an agent's link into Conductor says, and the name a screen reader gives it, by the page it opens. */
+/** What an agent's link into Coppicer says, and the name a screen reader gives it, by the page it opens. */
 export const AGENT_LINK_WORDS: Record<
   SwarmAgentLink,
   { word: string; name: (agent: string) => string }
@@ -338,19 +338,19 @@ export const AGENT_LINK_WORDS: Record<
   mission: { word: 'Open mission', name: (agent) => `Open mission of ${agent}` },
 };
 
-/** Whether the page has teams to show: some of late, or a Conductor that is connected and says how it stands. */
-export function showsTeams(agents: Pick<Agents, 'swarms' | 'conductor'>): boolean {
-  return agents.swarms.length > 0 || agents.conductor?.state === 'connected';
+/** Whether the page has teams to show: some of late, or a Coppicer that is connected and says how it stands. */
+export function showsTeams(agents: Pick<Agents, 'swarms' | 'coppicer'>): boolean {
+  return agents.swarms.length > 0 || agents.coppicer?.state === 'connected';
 }
 
 /**
- * What the page is about, under its title: the sessions, Conductor's teams,
+ * What the page is about, under its title: the sessions, Coppicer's teams,
  * or both, as the page shows them. With reading sessions off and no team,
  * and before the first answer, it is still the sessions: that is what the
  * page tells how to turn on. Whichever it is, only what was done is shown.
  */
 export function agentsSubtitle(
-  agents: Pick<Agents, 'enabled' | 'swarms' | 'conductor'> | undefined,
+  agents: Pick<Agents, 'enabled' | 'swarms' | 'coppicer'> | undefined,
 ): string {
   const sessions = 'Your Claude Code sessions on this machine';
   const teams = 'Conductor’s teams';

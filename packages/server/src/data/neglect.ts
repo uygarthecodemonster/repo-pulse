@@ -7,7 +7,7 @@ import type {
   TrackedClone,
 } from '@repo-pulse/shared';
 import { neglectEntry } from '../config/schema.js';
-import { quietTask, SEND_A_TEAM, sendTeamLink } from '../conductor/send-a-team.js';
+import { quietTask, SEND_A_TEAM, sendTeamLink } from '../coppicer/send-a-team.js';
 import { activityOf, projectKey, type ActivityKind, type LastActivity } from './last-activity.js';
 import { cloneRepoId, editorLink } from './needs.js';
 
@@ -15,7 +15,7 @@ import { cloneRepoId, editorLink } from './needs.js';
  * Projects the user has left. A project goes quiet without anything
  * failing, so nothing else on the page would ever say so: work left open
  * there (a pull request, a branch on one machine, a team held in
- * Conductor) waits for nobody. It is raised once, gently, when the user's
+ * Coppicer) waits for nobody. It is raised once, gently, when the user's
  * own work there stopped long enough ago, and it is fine to dismiss: it
  * comes back only after they worked there again and left it again.
  *
@@ -43,14 +43,14 @@ const LOCALE = 'en-GB';
 
 /** What there is to know, besides the repositories, clones and pull requests every need is built from. */
 export interface QuietInput {
-  /** What the user last did in each project, with Conductor's missions by their progress. */
+  /** What the user last did in each project, with Coppicer's missions by their progress. */
   activity: ReadonlyMap<string, LastActivity>;
   /** After how many quiet days a project is raised, overall and per project (`neglect` in the settings). */
   neglect: { quietDays: number; projects: readonly string[] };
-  /** Conductor's unfinished missions, while it is on: work left open too. */
+  /** Coppicer's unfinished missions, while it is on: work left open too. */
   missions: readonly Pick<Mission, 'repo'>[];
-  /** Conductor's address, or '' when it is off; Send a team is offered only when it is on. */
-  conductorUrl: string;
+  /** Coppicer's address, or '' when it is off; Send a team is offered only when it is on. */
+  coppicerUrl: string;
   /** The user's time zone, for the day of their last work. */
   timeZone: string;
 }
@@ -208,7 +208,7 @@ function quietNeed(
 ): NeedItem[] {
   const id = `project-quiet:${project.id}`;
   const team = sendTeamLink(
-    input.conductorUrl,
+    input.coppicerUrl,
     input.repos,
     project.id,
     quietTask(project.name, quiet),

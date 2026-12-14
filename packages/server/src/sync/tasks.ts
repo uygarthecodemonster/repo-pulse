@@ -2,11 +2,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Config, Topic } from '@repo-pulse/shared';
 import { scanSessions } from '../claude/scan-sessions.js';
 import { listSessionFolders, removeSessionsBefore } from '../claude/session-store.js';
-import { markSessionFolders, removeMarksBefore } from '../conductor/marks.js';
-import type { Fetch } from '../conductor/client.js';
-import type { ReadManifest } from '../conductor/manifest.js';
-import { conductorTokenReader, type TokenReader } from '../conductor/secret.js';
-import { CONDUCTOR_SECONDS, createConductorTask } from '../conductor/task.js';
+import { markSessionFolders, removeMarksBefore } from '../coppicer/marks.js';
+import type { Fetch } from '../coppicer/client.js';
+import type { ReadManifest } from '../coppicer/manifest.js';
+import { coppicerTokenReader, type TokenReader } from '../coppicer/secret.js';
+import { COPPICER_SECONDS, createCoppicerTask } from '../coppicer/task.js';
 import { refreshClones } from '../git/refresh.js';
 import { createClonesChecker } from '../preflight/check-clones.js';
 import { removeRunsExcept } from '../github/ci-runs.js';
@@ -31,8 +31,8 @@ export interface SyncTaskOptions {
   session: GitHubSession;
   now?: () => Date;
   timeZone?: string;
-  /** How Conductor is reached, for tests. By default its token comes from the environment or the credential store. */
-  conductor?: { tokens?: TokenReader; fetch?: Fetch; readManifest?: ReadManifest };
+  /** How Coppicer is reached, for tests. By default its token comes from the environment or the credential store. */
+  coppicer?: { tokens?: TokenReader; fetch?: Fetch; readManifest?: ReadManifest };
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -91,7 +91,7 @@ export function createSyncTasks({
   session,
   now = () => new Date(),
   timeZone = systemTimeZone(),
-  conductor: reach = {},
+  coppicer: reach = {},
 }: SyncTaskOptions): SyncTask[] {
   const ago = (days: number) => new Date(now().getTime() - days * DAY);
   const seconds = (value: number) => value * 1000;
@@ -111,7 +111,7 @@ export function createSyncTasks({
           run: async () => {
             const result = await scanSessions(db, config.claude);
             if (result.read === 0 && markedAll) return [];
-            // A session in one of Conductor's worktrees works for its team, whether or not a hook said so.
+            // A session in one of Coppicer's worktrees works for its team, whether or not a hook said so.
             const since = ago(markedAll ? RECENT_DAYS : WINDOWS.sessionDays);
             markedAll = true;
             const marked = markSessionFolders(
@@ -126,19 +126,19 @@ export function createSyncTasks({
     : [];
 
   // Only once an address is set: that is the user's choice of where the read token may go.
-  const conductor: SyncTask[] =
+  const coppicer: SyncTask[] =
     config.conductor.url === ''
       ? []
       : [
           {
             name: 'conductor',
-            intervalMs: seconds(CONDUCTOR_SECONDS),
+            intervalMs: seconds(COPPICER_SECONDS),
             github: false,
-            run: createConductorTask({
+            run: createCoppicerTask({
               db,
               url: config.conductor.url,
               home: config.conductor.home,
-              tokens: reach.tokens ?? conductorTokenReader({ env: process.env }, now),
+              tokens: reach.tokens ?? coppicerTokenReader({ env: process.env }, now),
               now,
               ...(reach.fetch && { fetch: reach.fetch }),
               ...(reach.readManifest && { readManifest: reach.readManifest }),
@@ -168,7 +168,7 @@ export function createSyncTasks({
       intervalMs: seconds(config.sync.local),
       github: false,
       run: async () => {
-        // Conductor's worktrees belong to its agents, whether or not Conductor is read.
+        // Coppicer's worktrees belong to its agents, whether or not Coppicer is read.
         const result = await refreshClones(db, {
           ...config.scan,
           skip: [config.conductor.home],
@@ -184,7 +184,7 @@ export function createSyncTasks({
       github: false,
       run: async () => ((await checkPreflight()).changed ? ['findings'] : []),
     },
-    ...conductor,
+    ...coppicer,
     {
       name: 'repositories',
       intervalMs: seconds(config.sync.activity),
@@ -239,7 +239,7 @@ export function createSyncTasks({
             .map((repo) => repo.id);
           const commits = await syncCommits(db, github, pushed, since, now);
 
-          // The only place old data is dropped, so the frequent tasks never lose anything. (Conductor's
+          // The only place old data is dropped, so the frequent tasks never lose anything. (Coppicer's
           // task drops its own, since what it keeps has nothing to do with GitHub.)
           removeWorkClosedBefore(db, ago(WINDOWS.endedDays));
           removeEventsBefore(db, ago(WINDOWS.feedDays));

@@ -9,7 +9,7 @@ export const IDLE: SyncStatus = {
   problem: null,
   budgets: [],
   tasks: [],
-  conductor: null,
+  coppicer: null,
 };
 
 /** A sync that does nothing, for tests of routes that are not about the sync. */

@@ -32,7 +32,7 @@ export interface LastActivity {
 }
 
 /**
- * How a Conductor team's work counts: by when its mission last made
+ * How a Coppicer team's work counts: by when its mission last made
  * progress and its agents' sessions last worked, or only by when the
  * mission was started. A team works on its own once started, so ending a
  * break early on what a team does would end it on work the user did not
@@ -84,9 +84,9 @@ export interface ActivityInput extends Placing {
    * also committed was made, which is all that counts by committer.
    */
   commits: readonly (Pick<Commit, 'repo' | 'at'> & { selfCommittedAt: string | null })[];
-  /** The user's agent sessions, Conductor's among them: those are the ones with marks. */
+  /** The user's agent sessions, Coppicer's among them: those are the ones with marks. */
   sessions: readonly SessionFolder[];
-  /** Conductor's missions, which the user started. */
+  /** Coppicer's missions, which the user started. */
   missions: readonly Pick<Mission, 'repo' | 'startedAt' | 'endedAt' | 'lastProgressAt'>[];
   pullRequests: readonly Pick<PullRequest, 'repo' | 'createdAt' | 'updatedAt' | 'involvement'>[];
 }
@@ -116,11 +116,11 @@ function checkedOutIsOwn(
  *   clone's own identity wrote on any of its branches, and the commit a
  *   clone has checked out when no one else can have made it (see
  *   {@link checkedOutIsOwn});
- * - their agent sessions, placed by Conductor's marks where they have
+ * - their agent sessions, placed by Coppicer's marks where they have
  *   them, else by the folder they last worked in; with missions by
  *   start, only those with no marks, as a team's agents count then
  *   by when their mission was started;
- * - Conductor's missions, by `missionsBy`;
+ * - Coppicer's missions, by `missionsBy`;
  * - the pull requests they opened, by when they last changed, or by
  *   when they were opened when asked to.
  * A project the user never worked on in any of these ways is not in it.

@@ -11,7 +11,7 @@ import {
   sessionState,
   type AgentsInput,
 } from './agents.js';
-import type { SessionMark } from '../conductor/marks.js';
+import type { SessionMark } from '../coppicer/marks.js';
 import { isClaimed, knownRepos, sessionPlacer } from './agent-sessions.js';
 import { agent, clone, NOW, repo } from './data.test-support.js';
 
@@ -375,7 +375,7 @@ describe('buildAgents', () => {
 
 const WORKTREE = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
 
-/** Conductor's marks on a session, as the cache keeps them. Invented values. */
+/** Coppicer's marks on a session, as the cache keeps them. Invented values. */
 function mark(session: string, changes: Partial<SessionMark> = {}): SessionMark {
   return {
     session,
@@ -392,7 +392,7 @@ function mark(session: string, changes: Partial<SessionMark> = {}): SessionMark 
   };
 }
 
-describe('placing Conductor’s sessions', () => {
+describe('placing Coppicer’s sessions', () => {
   const repos = knownRepos(
     [repo('tidewater/harbor-web'), repo('fernhill-labs/notes'), repo('rowan-vale/notes')],
     [HARBOR, NOTES, clone({ path: '/work/lantern', repoId: 'rowan-vale/lantern' })],

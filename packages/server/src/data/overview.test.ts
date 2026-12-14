@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
-import { CONDUCTOR_URL, mission, seedConductor } from '../conductor/conductor.test-support.js';
-import { takeMarks } from '../conductor/marks.js';
+import { COPPICER_URL, mission, seedCoppicer } from '../coppicer/coppicer.test-support.js';
+import { takeMarks } from '../coppicer/marks.js';
 import { setItemState } from '../db/item-state.js';
 import { openDatabase } from '../db/open.js';
 import { writeSyncState } from '../db/sync-state.js';
@@ -149,7 +149,7 @@ describe('loadOverview', () => {
     });
   });
 
-  it('leaves the sessions of a team Conductor is live for to the team', () => {
+  it('leaves the sessions of a team Coppicer is live for to the team', () => {
     const minutesAgo = (minutes: number) =>
       new Date(NOW.getTime() - minutes * 60_000).toISOString();
     const seeded = (readAt: string) => {
@@ -180,7 +180,7 @@ describe('loadOverview', () => {
         const mark = { contract: 1, mission, agent: null, parent: null, depth: null, name: null };
         takeMarks(
           db,
-          { event: 'active', session: id, cwd: null, conductor: { ...mark, project: null } },
+          { event: 'active', session: id, cwd: null, coppicer: { ...mark, project: null } },
           '',
           new Date(lastAt),
         );
@@ -190,12 +190,12 @@ describe('loadOverview', () => {
         { event: 'waiting', session: 'asking', cwd: '/work/atlas-cli/src' },
         new Date(minutesAgo(9)),
       );
-      seedConductor(db, {
+      seedCoppicer(db, {
         readAt,
         missions: [
           mission('m-1', readAt, {
             repo: 'rowan-vale/atlas-cli',
-            link: `${CONDUCTOR_URL}/missions/m-1?tab=team`,
+            link: `${COPPICER_URL}/missions/m-1?tab=team`,
           }),
         ],
       });
@@ -216,19 +216,19 @@ describe('loadOverview', () => {
       'agent-working:busy',
       'agent-working:elsewhere',
     ]);
-    // Each still leads to its mission in Conductor: by the link Conductor gave it, else its fixed page.
+    // Each still leads to its mission in Coppicer: by the link Coppicer gave it, else its fixed page.
     expect(stale.needs[0]?.more).toContainEqual({
       label: 'Open mission',
       method: 'link',
-      target: `${CONDUCTOR_URL}/missions/m-1?tab=team`,
+      target: `${COPPICER_URL}/missions/m-1?tab=team`,
     });
     expect(
       stale.moving
         .map((item) => [item.id, item.url])
         .sort(([a], [b]) => String(a).localeCompare(String(b))),
     ).toEqual([
-      ['agent-working:busy', `${CONDUCTOR_URL}/missions/m-1?tab=team`],
-      ['agent-working:elsewhere', `${CONDUCTOR_URL}/missions/m-unknown`],
+      ['agent-working:busy', `${COPPICER_URL}/missions/m-1?tab=team`],
+      ['agent-working:elsewhere', `${COPPICER_URL}/missions/m-unknown`],
     ]);
   });
 
@@ -264,7 +264,7 @@ describe('loadOverview', () => {
           event: 'active',
           session: id,
           cwd: null,
-          conductor: { ...mark, name: null, project: null },
+          coppicer: { ...mark, name: null, project: null },
         },
         '',
         new Date(lastAt),
@@ -272,7 +272,7 @@ describe('loadOverview', () => {
     }
     saveAgentEvent(db, { event: 'waiting', session: 'asking', cwd: null }, new Date(minutesAgo(1)));
     const readAt = NOW.toISOString();
-    seedConductor(db, {
+    seedCoppicer(db, {
       readAt,
       missions: [mission('m-1', readAt, { repo: 'rowan-vale/atlas-cli' })],
     });
@@ -317,14 +317,14 @@ describe('loadOverview', () => {
     expect(overview.fleet).toHaveLength(4);
   });
 
-  it("moves Conductor's teams while it is live, and keeps what they finished as history", () => {
+  it("moves Coppicer's teams while it is live, and keeps what they finished as history", () => {
     const minutesAgo = (minutes: number) =>
       new Date(NOW.getTime() - minutes * 60_000).toISOString();
     const harbor = { repo: 'tidewater/harbor-web', project: 'tidewater/harbor-web' };
     const seeded = (readAt: string) => {
       const db = cache();
       const budgets = mission('x', readAt).budgets;
-      seedConductor(db, {
+      seedCoppicer(db, {
         readAt,
         missions: [
           mission('m-run', readAt, {
@@ -354,7 +354,7 @@ describe('loadOverview', () => {
               checks: null,
               spendUsd: null,
               endedAt: minutesAgo(50),
-              link: `${CONDUCTOR_URL}/missions/m-done/result`,
+              link: `${COPPICER_URL}/missions/m-done/result`,
             },
           }),
         ],
@@ -386,7 +386,7 @@ describe('loadOverview', () => {
     const db = cache();
     const readAt = NOW.toISOString();
     const budgets = mission('x', readAt).budgets;
-    seedConductor(db, {
+    seedCoppicer(db, {
       readAt,
       onHold: true,
       missions: [

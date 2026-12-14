@@ -1,6 +1,6 @@
 import type { LiveEvent, NeedItem, NeedsList, Overview } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { needRef } from '../conductor/send-a-team.js';
+import { needRef } from '../coppicer/send-a-team.js';
 import { daysAgo, NOW, repo } from '../data/data.test-support.js';
 import { listItemStates, setItemState } from '../db/item-state.js';
 import { saveCommits } from '../github/commit-store.js';

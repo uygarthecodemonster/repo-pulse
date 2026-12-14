@@ -122,11 +122,11 @@ describe('a repository’s page', () => {
       'https://github.com/tidewater/harbor-api',
     );
     expect(screen.getByRole('link', { name: 'Repositories' }).getAttribute('href')).toBe('/repos');
-    // Conductor is off here, so no team is offered.
+    // Coppicer is off here, so no team is offered.
     expect(screen.queryByRole('link', { name: 'Send a team' })).toBeNull();
   });
 
-  it('offers to send a team while Conductor is on, in a new tab of Conductor’s', async () => {
+  it('offers to send a team while Coppicer is on, in a new tab of Coppicer’s', async () => {
     const sendTeam =
       'http://127.0.0.1:3000/missions/new?repo=tidewater%2Fharbor-api&task=Work%20on%20harbor-api.&source=repo-pulse';
     server({ ...FULL, sendTeam });
@@ -309,7 +309,7 @@ describe('a repository’s page', () => {
       'Waiting for you feat/idempotency-keys',
       'Done main',
     ]);
-    // It still leads to its mission in Conductor; the user's own sessions have no mission.
+    // It still leads to its mission in Coppicer; the user's own sessions have no mission.
     const [team, own] = rows;
     if (team === undefined || own === undefined) throw new Error('a row is missing');
     const mission = within(team).getByRole('link', { name: 'Open mission Payments retry' });
@@ -322,7 +322,7 @@ describe('a repository’s page', () => {
     expect(block.getAllByRole('link', { name: /^Open mission/ })).toHaveLength(1);
   });
 
-  it('offers no mission for a team’s session when there is no Conductor to link to', async () => {
+  it('offers no mission for a team’s session when there is no Coppicer to link to', async () => {
     const stray = session({
       id: 'stray',
       state: 'waiting',

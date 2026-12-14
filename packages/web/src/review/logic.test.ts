@@ -93,7 +93,7 @@ describe('comparisons', () => {
     expect(agentHours).toMatchObject({ usual: 2.8, words: '4.5, against 2.8 a week before' });
   });
 
-  it('compares the missions Conductor finished only where one of the five weeks had one', () => {
+  it('compares the missions Coppicer finished only where one of the five weeks had one', () => {
     expect(comparisons(review()).map((comparison) => comparison.measure)).toEqual([
       'commits',
       'merged',
@@ -102,7 +102,7 @@ describe('comparisons', () => {
     const base = review();
     const [oldest, ...rest] = base.previous;
     if (oldest === undefined) throw new Error('no weeks');
-    // A week of only Conductor's work is no empty week beside the ones before it.
+    // A week of only Coppicer's work is no empty week beside the ones before it.
     const onlyMissions = { ...base.totals, commits: 0, merged: 0, agentHours: 0, missions: 2 };
     const missions = comparisons({ totals: onlyMissions, previous: base.previous }).at(-1);
     expect(missions).toEqual({

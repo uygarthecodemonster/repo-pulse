@@ -342,4 +342,62 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE commits ADD COLUMN committed_by_user INTEGER NOT NULL DEFAULT 1;
     `,
   },
+  {
+    version: 17,
+    name: 'what Coppicer said, under its new name',
+    sql: `
+      -- Conductor is now called Coppicer, and its part of the cache moves
+      -- to tables of that name, with the same columns and indexes. Every
+      -- row comes along: finished missions in Done and in the weekly review
+      -- are read from here, and Coppicer may not list them again. A tree
+      -- from the status API said 'conductor' and now says 'coppicer'.
+      CREATE TABLE coppicer_missions (
+        id         TEXT PRIMARY KEY,
+        repo       TEXT NOT NULL,
+        state      TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        ended_at   TEXT,
+        gone       INTEGER NOT NULL DEFAULT 0,
+        data       TEXT NOT NULL,
+        read_at    TEXT NOT NULL
+      ) STRICT;
+
+      CREATE INDEX coppicer_missions_by_end ON coppicer_missions (ended_at);
+
+      INSERT INTO coppicer_missions (id, repo, state, started_at, ended_at, gone, data, read_at)
+        SELECT id, repo, state, started_at, ended_at, gone, data, read_at FROM conductor_missions;
+
+      CREATE TABLE coppicer_trees (
+        mission TEXT PRIMARY KEY,
+        source  TEXT NOT NULL CHECK (source IN ('coppicer', 'manifest')),
+        data    TEXT NOT NULL,
+        read_at TEXT NOT NULL
+      ) STRICT;
+
+      INSERT INTO coppicer_trees (mission, source, data, read_at)
+        SELECT mission, CASE source WHEN 'conductor' THEN 'coppicer' ELSE source END, data, read_at
+        FROM conductor_trees;
+
+      CREATE TABLE coppicer_attention (
+        id      TEXT PRIMARY KEY,
+        mission TEXT NOT NULL,
+        repo    TEXT NOT NULL,
+        data    TEXT NOT NULL,
+        read_at TEXT NOT NULL
+      ) STRICT;
+
+      INSERT INTO coppicer_attention (id, mission, repo, data, read_at)
+        SELECT id, mission, repo, data, read_at FROM conductor_attention;
+
+      DROP TABLE conductor_missions;
+      DROP TABLE conductor_trees;
+      DROP TABLE conductor_attention;
+
+      -- What the sync task left of how it stands with Coppicer moves to
+      -- keys of the new name too, so nothing reads as unknown until the
+      -- next read.
+      UPDATE sync_state SET key = 'coppicer.' || substr(key, 11)
+        WHERE substr(key, 1, 10) = 'conductor.';
+    `,
+  },
 ];

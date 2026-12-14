@@ -22,7 +22,7 @@ const SKIPPED = new Set(['node_modules', '$RECYCLE.BIN', 'System Volume Informat
  * - Hidden folders and symbolic links are not followed. Links are skipped so
  *   that a loop cannot trap the scan.
  *
- * - Nothing in or below a folder of `skip` is looked at. Conductor's home is
+ * - Nothing in or below a folder of `skip` is looked at. Coppicer's home is
  *   one: its worktrees belong to agents, not to the user's projects.
  *
  * It only lists folders. It never runs git and never opens a file.

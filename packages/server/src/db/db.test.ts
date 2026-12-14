@@ -29,9 +29,9 @@ describe('migrate', () => {
       'ci_runs',
       'clones',
       'commits',
-      'conductor_attention',
-      'conductor_missions',
-      'conductor_trees',
+      'coppicer_attention',
+      'coppicer_missions',
+      'coppicer_trees',
       'events',
       'item_state',
       'need_log',
@@ -81,6 +81,104 @@ describe('migrate', () => {
     const db = new DatabaseSync(':memory:');
     const skipped: Migration = { version: 3, name: 'skipped ahead', sql: 'SELECT 1' };
     expect(() => migrate(db, [skipped])).toThrow('"skipped ahead" should be version 1');
+  });
+});
+
+describe('the move of the cache to Coppicer’s name', () => {
+  /** Found by version, so a later migration cannot leave the old tables unbuilt. */
+  const RENAME = MIGRATIONS.findIndex((m) => m.version === 17);
+  const READ_AT = '2026-03-09T10:00:00.000Z';
+  const objects = (db: DatabaseSync) =>
+    db
+      .prepare(
+        "SELECT type, name FROM sqlite_master WHERE name LIKE 'conductor%' OR name LIKE 'coppicer%' ORDER BY name",
+      )
+      .all()
+      .map((row) => `${String(row['type'])} ${String(row['name'])}`);
+  const rows = (db: DatabaseSync, table: string, order: string) =>
+    db.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).all();
+
+  /** A cache as the version before the move left it, with something in every part. */
+  function before(): DatabaseSync {
+    const db = new DatabaseSync(':memory:');
+    migrate(db, MIGRATIONS.slice(0, RENAME));
+    db.exec(`
+      INSERT INTO conductor_missions (id, repo, state, started_at, ended_at, gone, data, read_at) VALUES
+        ('m-1', 'tidewater/harbor-api', 'running', '2026-03-09T08:00:00.000Z', NULL, 0, '{"id":"m-1"}', '${READ_AT}'),
+        ('m-2', 'rowan-vale/atlas-cli', 'completed', '2026-03-02T08:00:00.000Z', '2026-03-02T09:00:00.000Z', 1, '{"id":"m-2"}', '${READ_AT}');
+      INSERT INTO conductor_trees (mission, source, data, read_at) VALUES
+        ('m-1', 'conductor', '[]', '${READ_AT}'),
+        ('m-2', 'manifest', '[{"id":"a-1"}]', '2026-03-02T09:00:00.000Z');
+      INSERT INTO conductor_attention (id, mission, repo, data, read_at) VALUES
+        ('ap-1', 'm-1', 'tidewater/harbor-api', '{"id":"ap-1"}', '${READ_AT}');
+      INSERT INTO sync_state (key, value, updated_at) VALUES
+        ('conductor.status', '{"state":"connected"}', '${READ_AT}'),
+        ('conductor.foreignSessions', '2', '${READ_AT}'),
+        ('config.view', '{"conductor":{"url":"","home":""}}', '${READ_AT}');
+    `);
+    return db;
+  }
+
+  it('is the migration that moves the tables', () => {
+    expect(MIGRATIONS[RENAME]?.name).toBe('what Coppicer said, under its new name');
+  });
+
+  it('keeps every row, under the new tables, keys and source', () => {
+    const db = before();
+    const missions = rows(db, 'conductor_missions', 'id');
+    const attention = rows(db, 'conductor_attention', 'id');
+    expect(migrate(db)).toEqual(MIGRATIONS.slice(RENAME).map((m) => m.version));
+
+    expect(rows(db, 'coppicer_missions', 'id')).toEqual(missions);
+    expect(rows(db, 'coppicer_attention', 'id')).toEqual(attention);
+    expect(rows(db, 'coppicer_trees', 'mission')).toEqual([
+      { mission: 'm-1', source: 'coppicer', data: '[]', read_at: READ_AT },
+      {
+        mission: 'm-2',
+        source: 'manifest',
+        data: '[{"id":"a-1"}]',
+        read_at: '2026-03-02T09:00:00.000Z',
+      },
+    ]);
+    expect(rows(db, 'sync_state', 'key').map((row) => [row['key'], row['value']])).toEqual([
+      ['config.view', '{"conductor":{"url":"","home":""}}'],
+      ['coppicer.foreignSessions', '2'],
+      ['coppicer.status', '{"state":"connected"}'],
+    ]);
+    expect(objects(db)).toEqual([
+      'table coppicer_attention',
+      'table coppicer_missions',
+      'index coppicer_missions_by_end',
+      'table coppicer_trees',
+    ]);
+  });
+
+  it('holds the new tables to the same rules as the old ones', () => {
+    const db = before();
+    migrate(db);
+    const tree = db.prepare(
+      'INSERT INTO coppicer_trees (mission, source, data, read_at) VALUES (?, ?, ?, ?)',
+    );
+    expect(() => tree.run('m-3', 'conductor', '[]', READ_AT)).toThrow(/CHECK/);
+    const mission = db.prepare(
+      'INSERT INTO coppicer_missions (id, repo, state, started_at, data, read_at) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    expect(() => mission.run('m-1', 'x/y', 'running', READ_AT, '{}', READ_AT)).toThrow(/UNIQUE/);
+    mission.run('m-3', 'x/y', 'running', READ_AT, '{}', READ_AT);
+    expect(db.prepare("SELECT gone FROM coppicer_missions WHERE id = 'm-3'").get()).toEqual({
+      gone: 0,
+    });
+  });
+
+  it('leaves a new cache with the new tables only', () => {
+    const db = new DatabaseSync(':memory:');
+    migrate(db);
+    expect(objects(db)).toEqual([
+      'table coppicer_attention',
+      'table coppicer_missions',
+      'index coppicer_missions_by_end',
+      'table coppicer_trees',
+    ]);
   });
 });
 

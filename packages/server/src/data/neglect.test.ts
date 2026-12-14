@@ -1,7 +1,7 @@
 import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { CONDUCTOR_URL } from '../conductor/conductor.test-support.js';
-import { needRef } from '../conductor/send-a-team.js';
+import { COPPICER_URL } from '../coppicer/coppicer.test-support.js';
+import { needRef } from '../coppicer/send-a-team.js';
 import { WINDOWS } from '../sync/tasks.js';
 import { clone, daysAgo, NOW, pr, repo, VIEWER } from './data.test-support.js';
 import type { ActivityKind, LastActivity } from './last-activity.js';
@@ -33,7 +33,7 @@ const quiet = (input: Partial<QuietContext> = {}): NeedItem[] =>
     activity: new Map([[ATLAS, last(28)]]),
     neglect: { quietDays: 21, projects: [] },
     missions: [],
-    conductorUrl: '',
+    coppicerUrl: '',
     timeZone: 'UTC',
     viewer: VIEWER,
     repos: [repo(ATLAS)],
@@ -82,13 +82,13 @@ describe('a project gone quiet', () => {
     });
   });
 
-  it('offers to send a team first while Conductor is on, with a link that names the need', () => {
-    const [need] = quiet({ conductorUrl: CONDUCTOR_URL, clones: [clone()] });
+  it('offers to send a team first while Coppicer is on, with a link that names the need', () => {
+    const [need] = quiet({ coppicerUrl: COPPICER_URL, clones: [clone()] });
     expect(need?.risk).toBe('Quiet is fine when it is on purpose: set it aside. Or send a team.');
     expect(need?.primary.label).toBe('Send a team');
     expect(need?.primary.method).toBe('link');
     const url = new URL(need?.primary.target ?? '');
-    expect(`${url.origin}${url.pathname}`).toBe(`${CONDUCTOR_URL}/missions/new`);
+    expect(`${url.origin}${url.pathname}`).toBe(`${COPPICER_URL}/missions/new`);
     expect(Object.fromEntries(url.searchParams)).toEqual({
       repo: ATLAS,
       task: 'Pick up atlas-cli again: it has been quiet for 4 weeks.',
@@ -103,7 +103,7 @@ describe('a project gone quiet', () => {
       activity: new Map([[NOTES, last(40, 'session')]]),
       repos: [],
       clones: [clone({ path: 'C:\\code\\notes', name: 'notes', repoId: null, hasRemote: false })],
-      conductorUrl: CONDUCTOR_URL,
+      coppicerUrl: COPPICER_URL,
     });
     expect(need).toMatchObject({
       id: `project-quiet:${NOTES}`,
@@ -204,7 +204,7 @@ describe('which projects are watched', () => {
         activity: new Map([[ATLAS, last(28)]]),
         neglect: { quietDays: 21, projects: [] },
         missions: [],
-        conductorUrl: '',
+        coppicerUrl: '',
         timeZone: 'UTC',
         viewer: null,
         repos: [repo(ATLAS, { isFork: true, parent: { nameWithOwner: `${VIEWER}/atlas` } })],
@@ -267,7 +267,7 @@ describe('buildNeeds', () => {
         activity: new Map([[ATLAS, last(28)]]),
         neglect: { quietDays: 21, projects: [] },
         missions: [],
-        conductorUrl: '',
+        coppicerUrl: '',
         timeZone: 'UTC',
       },
       now: NOW,

@@ -22,8 +22,8 @@ export interface SchedulerOptions {
   onSynced?: (at: Date) => void;
   /** When data was last fetched from GitHub, as remembered from an earlier run of the program. */
   lastSyncAt?: Date | null;
-  /** How Conductor was last read, as the sync task left it; null when it is off. */
-  conductor?: () => SyncStatus['conductor'];
+  /** How Coppicer was last read, as the sync task left it; null when it is off. */
+  coppicer?: () => SyncStatus['coppicer'];
 }
 
 /** How long to wait after a failure: 30 seconds, doubling each time, up to 10 minutes. */
@@ -46,7 +46,7 @@ export class Scheduler {
   readonly #now: () => Date;
   readonly #budgets: () => RateBudget[];
   readonly #onSynced: (at: Date) => void;
-  readonly #conductor: () => SyncStatus['conductor'];
+  readonly #coppicer: () => SyncStatus['coppicer'];
   readonly #due = new Map<string, number>();
   readonly #lastOk = new Map<string, Date>();
   readonly #failed = new Set<string>();
@@ -68,7 +68,7 @@ export class Scheduler {
     budgets = () => [],
     onSynced = () => undefined,
     lastSyncAt = null,
-    conductor = () => null,
+    coppicer = () => null,
   }: SchedulerOptions) {
     this.#tasks = tasks;
     this.#bus = bus;
@@ -76,7 +76,7 @@ export class Scheduler {
     this.#budgets = budgets;
     this.#onSynced = onSynced;
     this.#lastSyncAt = lastSyncAt;
-    this.#conductor = conductor;
+    this.#coppicer = coppicer;
   }
 
   /** Starts ticking once a second. The first tick runs every task. */
@@ -119,14 +119,14 @@ export class Scheduler {
         lastOkAt: this.#lastOk.get(task.name)?.toISOString() ?? null,
         ok: !this.#failed.has(task.name),
       })),
-      conductor: this.#conductorStatus(),
+      coppicer: this.#coppicerStatus(),
     };
   }
 
-  /** How Conductor was read. A provider that fails, as one reading a cache that was just closed would, says nothing. */
-  #conductorStatus(): SyncStatus['conductor'] {
+  /** How Coppicer was read. A provider that fails, as one reading a cache that was just closed would, says nothing. */
+  #coppicerStatus(): SyncStatus['coppicer'] {
     try {
-      return this.#conductor();
+      return this.#coppicer();
     } catch {
       return null;
     }

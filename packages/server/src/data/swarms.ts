@@ -1,5 +1,5 @@
 import {
-  CONDUCTOR_DEPTH_MAX,
+  COPPICER_DEPTH_MAX,
   OPEN_MISSION_STATES,
   sessionOrder,
   type AgentSession,
@@ -16,19 +16,19 @@ import {
   type TreeAgent,
   type TreeAgentState,
 } from '@repo-pulse/shared';
-import { linkOr, PAGES } from '../conductor/links.js';
-import type { SessionMark } from '../conductor/marks.js';
-import { LIMITS } from '../conductor/schemas.js';
-import type { StoredMission, StoredTree } from '../conductor/store.js';
+import { linkOr, PAGES } from '../coppicer/links.js';
+import type { SessionMark } from '../coppicer/marks.js';
+import { LIMITS } from '../coppicer/schemas.js';
+import type { StoredMission, StoredTree } from '../coppicer/store.js';
 import { MAX_SESSIONS, RECENT_DAYS } from './agent-sessions.js';
-import { stillWaiting } from './conductor.js';
+import { stillWaiting } from './coppicer.js';
 import { ASKS, attentionNeed, waitingTitle } from './mission-needs.js';
 
 /*
- * Conductor's teams as the Agents view draws them: one per mission, with
- * its agents as a tree. The tree is Conductor's when it was read, else the
- * one in the manifest Conductor leaves on disk, else what the marks of the
- * team's sessions say (contract §4.4). Every name here is Conductor's or a
+ * Coppicer's teams as the Agents view draws them: one per mission, with
+ * its agents as a tree. The tree is Coppicer's when it was read, else the
+ * one in the manifest Coppicer leaves on disk, else what the marks of the
+ * team's sessions say (contract §4.4). Every name here is Coppicer's or a
  * mark's, cleaned on the way in, and none of it is acted on.
  */
 
@@ -41,12 +41,12 @@ export const MAX_SWARMS = 20;
 export const TEAM_SESSIONS_MAX = MAX_SESSIONS;
 /** A team that ended is still shown this long after, so the user sees how it ended. */
 export const ENDED_SHOWN_MS = 24 * HOUR;
-/** A team whose sessions were seen this many days back is shown, whatever Conductor says. */
+/** A team whose sessions were seen this many days back is shown, whatever Coppicer says. */
 export const MARKED_SHOWN_DAYS = RECENT_DAYS;
 
-/** What Conductor said, as the cache holds it, for the teams. */
-export interface SwarmsConductor {
-  /** The configured address of Conductor. */
+/** What Coppicer said, as the cache holds it, for the teams. */
+export interface SwarmsCoppicer {
+  /** The configured address of Coppicer. */
   url: string;
   /** Whether what it said is how things are now. Only then does it say what waits for the user. */
   live: boolean;
@@ -65,12 +65,12 @@ export interface SwarmsInput {
   enabled: boolean;
   /** The sessions marked as a team's, as the page shows them. */
   sessions: readonly AgentSession[];
-  /** Conductor's marks, by session: the hook's say when a team's agents were last heard of. */
+  /** Coppicer's marks, by session: the hook's say when a team's agents were last heard of. */
   marks: ReadonlyMap<string, SessionMark>;
   /** The missions whose teams speak for their sessions, as `loadClaimingMissions` gives them. */
   claiming: ReadonlySet<string>;
-  /** What Conductor said, or null when the integration is off. */
-  conductor: SwarmsConductor | null;
+  /** What Coppicer said, or null when the integration is off. */
+  coppicer: SwarmsCoppicer | null;
   now: Date;
   /** The user's time zone, for the times of day in a team's need. */
   timeZone: string;
@@ -104,11 +104,11 @@ function byStart(a: Node, b: Node): number {
 /**
  * Puts the agents of a team in the order of the tree: each one followed by
  * the ones under it, those started earlier first. Its parent edges come
- * from Conductor, a file on disk or a hook any local program can call, so
+ * from Coppicer, a file on disk or a hook any local program can call, so
  * none of them is trusted: every agent is visited once, so a loop ends; an
  * agent whose parent is not in the team, or whose chain of parents never
  * reaches the top, is drawn at the top; a team has at most as many agents
- * as Conductor's tree has (200) and a level of at most 10. Of two agents
+ * as Coppicer's tree has (200) and a level of at most 10. Of two agents
  * with one id, the first is kept.
  */
 export function treeOrder<T extends Node>(nodes: readonly T[]): Placed<T>[] {
@@ -134,7 +134,7 @@ export function treeOrder<T extends Node>(nodes: readonly T[]): Placed<T>[] {
     for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
       if (visited.has(next.node.id)) continue;
       visited.add(next.node.id);
-      placed.push({ ...next, depth: Math.min(next.depth, CONDUCTOR_DEPTH_MAX) });
+      placed.push({ ...next, depth: Math.min(next.depth, COPPICER_DEPTH_MAX) });
       const under = children.get(next.node.id) ?? [];
       // The stack takes the last first, so the first child is pushed last.
       for (const child of [...under].reverse()) {
@@ -153,7 +153,7 @@ export function treeOrder<T extends Node>(nodes: readonly T[]): Placed<T>[] {
 const word = (state: SwarmAgentState, said: string) => ({ state, word: said });
 
 /**
- * What each state of Conductor's says, before the attention list is
+ * What each state of Coppicer's says, before the attention list is
  * looked at. An agent takes its approvals and questions to its lead first
  * (contract §4.5), so none of these states is by itself the user's turn:
  * they are `idle`, drawn without colour.
@@ -190,14 +190,14 @@ interface Named {
 }
 
 /**
- * What an agent of Conductor's tree is doing, as the attention list and its
+ * What an agent of Coppicer's tree is doing, as the attention list and its
  * own state say together. One that failed, named by the list, is failed;
  * any other the list names waits for the user, whatever for: an approval,
  * a review or a budget, so long as its team is listed as waiting. A review
  * or a budget of a mission that failed and asks nothing is not: its need
  * is the failure, as the overview has it, which waits for no answer, and
  * the team is not among the ones that wait. Only what is
- * live moves: an agent at work when Conductor was last read may have
+ * live moves: an agent at work when Coppicer was last read may have
  * stopped since, so it is not drawn at work.
  */
 function treeWords(
@@ -244,9 +244,9 @@ interface Parts {
   mission: StoredMission | null;
   tree: StoredTree | null;
   sessions: readonly AgentSession[];
-  /** Its approvals and questions that still wait, the oldest first; none while Conductor is not live. */
+  /** Its approvals and questions that still wait, the oldest first; none while Coppicer is not live. */
   asks: readonly AttentionItem[];
-  /** Everything of it that still waits, the oldest first; none while Conductor is not live. */
+  /** Everything of it that still waits, the oldest first; none while Coppicer is not live. */
   items: readonly AttentionItem[];
   /** When a hook last spoke of one of its agents. */
   heardAt: string | null;
@@ -297,7 +297,7 @@ function agentsOfTree(
   });
 }
 
-/** Where an agent known only by its session opens in Conductor. */
+/** Where an agent known only by its session opens in Coppicer. */
 interface Opens {
   link: string | null;
   linkTo: SwarmAgentLink;
@@ -305,7 +305,7 @@ interface Opens {
 
 /**
  * Where an agent known only by its session opens: its own page when a mark
- * gave its id, else its mission's, which lists it. With no Conductor
+ * gave its id, else its mission's, which lists it. With no Coppicer
  * configured there is nothing to open.
  */
 function agentLink(
@@ -320,7 +320,7 @@ function agentLink(
 }
 
 /**
- * The agents of a team that Conductor never described, from its sessions'
+ * The agents of a team that Coppicer never described, from its sessions'
  * marks: with parents where the hook said them, flat where only a
  * worktree's path did. An agent seen in several sessions is shown by the
  * one that matters most: waiting, then at work, then the latest.
@@ -361,7 +361,7 @@ function agentsOfSessions(
   }));
 }
 
-/** When Conductor denies the first of these asks left unanswered, or null when it denies none. */
+/** When Coppicer denies the first of these asks left unanswered, or null when it denies none. */
 function firstExpiry(asks: readonly AttentionItem[]): IsoDateTime | null {
   const expiries = asks.flatMap((ask) => (ask.expiresAt === null ? [] : [ask.expiresAt]));
   return expiries.sort()[0] ?? null;
@@ -378,31 +378,31 @@ const TURNS: readonly NeedKind[] = ['mission-review', 'mission-capped'];
  * answer and is not among the teams that wait.
  */
 function turnOf({ id, mission, items }: Parts, input: SwarmsInput): NeedItem | null {
-  const { conductor, now, timeZone } = input;
-  if (conductor === null) return null;
+  const { coppicer, now, timeZone } = input;
+  if (coppicer === null) return null;
   const need = attentionNeed(items, {
     id,
     mission,
-    conductorUrl: conductor.url,
-    readAt: conductor.readAt,
+    coppicerUrl: coppicer.url,
+    readAt: coppicer.readAt,
     now,
     timeZone,
   });
   return need !== null && TURNS.includes(need.kind) ? need : null;
 }
 
-/** Whether a mission is under way and still listed by Conductor. */
+/** Whether a mission is under way and still listed by Coppicer. */
 const isOpen = (mission: StoredMission) =>
   !mission.gone && OPEN_MISSION_STATES.includes(mission.state);
 
 function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
   const { id, mission, tree, sessions, asks } = parts;
-  const { conductor } = input;
-  const url = conductor?.url ?? null;
+  const { coppicer } = input;
+  const url = coppicer?.url ?? null;
   const claimed = input.claiming.has(id);
-  const live = conductor?.live === true && mission !== null && !mission.gone;
-  // A mission Conductor described is its say, even when its agents are known by their sessions alone.
-  const source: SwarmSource = tree?.source ?? (mission !== null ? 'conductor' : 'sessions');
+  const live = coppicer?.live === true && mission !== null && !mission.gone;
+  // A mission Coppicer described is its say, even when its agents are known by their sessions alone.
+  const source: SwarmSource = tree?.source ?? (mission !== null ? 'coppicer' : 'sessions');
   const link = mission?.link ?? (url === null ? null : linkOr(null, url, PAGES.mission(id)));
   const agents =
     tree !== null
@@ -411,7 +411,7 @@ function swarmOf(parts: Parts, input: SwarmsInput): Swarm {
   const name = mission?.name ?? `Mission ${id}`;
   const [oldest] = asks;
   const newest = asks.at(-1);
-  // A mission Conductor no longer lists may be in any state now.
+  // A mission Coppicer no longer lists may be in any state now.
   const state = mission === null ? null : mission.gone ? 'unknown' : mission.state;
   return {
     id,
@@ -474,12 +474,12 @@ function startOf(swarm: Swarm, mission: StoredMission | null): string {
  * last day, or whose sessions were seen in the last week. With the
  * integration off, or while it has not been read, only teams made of
  * marked sessions; with Claude Code's sessions not read, only teams
- * Conductor or its manifests describe, without sessions.
+ * Coppicer or its manifests describe, without sessions.
  */
 export function buildSwarms(input: SwarmsInput): Swarm[] {
-  const { enabled, sessions, marks, conductor, now } = input;
-  const missions = conductor?.missions ?? [];
-  const trees = conductor?.trees ?? new Map<string, StoredTree>();
+  const { enabled, sessions, marks, coppicer, now } = input;
+  const missions = coppicer?.missions ?? [];
+  const trees = coppicer?.trees ?? new Map<string, StoredTree>();
   const byId = new Map(missions.map((mission) => [mission.id, mission]));
   const endedFrom = now.getTime() - ENDED_SHOWN_MS;
   const markedFrom = now.getTime() - MARKED_SHOWN_DAYS * DAY;
@@ -508,7 +508,7 @@ export function buildSwarms(input: SwarmsInput): Swarm[] {
   for (const id of own.keys()) ids.add(id);
 
   // Only what is live says what waits: an approval read ten minutes ago may long be answered.
-  const waiting = conductor?.live === true ? stillWaiting(conductor.attention, now) : [];
+  const waiting = coppicer?.live === true ? stillWaiting(coppicer.attention, now) : [];
   const swarms: { swarm: Swarm; mission: StoredMission | null }[] = [];
   for (const id of ids) {
     const mission = byId.get(id) ?? null;

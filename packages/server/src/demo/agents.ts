@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { CONDUCTOR_CONTRACT, type Commit, type TreeAgent } from '@repo-pulse/shared';
+import { COPPICER_CONTRACT, type Commit, type TreeAgent } from '@repo-pulse/shared';
 import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally, type LastEntry, type Span, type Tally } from '../claude/tally.js';
-import { takeMarks } from '../conductor/marks.js';
+import { takeMarks } from '../coppicer/marks.js';
 
 /*
  * The demo's coding agents. Like the rest of the demo they are invented:
@@ -206,10 +206,10 @@ export function keepDemoAgentWorking(db: DatabaseSync, now: Date): void {
   saveAgentEvent(db, { event: 'active', session: WORKING, cwd: folderOf('notes-engine') }, now);
 }
 
-/** One of the stand-in Conductor's teams, as the demo seeds the sessions of its agents. */
+/** One of the stand-in Coppicer's teams, as the demo seeds the sessions of its agents. */
 export interface DemoTeam {
   mission: string;
-  /** The project, `owner/name`, as Conductor names it. */
+  /** The project, `owner/name`, as Coppicer names it. */
   project: string;
   agents: readonly TreeAgent[];
 }
@@ -222,7 +222,7 @@ function lastOf(state: string): LastEntry {
 
 /**
  * Adds a session for each agent of the stand-in's teams that names one, in
- * the agent's worktree, marked as the hook marks Conductor's sessions. Each
+ * the agent's worktree, marked as the hook marks Coppicer's sessions. Each
  * was last heard of before the window in which a session counts as at work,
  * so the demo's own working and waiting sessions stay the ones at work.
  */
@@ -267,8 +267,8 @@ export function seedDemoTeamSessions(
           event: 'active',
           session: session.id,
           cwd,
-          conductor: {
-            contract: CONDUCTOR_CONTRACT,
+          coppicer: {
+            contract: COPPICER_CONTRACT,
             mission,
             agent: agent.id,
             parent: agent.parent,

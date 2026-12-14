@@ -43,7 +43,7 @@ import {
 export const NEED_ICON: Record<NeedKind, LucideIcon> = {
   secret: KeyRound,
   'agent-waiting': SquareTerminal,
-  // Conductor's: something its team asks, a team that failed, stalled, is ready or is held at its budget.
+  // Coppicer's: something its team asks, a team that failed, stalled, is ready or is held at its budget.
   'mission-waiting': Hand,
   'review-requested': Eye,
   'checks-failing': Workflow,
@@ -63,7 +63,7 @@ export const NEED_ICON: Record<NeedKind, LucideIcon> = {
 };
 
 export const MOVING_ICON: Record<MovingKind, LucideIcon> = {
-  // A team of Conductor's at work, and one it holds.
+  // A team of Coppicer's at work, and one it holds.
   'mission-running': Network,
   'agent-working': SquareTerminal,
   'ci-running': Workflow,

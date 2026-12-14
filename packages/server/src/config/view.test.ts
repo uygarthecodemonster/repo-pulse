@@ -35,7 +35,7 @@ describe('the configuration view in the cache', () => {
     expect(Object.keys(view.conductor)).toEqual(['url', 'home']);
   });
 
-  it('means Conductor off and neglect by default when the server left none', () => {
+  it('means Coppicer off and neglect by default when the server left none', () => {
     const db = openDatabase(':memory:');
     expect(readConfigView(db)).toEqual({
       conductor: { url: '', home: '' },
@@ -51,7 +51,7 @@ describe('the configuration view in the cache', () => {
     for (const bad of [
       'off',
       { ...good, extra: true },
-      { ...good, conductor: { url: 'http://conductor.example:3000', home: '' } },
+      { ...good, conductor: { url: 'http://coppicer.example:3000', home: '' } },
       { ...good, conductor: { url: 'http://127.0.0.1:3000/api', home: '' } },
       { ...good, conductor: { url: 'http://127.0.0.1', home: '' } },
       { ...good, neglect: { quietDays: 400, projects: [] } },

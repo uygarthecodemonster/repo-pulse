@@ -1,6 +1,6 @@
 import type { FeedEvent, MissionResult } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { CONDUCTOR_URL, mission } from '../conductor/conductor.test-support.js';
+import { COPPICER_URL, mission } from '../coppicer/coppicer.test-support.js';
 import { daysAgo, issue, NOW, pr, VIEWER } from './data.test-support.js';
 import { buildDone, buildWeek, type DoneInput } from './done.js';
 import type { ClearedNeed } from './need-log.js';
@@ -160,7 +160,7 @@ describe('buildDone', () => {
     expect(items).toEqual([]);
   });
 
-  it('never counts what Conductor waited for as cleared: it is answered there, and named by a mission', () => {
+  it('never counts what Coppicer waited for as cleared: it is answered there, and named by a mission', () => {
     const items = done({
       cleared: (
         [
@@ -175,7 +175,7 @@ describe('buildDone', () => {
     expect(items).toEqual([]);
   });
 
-  it('lists the missions Conductor finished this week whose work was merged or is ready to review', () => {
+  it('lists the missions Coppicer finished this week whose work was merged or is ready to review', () => {
     const result = (outcome: MissionResult['outcome'], endedAt: string | null): MissionResult => ({
       outcome,
       reason: null,
@@ -188,7 +188,7 @@ describe('buildDone', () => {
       checks: null,
       spendUsd: null,
       endedAt,
-      link: `${CONDUCTOR_URL}/missions/r/result`,
+      link: `${COPPICER_URL}/missions/r/result`,
     });
     const finished = (id: string, outcome: MissionResult['outcome'], endedAt: string | null) =>
       mission(id, HOURS_AGO(0), {
@@ -219,7 +219,7 @@ describe('buildDone', () => {
         repo: 'tidewater/harbor-api',
         title: 'Team merged',
         at: HOURS_AGO(2),
-        url: `${CONDUCTOR_URL}/missions/r/result`,
+        url: `${COPPICER_URL}/missions/r/result`,
       },
       expect.objectContaining({ id: 'mission:ready', at: HOURS_AGO(3) }),
     ]);

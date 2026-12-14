@@ -89,7 +89,7 @@ export function Bricks({ week, now, past = false, className }: BricksProps) {
   const said = [
     plural(totals.commits, 'commit'),
     plural(totals.merged, 'pull request merged', 'pull requests merged'),
-    // Said only when there is one: without Conductor there never is.
+    // Said only when there is one: without Coppicer there never is.
     totals.missions > 0 && plural(totals.missions, 'mission finished', 'missions finished'),
     plural(totals.reviews, 'review'),
     plural(totals.cleared, 'problem cleared', 'problems cleared'),

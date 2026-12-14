@@ -21,7 +21,7 @@ import { replaceRepos } from '../github/repo-store.js';
 import { VIEWER_KEY } from '../github/sync-repos.js';
 import { saveWork, type WorkItem } from '../github/work-store.js';
 import { seedDemoAgents } from './agents.js';
-import { demoConfigView, seedDemoConductor } from './conductor.js';
+import { demoConfigView, seedDemoCoppicer } from './coppicer.js';
 import { seedDemoFindings } from './findings.js';
 
 /*
@@ -237,15 +237,15 @@ export const DEMO_ASIDE = 'tidewater/infra';
 
 /**
  * Fills an empty cache with the demo's world, as it stands at `now`. With
- * `conductorUrl`, the address of the demo's stand-in, it holds Conductor's
+ * `coppicerUrl`, the address of the demo's stand-in, it holds Coppicer's
  * missions as a first read of the stand-in would leave them; without, the
- * demo has no Conductor.
+ * demo has no Coppicer.
  */
 export function seedDemo(
   db: DatabaseSync,
   now: Date,
   timeZone = systemTimeZone(),
-  conductorUrl: string | null = null,
+  coppicerUrl: string | null = null,
 ): void {
   const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
   const synced = now.toISOString();
@@ -262,8 +262,8 @@ export function seedDemo(
 
   writeSyncState(db, VIEWER_KEY, DEMO_VIEWER, now);
   writeSyncState(db, LAST_SYNC_KEY, synced, now);
-  // The demo's own settings, never the user's: its stand-in Conductor, if any, and neglect as it is by default.
-  writeConfigView(db, demoConfigView(conductorUrl), now);
+  // The demo's own settings, never the user's: its stand-in Coppicer, if any, and neglect as it is by default.
+  writeConfigView(db, demoConfigView(coppicerUrl), now);
 
   replaceRepos(
     db,
@@ -724,7 +724,7 @@ export function seedDemo(
   });
   saveCommits(db, made);
   seedDemoAgents(db, now, made);
-  if (conductorUrl !== null) seedDemoConductor(db, now, conductorUrl);
+  if (coppicerUrl !== null) seedDemoCoppicer(db, now, coppicerUrl);
 
   // Set aside until after the freeze, whatever happens there meanwhile.
   setPause(

@@ -13,7 +13,7 @@ function status(changes: Partial<SyncStatus> = {}): SyncStatus {
     problem: null,
     budgets: [],
     tasks: [],
-    conductor: null,
+    coppicer: null,
     ...changes,
   };
 }

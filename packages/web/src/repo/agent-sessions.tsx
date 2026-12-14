@@ -15,8 +15,8 @@ const LISTED = 5;
 /**
  * The agent sessions of the last seven days in one repository: the one
  * that waits for the user first, with the way to it. A session of one of
- * Conductor's teams is listed while its team does not speak for it, so
- * one that waits is never lost, with its mission in Conductor; the Agents
+ * Coppicer's teams is listed while its team does not speak for it, so
+ * one that waits is never lost, with its mission in Coppicer; the Agents
  * view has the teams.
  */
 export function AgentSessions({ repo, now }: { repo: string; now: Date }) {

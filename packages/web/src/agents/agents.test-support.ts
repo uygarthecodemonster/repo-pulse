@@ -1,6 +1,6 @@
 import type {
   Agents,
-  AgentsConductor,
+  AgentsCoppicer,
   AgentSession,
   NeedItem,
   Swarm,
@@ -96,7 +96,7 @@ export function agents(changes: Partial<Agents> = {}): Agents {
       }),
     ],
     swarms: [],
-    conductor: null,
+    coppicer: null,
     weeks: WEEKS.map((week, index) => ({
       week,
       hours: [4.5, 0, 12][index] ?? 0,
@@ -133,8 +133,8 @@ export function agents(changes: Partial<Agents> = {}): Agents {
   };
 }
 
-/** The address of the Conductor of the tests. */
-export const CONDUCTOR = 'http://127.0.0.1:3000';
+/** The address of the Coppicer of the tests. */
+export const COPPICER = 'http://127.0.0.1:3000';
 
 /** One agent of the team `m-1`, at work. Every name in it is invented. */
 export function teamAgent(id: string, changes: Partial<SwarmAgent> = {}): SwarmAgent {
@@ -149,14 +149,14 @@ export function teamAgent(id: string, changes: Partial<SwarmAgent> = {}): SwarmA
     endedAt: null,
     spendUsd: null,
     session: null,
-    link: `${CONDUCTOR}/missions/m-1/agents/${id}`,
+    link: `${COPPICER}/missions/m-1/agents/${id}`,
     linkTo: 'agent',
     ...changes,
   };
 }
 
 /**
- * A team of Conductor's, as it was read a moment ago: "Payments retry" on
+ * A team of Coppicer's, as it was read a moment ago: "Payments retry" on
  * harbor-api, a lead with a specialist and a worker under it, the worker
  * waiting for the user.
  */
@@ -180,14 +180,14 @@ export function swarm(changes: Partial<Swarm> = {}): Swarm {
     needsOperator: 1,
     waiting: {
       count: 3,
-      link: `${CONDUCTOR}/attention/i-1`,
+      link: `${COPPICER}/attention/i-1`,
       title: '3 approvals waiting in Payments retry',
       since: ago(4),
       expiresAt: null,
     },
     turn: null,
-    link: `${CONDUCTOR}/missions/m-1`,
-    source: 'conductor',
+    link: `${COPPICER}/missions/m-1`,
+    source: 'coppicer',
     readAt: ago(0),
     live: true,
     claimed: true,
@@ -220,14 +220,14 @@ export function teamNeed(changes: Partial<NeedItem> = {}): NeedItem {
     evidence: '9 files changed, +340 −52, checks passed.',
     risk: 'Nothing of it is merged until you review it in Conductor.',
     since: ago(20),
-    primary: { label: 'Review result', method: 'link', target: `${CONDUCTOR}/missions/m-2/result` },
-    more: [{ label: 'Open mission', method: 'link', target: `${CONDUCTOR}/missions/m-2` }],
+    primary: { label: 'Review result', method: 'link', target: `${COPPICER}/missions/m-2/result` },
+    more: [{ label: 'Open mission', method: 'link', target: `${COPPICER}/missions/m-2` }],
     ...changes,
   };
 }
 
-/** Conductor as the Agents view hears of it: connected, read a moment ago. */
-export function conductor(changes: Partial<AgentsConductor> = {}): AgentsConductor {
+/** Coppicer as the Agents view hears of it: connected, read a moment ago. */
+export function coppicer(changes: Partial<AgentsCoppicer> = {}): AgentsCoppicer {
   return {
     state: 'connected',
     readAt: ago(0),
@@ -236,7 +236,7 @@ export function conductor(changes: Partial<AgentsConductor> = {}): AgentsConduct
     killed: false,
     budgets: [{ name: 'spendUsd', used: 4.2, limit: 25, estimated: true }],
     usage: [{ name: 'Claude plan', usedShare: 0.62, resetsAt: ago(-60) }],
-    link: `${CONDUCTOR}/`,
+    link: `${COPPICER}/`,
     ...changes,
   };
 }

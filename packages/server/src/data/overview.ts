@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { OPEN_MISSION_STATES, type Overview } from '@repo-pulse/shared';
-import { findMissions, listCompletedMissions } from '../conductor/store.js';
+import { findMissions, listCompletedMissions } from '../coppicer/store.js';
 import { listItemStates } from '../db/item-state.js';
 import { listClones } from '../git/clone-store.js';
 import { listRuns } from '../github/ci-runs.js';
@@ -10,7 +10,7 @@ import { listRepos } from '../github/repo-store.js';
 import { listIssues, listPullRequests } from '../github/work-store.js';
 import { withoutAside } from './aside.js';
 import { addDays, localDay, mondayOf, systemTimeZone } from './calendar.js';
-import { loadLiveConductor } from './conductor.js';
+import { loadLiveCoppicer } from './coppicer.js';
 import { buildDone, buildWeek } from './done.js';
 import { buildFleet } from './fleet.js';
 import { splitHandled } from './handled.js';
@@ -52,13 +52,13 @@ export function loadOverview(
   const { shown, hidden } = splitHandled(withoutAside(all, aside), listItemStates(db), now);
   // Built from every need, so that a snoozed item does not reappear as moving.
   const agents = loadAgentSessions(db, now, clones, repos);
-  // Conductor's teams move only while what it said is live; what they finished is history.
-  const live = loadLiveConductor(db, now);
+  // Coppicer's teams move only while what it said is live; what they finished is history.
+  const live = loadLiveCoppicer(db, now);
   const open =
     live === null
       ? []
       : findMissions(db, { states: OPEN_MISSION_STATES }).filter((mission) => !mission.gone);
-  const conductor = live === null ? null : { ...live, missions: open };
+  const coppicer = live === null ? null : { ...live, missions: open };
   const moving = buildMoving({
     pullRequests,
     clones,
@@ -66,7 +66,7 @@ export function loadOverview(
     needs: all,
     agents,
     missionLinks: loadMissionLinks(db, agents),
-    conductor,
+    coppicer,
     now,
   });
   // Only a team shown at work counts its agents: a held one, or one waiting for the user, is not at work.

@@ -7,7 +7,7 @@ import {
 } from '@repo-pulse/shared';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
-import { text } from '../conductor/text.js';
+import { text } from '../coppicer/text.js';
 import { addDays, localDay } from '../data/calendar.js';
 import { projectKey } from '../data/last-activity.js';
 import { knownProject } from '../data/load-aside.js';

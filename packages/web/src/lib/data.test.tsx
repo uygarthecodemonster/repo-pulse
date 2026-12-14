@@ -251,7 +251,7 @@ describe('connectLive', () => {
     problem: null,
     budgets: [],
     tasks: [],
-    conductor: null,
+    coppicer: null,
   };
 
   it('keeps the sync status current and reads the data again when it changed', () => {

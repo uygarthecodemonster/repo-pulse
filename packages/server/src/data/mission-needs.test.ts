@@ -2,11 +2,11 @@ import type { AttentionKind, NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import {
   attentionItem,
-  CONDUCTOR_URL,
+  COPPICER_URL,
   mission,
   treeAgent,
-} from '../conductor/conductor.test-support.js';
-import { needRef } from '../conductor/send-a-team.js';
+} from '../coppicer/coppicer.test-support.js';
+import { needRef } from '../coppicer/send-a-team.js';
 import { NOW } from './data.test-support.js';
 import { buildMissionNeeds, type MissionNeedsInput } from './mission-needs.js';
 import { buildNeeds } from './needs.js';
@@ -19,7 +19,7 @@ const build = (input: Partial<MissionNeedsInput>) =>
   buildMissionNeeds({
     missions: [],
     attention: [],
-    conductorUrl: CONDUCTOR_URL,
+    coppicerUrl: COPPICER_URL,
     live: true,
     held: false,
     readAt: READ,
@@ -35,8 +35,8 @@ const only = (input: Partial<MissionNeedsInput>): NeedItem => {
 
 const payments = mission('m-1', READ, { name: 'Payments retry', startedAt: at(-48) });
 
-describe('what Conductor waits for', () => {
-  it('is one need per mission for its approvals and questions, answered in Conductor', () => {
+describe('what Coppicer waits for', () => {
+  it('is one need per mission for its approvals and questions, answered in Coppicer', () => {
     const need = only({
       missions: [payments],
       attention: [
@@ -72,9 +72,9 @@ describe('what Conductor waits for', () => {
       primary: {
         label: 'Answer in Conductor',
         method: 'link',
-        target: `${CONDUCTOR_URL}/attention/qu-1`,
+        target: `${COPPICER_URL}/attention/qu-1`,
       },
-      more: [{ label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1` }],
+      more: [{ label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-1` }],
     });
   });
 
@@ -165,7 +165,7 @@ describe('what Conductor waits for', () => {
     expect(titleless('capped')).toBe('It reached a budget.');
   });
 
-  it('drops an approval past its time: Conductor has denied it already', () => {
+  it('drops an approval past its time: Coppicer has denied it already', () => {
     expect(
       build({
         missions: [payments],
@@ -180,14 +180,14 @@ describe('what Conductor waits for', () => {
       ],
     });
     expect(need.title).toBe('Approval waiting in Payments retry');
-    expect(need.primary.target).toBe(`${CONDUCTOR_URL}/attention/ap-2`);
+    expect(need.primary.target).toBe(`${COPPICER_URL}/attention/ap-2`);
   });
 
-  it('names a mission Conductor has not listed by its id, and links to its fixed page', () => {
+  it('names a mission Coppicer has not listed by its id, and links to its fixed page', () => {
     const need = only({ attention: [attentionItem('ap-1', at(-3), { mission: 'm-9' })] });
     expect(need.title).toBe('Approval waiting in Mission m-9');
     expect(need.more).toEqual([
-      { label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-9` },
+      { label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-9` },
     ]);
   });
 
@@ -218,12 +218,12 @@ describe('a mission that failed', () => {
       checks: null,
       spendUsd: null,
       endedAt: at(-60),
-      link: `${CONDUCTOR_URL}/missions/m-1/result`,
+      link: `${COPPICER_URL}/missions/m-1/result`,
     },
   });
   const item = attentionItem('fl-1', at(-60), { kind: 'failed', title: 'Mission failed' });
 
-  it('needs the user while Conductor lists it, with why in words and its result', () => {
+  it('needs the user while Coppicer lists it, with why in words and its result', () => {
     expect(only({ missions: [failed], attention: [item] })).toEqual({
       id: 'mission-failed:m-1',
       kind: 'mission-failed',
@@ -236,13 +236,13 @@ describe('a mission that failed', () => {
       primary: {
         label: 'Open result',
         method: 'link',
-        target: `${CONDUCTOR_URL}/missions/m-1/result`,
+        target: `${COPPICER_URL}/missions/m-1/result`,
       },
-      more: [{ label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1` }],
+      more: [{ label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-1` }],
     });
   });
 
-  it('is history, not a need, once Conductor no longer lists it', () => {
+  it('is history, not a need, once Coppicer no longer lists it', () => {
     expect(build({ missions: [failed] })).toEqual([]);
   });
 
@@ -265,7 +265,7 @@ describe('a mission that failed', () => {
     expect(need.primary).toEqual({
       label: 'Open result',
       method: 'link',
-      target: `${CONDUCTOR_URL}/missions/m-1`,
+      target: `${COPPICER_URL}/missions/m-1`,
     });
   });
 });
@@ -286,7 +286,7 @@ describe('a mission that is ready to review', () => {
       checks: { passed: 12, failed: 0 },
       spendUsd: 3.1,
       endedAt: at(-20),
-      link: `${CONDUCTOR_URL}/missions/m-1/result`,
+      link: `${COPPICER_URL}/missions/m-1/result`,
     },
   });
   const item = attentionItem('rv-1', at(-20), { kind: 'review', title: 'Result ready to review' });
@@ -304,9 +304,9 @@ describe('a mission that is ready to review', () => {
       primary: {
         label: 'Review result',
         method: 'link',
-        target: `${CONDUCTOR_URL}/missions/m-1/result`,
+        target: `${COPPICER_URL}/missions/m-1/result`,
       },
-      more: [{ label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1` }],
+      more: [{ label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-1` }],
     });
   });
 
@@ -330,7 +330,7 @@ describe('a mission that is ready to review', () => {
     );
     const unknown = only({ attention: [item] });
     expect(unknown.evidence).toBe('Result ready to review.');
-    expect(unknown.primary.target).toBe(`${CONDUCTOR_URL}/missions/m-1/result`);
+    expect(unknown.primary.target).toBe(`${COPPICER_URL}/missions/m-1/result`);
   });
 });
 
@@ -364,7 +364,7 @@ describe('a mission held at its budget', () => {
         'Spend $10.00 of $10.00 (estimated), Tokens 3 M of 3 M, Time 95 min of 90 min, Agents 4 of 4.',
       risk: 'The team does nothing more until you raise its budget or stop it in Conductor.',
       since: at(-11),
-      primary: { label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1` },
+      primary: { label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-1` },
       more: [],
     });
   });
@@ -386,7 +386,7 @@ describe('a mission that stalled', () => {
     lastProgressAt: at(-25),
   });
 
-  it('needs the user, from its last progress, though Conductor has no item for it', () => {
+  it('needs the user, from its last progress, though Coppicer has no item for it', () => {
     expect(only({ missions: [stalled] })).toEqual({
       id: 'mission-stalled:m-1',
       kind: 'mission-stalled',
@@ -396,7 +396,7 @@ describe('a mission that stalled', () => {
       evidence: 'No progress for 25 min.',
       risk: 'It goes no further until someone looks at it in Conductor.',
       since: at(-25),
-      primary: { label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1` },
+      primary: { label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-1` },
       more: [],
     });
   });
@@ -410,10 +410,10 @@ describe('a mission that stalled', () => {
       {
         label: 'Send a team',
         method: 'link',
-        target: `${CONDUCTOR_URL}/missions/new?repo=tidewater%2Fharbor-api&task=Take%20over%20from%20the%20stalled%20mission%20Timezone%20fixes.&source=repo-pulse&ref=${needRef('mission-stalled:m-1')}`,
+        target: `${COPPICER_URL}/missions/new?repo=tidewater%2Fharbor-api&task=Take%20over%20from%20the%20stalled%20mission%20Timezone%20fixes.&source=repo-pulse&ref=${needRef('mission-stalled:m-1')}`,
       },
     ]);
-    // A project the cache knows no repository for is not named to Conductor.
+    // A project the cache knows no repository for is not named to Coppicer.
     expect(only({ missions: [stalled], repos: [] }).more).toEqual([]);
     expect(
       only({ missions: [{ ...stalled, repo: 'fernhill-labs/quillmark' }], repos }).more,
@@ -432,7 +432,7 @@ describe('a mission that stalled', () => {
     expect(since(3 * 24 * 60)).toBe('No progress for 3 days.');
   });
 
-  it('is only a running mission that Conductor still lists', () => {
+  it('is only a running mission that Coppicer still lists', () => {
     expect(build({ missions: [{ ...stalled, state: 'held' }] })).toEqual([]);
     // Everything on hold, or the kill switch used: the team is paused, not stalled.
     expect(build({ missions: [stalled], held: true })).toEqual([]);
@@ -468,7 +468,7 @@ describe('one need per mission', () => {
       repos: [],
       runs: [],
       now: NOW,
-      conductor: {
+      coppicer: {
         missions: [
           mission('m-1', READ, { stalled: true, lastProgressAt: at(-30) }),
           mission('m-2', READ, { repo: 'rowan-vale/notes-engine' }),
@@ -478,7 +478,7 @@ describe('one need per mission', () => {
           attentionItem('ap-1', at(-1), { mission: 'm-2', repo: 'rowan-vale/notes-engine' }),
           attentionItem('fl-1', at(-5), { kind: 'failed', mission: 'm-4' }),
         ],
-        conductorUrl: CONDUCTOR_URL,
+        coppicerUrl: COPPICER_URL,
         live: true,
         held: false,
         readAt: READ,
@@ -495,7 +495,7 @@ describe('one need per mission', () => {
   });
 });
 
-describe('when Conductor is not live', () => {
+describe('when Coppicer is not live', () => {
   it('raises nothing: what it said may no longer be so', () => {
     expect(
       build({

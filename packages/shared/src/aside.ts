@@ -16,7 +16,7 @@ export const ASIDE_DAYS_MAX = 366;
 /**
  * The needs a project set aside still shows. Each is something live that
  * waits for the user, or a secret, and a break is never a reason to let
- * one of those wait: an agent or a team of Conductor's that asks, a team
+ * one of those wait: an agent or a team of Coppicer's that asks, a team
  * held at its budget, a secret about to be committed.
  */
 export const KEPT_WHEN_ASIDE: readonly NeedKind[] = [

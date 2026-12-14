@@ -168,17 +168,17 @@ describe('startServer', () => {
       port,
       session: signedOut(),
       // Never the real credential store, and never whatever answers on that port.
-      conductor: {
+      coppicer: {
         tokens: { read: () => Promise.resolve(null), forget: () => undefined },
         fetch: () => Promise.resolve(new Response('', { status: 404 })),
       },
     });
     try {
-      // The header and the settings say how Conductor was read, from the cache.
-      const status = await statusWhen(second, (value) => value.conductor?.state === 'no-api');
-      expect(status.conductor).toEqual({ state: 'no-api', readAt: null, theirContract: null });
+      // The header and the settings say how Coppicer was read, from the cache.
+      const status = await statusWhen(second, (value) => value.coppicer?.state === 'no-api');
+      expect(status.coppicer).toEqual({ state: 'no-api', readAt: null, theirContract: null });
       const settings = JSON.parse((await get(second, '/api/v1/settings')).body) as Settings;
-      expect(settings.conductor).toMatchObject({
+      expect(settings.coppicer).toMatchObject({
         state: 'no-api',
         url: 'http://127.0.0.1:3000',
         tokenFrom: 'none',
@@ -203,7 +203,7 @@ describe('startServer', () => {
     const dataDir = path.join(repos.root, 'never-created');
     let standIn: string;
     const server = await startServer({
-      // The user's own Conductor is never the demo's.
+      // The user's own Coppicer is never the demo's.
       config: { ...config(), conductor: { url: 'http://127.0.0.1:1', home: '' } },
       dataDir,
       version: '1',
@@ -222,15 +222,15 @@ describe('startServer', () => {
       expect(overview.fleet.map((tile) => tile.name)).toContain('harbor-web');
       expect(existsSync(dataDir)).toBe(false);
 
-      // Its own stand-in Conductor, whatever the configuration says, read with a token of its own.
+      // Its own stand-in Coppicer, whatever the configuration says, read with a token of its own.
       const settings = JSON.parse((await get(server, '/api/v1/settings')).body) as Settings;
       expect(settings).toMatchObject({ token: 'demo', dataDir: null, file: null, version: '1' });
-      expect(status.conductor?.state).toBe('connected');
-      expect(settings.conductor).toMatchObject({ state: 'connected', tokenFrom: 'demo' });
-      standIn = settings.conductor.url ?? '';
+      expect(status.coppicer?.state).toBe('connected');
+      expect(settings.coppicer).toMatchObject({ state: 'connected', tokenFrom: 'demo' });
+      standIn = settings.coppicer.url ?? '';
       expect(new URL(standIn).hostname).toBe('127.0.0.1');
       expect((await fetch(`${standIn}/missions/m-4c1e`)).status).toBe(200);
-      // Settings lists the Conductor the demo reads, not the user's it ignores.
+      // Settings lists the Coppicer the demo reads, not the user's it ignores.
       expect(settings.settings.find((setting) => setting.key === 'conductor.url')?.value).toBe(
         standIn,
       );

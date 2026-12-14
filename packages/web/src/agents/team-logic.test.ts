@@ -1,13 +1,13 @@
 import { MISSION_STATES } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { ago, conductor, NOW, session, swarm, teamAgent, teamNeed } from './agents.test-support';
+import { ago, coppicer, NOW, session, swarm, teamAgent, teamNeed } from './agents.test-support';
 import {
   AGENT_GLYPH,
   agentsSubtitle,
   amount,
   budgetRows,
   clockWords,
-  conductorLine,
+  coppicerLine,
   doneWords,
   elapsedWords,
   freshness,
@@ -24,7 +24,7 @@ import {
 
 const words = (state: ReturnType<typeof teamState>) => `${state.glyph}: ${state.word}`;
 
-describe('the words of Conductor’s teams', () => {
+describe('the words of Coppicer’s teams', () => {
   it('colours only an agent that waits for the user, or whose failure does', () => {
     expect(AGENT_GLYPH).toEqual({
       waiting: 'wait',
@@ -52,14 +52,14 @@ describe('the words of Conductor’s teams', () => {
       unknown: 'none: Unknown',
     });
     expect(words(teamState(swarm({ stalled: true }), false))).toBe('none: Stalled');
-    // Running when Conductor was last read, it may have stopped since: it does not turn.
+    // Running when Coppicer was last read, it may have stopped since: it does not turn.
     expect(words(teamState(swarm({ live: false }), false))).toBe('none: Running');
     // Everything on hold pauses every open team, and leaves the ended ones as they are.
     expect(words(teamState(swarm(), true))).toBe('none: Paused');
     expect(words(teamState(swarm({ state: 'completed' }), true))).toBe('ok: Completed');
   });
 
-  it('says how a team Conductor never described stands, by its sessions', () => {
+  it('says how a team Coppicer never described stands, by its sessions', () => {
     const team = (states: ('waiting' | 'working' | 'done' | 'unknown')[], claimed = false) =>
       words(
         teamState(
@@ -125,13 +125,13 @@ describe('the words of Conductor’s teams', () => {
     expect(budgetRows(null, 'running')).toEqual([]);
   });
 
-  it('says what Conductor says of itself in one line, on the user’s clock', () => {
-    expect(conductorLine(conductor(), NOW)).toBe(
+  it('says what Coppicer says of itself in one line, on the user’s clock', () => {
+    expect(coppicerLine(coppicer(), NOW)).toBe(
       'Conductor: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
     );
     expect(
-      conductorLine(
-        conductor({
+      coppicerLine(
+        coppicer({
           budgets: [{ name: 'spendUsd', used: 1, limit: null, estimated: false }],
           usage: [
             { name: 'Weekly', usedShare: 41, resetsAt: '2026-03-16T08:00:00.000Z' },
@@ -143,11 +143,11 @@ describe('the words of Conductor’s teams', () => {
     ).toBe(
       'Conductor: today $1.00 · Weekly 41% of the window, resets on 16 Mar at 09:00 · Other 10% of the window',
     );
-    // Not live, the line says when Conductor said it.
-    expect(conductorLine(conductor({ live: false, readAt: ago(58) }), NOW)).toBe(
+    // Not live, the line says when Coppicer said it.
+    expect(coppicerLine(coppicer({ live: false, readAt: ago(58) }), NOW)).toBe(
       'Conductor, last known at 14:02: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
     );
-    expect(conductorLine(conductor({ budgets: [], usage: [] }), NOW)).toBe(
+    expect(coppicerLine(coppicer({ budgets: [], usage: [] }), NOW)).toBe(
       'Conductor is connected, and said nothing of its budgets.',
     );
   });
@@ -158,7 +158,7 @@ describe('the words of Conductor’s teams', () => {
       asked: 'Conductor asked 3 minutes ago. It is answered in Conductor.',
       risk: 'The team waits until you answer.',
     });
-    // Conductor denies an approval with a deadline; the card says when, as the need does.
+    // Coppicer denies an approval with a deadline; the card says when, as the need does.
     expect(waitingWords({ ...waiting, count: 2, expiresAt: ago(-14) }, NOW)).toEqual({
       asked: 'Conductor last asked 3 minutes ago. It is answered in Conductor.',
       risk: 'Denied at 15:14 if unanswered.',
@@ -172,13 +172,13 @@ describe('the words of Conductor’s teams', () => {
     );
   });
 
-  it('says what holds every team, only while Conductor is live', () => {
-    expect(holdWords(conductor({ killed: true, onHold: true }))).toBe(
+  it('says what holds every team, only while Coppicer is live', () => {
+    expect(holdWords(coppicer({ killed: true, onHold: true }))).toBe(
       "Conductor's kill switch was used",
     );
-    expect(holdWords(conductor({ onHold: true }))).toBe('Everything is on hold in Conductor');
-    expect(holdWords(conductor())).toBeNull();
-    expect(holdWords(conductor({ onHold: true, live: false }))).toBeNull();
+    expect(holdWords(coppicer({ onHold: true }))).toBe('Everything is on hold in Conductor');
+    expect(holdWords(coppicer())).toBeNull();
+    expect(holdWords(coppicer({ onHold: true, live: false }))).toBeNull();
     expect(holdWords(null)).toBeNull();
   });
 
@@ -210,7 +210,7 @@ describe('the words of Conductor’s teams', () => {
       '2 teams, 1 under way',
     );
     expect(teamsSummary([swarm({ state: null })])).toBe('1 team');
-    // Running when Conductor was last read is not said to be under way.
+    // Running when Coppicer was last read is not said to be under way.
     expect(teamsSummary([swarm({ live: false })])).toBe('1 team');
   });
 
@@ -260,23 +260,23 @@ describe('the words of Conductor’s teams', () => {
     ]);
   });
 
-  it('shows the teams when there are some, or when Conductor is connected', () => {
-    expect(showsTeams({ swarms: [swarm()], conductor: null })).toBe(true);
-    expect(showsTeams({ swarms: [], conductor: conductor() })).toBe(true);
-    expect(showsTeams({ swarms: [], conductor: conductor({ state: 'not-running' }) })).toBe(false);
-    expect(showsTeams({ swarms: [], conductor: null })).toBe(false);
+  it('shows the teams when there are some, or when Coppicer is connected', () => {
+    expect(showsTeams({ swarms: [swarm()], coppicer: null })).toBe(true);
+    expect(showsTeams({ swarms: [], coppicer: coppicer() })).toBe(true);
+    expect(showsTeams({ swarms: [], coppicer: coppicer({ state: 'not-running' }) })).toBe(false);
+    expect(showsTeams({ swarms: [], coppicer: null })).toBe(false);
   });
 
   it('says what the page shows under its title: the sessions, the teams, or both', () => {
     const sessions =
       'Your Claude Code sessions on this machine: what they did, never what was said.';
     expect(agentsSubtitle(undefined)).toBe(sessions);
-    expect(agentsSubtitle({ enabled: true, swarms: [], conductor: null })).toBe(sessions);
-    expect(agentsSubtitle({ enabled: false, swarms: [], conductor: null })).toBe(sessions);
-    expect(agentsSubtitle({ enabled: true, swarms: [swarm()], conductor: null })).toBe(
+    expect(agentsSubtitle({ enabled: true, swarms: [], coppicer: null })).toBe(sessions);
+    expect(agentsSubtitle({ enabled: false, swarms: [], coppicer: null })).toBe(sessions);
+    expect(agentsSubtitle({ enabled: true, swarms: [swarm()], coppicer: null })).toBe(
       'Your Claude Code sessions on this machine and Conductor’s teams: what they did, never what was said.',
     );
-    expect(agentsSubtitle({ enabled: false, swarms: [], conductor: conductor() })).toBe(
+    expect(agentsSubtitle({ enabled: false, swarms: [], coppicer: coppicer() })).toBe(
       'Conductor’s teams: what they did, never what was said.',
     );
   });

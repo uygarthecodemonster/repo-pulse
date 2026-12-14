@@ -9,7 +9,7 @@ import { shortName } from './logic';
 import { Age } from '../ui/age';
 import { Lane, LaneCount } from './parts';
 
-/** Work that is running right now. Only this turns: a team Conductor holds does not. */
+/** Work that is running right now. Only this turns: a team Coppicer holds does not. */
 export const isLive = (item: MovingItem) =>
   item.kind === 'mission-running' || item.kind === 'ci-running' || item.kind === 'agent-working';
 

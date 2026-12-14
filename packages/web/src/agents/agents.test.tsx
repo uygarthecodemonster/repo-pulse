@@ -7,8 +7,8 @@ import { AgentsPage } from './agents';
 import {
   agents,
   ago,
-  CONDUCTOR,
-  conductor,
+  COPPICER,
+  coppicer,
   NOW,
   session,
   swarm,
@@ -326,9 +326,9 @@ describe('the Agents view', () => {
   });
 });
 
-describe('Conductor’s teams on the Agents view', () => {
+describe('Coppicer’s teams on the Agents view', () => {
   const teams = (changes: Parameters<typeof agents>[0] = {}) =>
-    agents({ swarms: [swarm()], conductor: conductor(), ...changes });
+    agents({ swarms: [swarm()], coppicer: coppicer(), ...changes });
 
   it('puts a team that waits with the agents that wait, and the teams before the work of the user’s own', async () => {
     server(teams());
@@ -358,13 +358,13 @@ describe('Conductor’s teams on the Agents view', () => {
       within(card)
         .getByRole('link', { name: 'Answer in Conductor for Payments retry' })
         .getAttribute('href'),
-    ).toBe(`${CONDUCTOR}/attention/i-1`);
+    ).toBe(`${COPPICER}/attention/i-1`);
     expect(
       within(card).getByRole('link', { name: 'Show team of Payments retry' }).getAttribute('href'),
     ).toBe('#mission-m-1');
   });
 
-  it('says when Conductor denies what a team asks if nobody answers', async () => {
+  it('says when Coppicer denies what a team asks if nobody answers', async () => {
     const one = swarm();
     if (one.waiting === null) throw new Error('the team does not wait');
     server(teams({ swarms: [{ ...one, waiting: { ...one.waiting, expiresAt: ago(-14) } }] }));
@@ -399,7 +399,7 @@ describe('Conductor’s teams on the Agents view', () => {
         evidence: 'Spend $10.00 of $10.00.',
         risk: 'The team does nothing more until you raise its budget or stop it in Conductor.',
         since: ago(11),
-        primary: { label: 'Open mission', method: 'link', target: `${CONDUCTOR}/missions/m-3` },
+        primary: { label: 'Open mission', method: 'link', target: `${COPPICER}/missions/m-3` },
         more: [],
       }),
       agents: [lead],
@@ -438,8 +438,8 @@ describe('Conductor’s teams on the Agents view', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['Review result', `${CONDUCTOR}/missions/m-2/result`],
-      ['Open mission', `${CONDUCTOR}/missions/m-2`],
+      ['Review result', `${COPPICER}/missions/m-2/result`],
+      ['Open mission', `${COPPICER}/missions/m-2`],
       ['Show team', '#mission-m-2'],
     ]);
     expect(within(review).getByRole('link', { name: 'Review result for Docs pass' })).toBeDefined();
@@ -451,7 +451,7 @@ describe('Conductor’s teams on the Agents view', () => {
         .getAllByRole('link')
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['Open mission', `${CONDUCTOR}/missions/m-3`],
+      ['Open mission', `${COPPICER}/missions/m-3`],
       ['Show team', '#mission-m-3'],
     ]);
     expect(
@@ -469,9 +469,9 @@ describe('Conductor’s teams on the Agents view', () => {
         'Conductor: today $4.20 of $25.00 (estimated) · Claude plan 62% of the window, resets at 16:00',
       ),
     ).toBeDefined();
-    // What Conductor says of itself is seen to on its front page.
+    // What Coppicer says of itself is seen to on its front page.
     const front = within(region_).getByRole('link', { name: 'Open Conductor' });
-    expect(front.getAttribute('href')).toBe(`${CONDUCTOR}/`);
+    expect(front.getAttribute('href')).toBe(`${COPPICER}/`);
     expect(front.getAttribute('target')).toBe('_blank');
     const team = within(region_).getByRole('article', { name: 'Payments retry' });
     expect(team.id).toBe('mission-m-1');
@@ -483,7 +483,7 @@ describe('Conductor’s teams on the Agents view', () => {
     expect(within(team).getByText('From Conductor, just now')).toBeDefined();
     expect(
       within(team).getByRole('link', { name: 'Open mission Payments retry' }).getAttribute('href'),
-    ).toBe(`${CONDUCTOR}/missions/m-1`);
+    ).toBe(`${COPPICER}/missions/m-1`);
     expect(
       within(within(team).getByRole('list', { name: 'Budgets' }))
         .getAllByRole('listitem')
@@ -509,7 +509,7 @@ describe('Conductor’s teams on the Agents view', () => {
     expect(within(worker).getByText('Waiting for you')).toBeDefined();
     expect(
       within(worker).getByRole('link', { name: 'Open agent worker' }).getAttribute('href'),
-    ).toBe(`${CONDUCTOR}/missions/m-1/agents/worker`);
+    ).toBe(`${COPPICER}/missions/m-1/agents/worker`);
   });
 
   it('says when everything is held, and marks the budget a team is held at', async () => {
@@ -527,16 +527,16 @@ describe('Conductor’s teams on the Agents view', () => {
       },
       agents: [teamAgent('lead', { link: null })],
     });
-    server(teams({ sessions: [], swarms: [held], conductor: conductor({ onHold: true }) }));
+    server(teams({ sessions: [], swarms: [held], coppicer: coppicer({ onHold: true }) }));
     renderPage(<AgentsPage />);
     const region_ = await region('Teams');
     expect(within(region_).getByText('Everything is on hold in Conductor')).toBeDefined();
-    // One way into Conductor for its line and its hold, where the hold is lifted.
+    // One way into Coppicer for its line and its hold, where the hold is lifted.
     expect(
       within(region_)
         .getAllByRole('link', { name: 'Open Conductor' })
         .map((link) => link.getAttribute('href')),
-    ).toEqual([`${CONDUCTOR}/`]);
+    ).toEqual([`${COPPICER}/`]);
     const team = within(region_).getByRole('article', { name: 'Payments retry' });
     expect(within(team).getByText('Paused')).toBeDefined();
     expect(within(team).getByText('Spend $10.00 of $10.00').className).toContain('text-warn-fg');
@@ -558,8 +558,8 @@ describe('Conductor’s teams on the Agents view', () => {
     server(
       teams({
         sessions: [],
-        // No Conductor is configured, so nothing links to it.
-        conductor: null,
+        // No Coppicer is configured, so nothing links to it.
+        coppicer: null,
         swarms: [
           swarm({
             live: false,
@@ -586,7 +586,7 @@ describe('Conductor’s teams on the Agents view', () => {
     expect(within(team).getByText('From hook events')).toBeDefined();
     expect(within(team).queryByRole('link', { name: /^Open mission/ })).toBeNull();
     expect(within(team).queryByRole('list', { name: 'Budgets' })).toBeNull();
-    // With no Conductor to link to, the session that waits has none either.
+    // With no Coppicer to link to, the session that waits has none either.
     expect(within(waiting).queryByRole('link', { name: /^Open mission/ })).toBeNull();
   });
 
@@ -601,7 +601,7 @@ describe('Conductor’s teams on the Agents view', () => {
     server(
       teams({
         sessions: [],
-        conductor: conductor({ state: 'not-running', live: false }),
+        coppicer: coppicer({ state: 'not-running', live: false }),
         swarms: [
           swarm({
             live: false,
@@ -617,7 +617,7 @@ describe('Conductor’s teams on the Agents view', () => {
                 name: 'helper',
                 state: 'waiting',
                 word: 'Waiting for you',
-                link: `${CONDUCTOR}/missions/m-1`,
+                link: `${COPPICER}/missions/m-1`,
                 linkTo: 'mission',
               }),
             ],
@@ -632,25 +632,25 @@ describe('Conductor’s teams on the Agents view', () => {
     }).parentElement;
     if (card === null) throw new Error('the card is missing');
     const mission = within(card).getByRole('link', { name: 'Open mission Payments retry' });
-    expect(mission.getAttribute('href')).toBe(`${CONDUCTOR}/missions/m-1`);
+    expect(mission.getAttribute('href')).toBe(`${COPPICER}/missions/m-1`);
     expect(mission.getAttribute('target')).toBe('_blank');
     // Its own way back in comes first, as for any session.
     const editor = within(card).getByRole('link', { name: 'Open in editor' });
     expect(editor.compareDocumentPosition(mission) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const teams_ = await region('Teams');
-    // While Conductor is not connected, it says nothing of itself, so there is no way to its front page.
+    // While Coppicer is not connected, it says nothing of itself, so there is no way to its front page.
     expect(within(teams_).queryByRole('link', { name: 'Open Conductor' })).toBeNull();
     const team = within(teams_).getByRole('article', { name: 'Payments retry' });
     const outline = within(team).getByRole('list', { name: 'Agents of Payments retry' });
     expect(within(outline).queryByRole('link', { name: /^Open agent/ })).toBeNull();
     const helper = within(outline).getByRole('link', { name: 'Open mission of helper' });
     expect(helper.textContent).toBe('Open mission');
-    expect(helper.getAttribute('href')).toBe(`${CONDUCTOR}/missions/m-1`);
+    expect(helper.getAttribute('href')).toBe(`${COPPICER}/missions/m-1`);
   });
 
-  it('says what Conductor says of itself, even with no team', async () => {
-    const none = agents({ sessions: [], swarms: [], conductor: conductor({ usage: [] }) });
+  it('says what Coppicer says of itself, even with no team', async () => {
+    const none = agents({ sessions: [], swarms: [], coppicer: coppicer({ usage: [] }) });
     none.weeks = none.weeks.map((week) => ({ ...week, hours: 0 }));
     server(none);
     renderPage(<AgentsPage />);
@@ -693,7 +693,7 @@ describe('Conductor’s teams on the Agents view', () => {
     ).toBeDefined();
   });
 
-  it('says under its title whether it shows the sessions, Conductor’s teams, or both', async () => {
+  it('says under its title whether it shows the sessions, Coppicer’s teams, or both', async () => {
     const subtitle = () =>
       screen.getByRole('heading', { level: 1, name: 'Agents' }).nextElementSibling?.textContent;
     server(agents());

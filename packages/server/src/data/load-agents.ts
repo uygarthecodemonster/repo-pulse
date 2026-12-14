@@ -2,30 +2,30 @@ import type { DatabaseSync } from 'node:sqlite';
 import { OPEN_MISSION_STATES, type Agents } from '@repo-pulse/shared';
 import { listAgentEvents } from '../claude/live-store.js';
 import { countUnrecognised, listSessions } from '../claude/session-store.js';
-import { listMarks, markedMissions } from '../conductor/marks.js';
-import { readConductorStatus, readStoredMeta } from '../conductor/status.js';
-import { findMissions, findTrees, listAttention } from '../conductor/store.js';
+import { listMarks, markedMissions } from '../coppicer/marks.js';
+import { readCoppicerStatus, readStoredMeta } from '../coppicer/status.js';
+import { findMissions, findTrees, listAttention } from '../coppicer/store.js';
 import { readConfigView } from '../config/view.js';
 import { listClones } from '../git/clone-store.js';
 import { listCommits } from '../github/commit-store.js';
 import { listRepos } from '../github/repo-store.js';
 import { knownRepos } from './agent-sessions.js';
-import { buildAgents, type AgentsConductorInput } from './agents.js';
-import { isLive, loadClaimingMissions } from './conductor.js';
+import { buildAgents, type AgentsCoppicerInput } from './agents.js';
+import { isLive, loadClaimingMissions } from './coppicer.js';
 import { WEEKS } from './stats.js';
 import { ENDED_SHOWN_MS, MARKED_SHOWN_DAYS } from './swarms.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * What Conductor said, for its teams: only the missions a team may be shown
+ * What Coppicer said, for its teams: only the missions a team may be shown
  * for, never the history of hundreds. Null while it is off. Until the
- * Conductor at the configured address was read, what the cache holds may be
+ * Coppicer at the configured address was read, what the cache holds may be
  * another's, so nothing of it is used.
  */
-function loadConductorTeams(db: DatabaseSync, now: Date): AgentsConductorInput | null {
+function loadCoppicerTeams(db: DatabaseSync, now: Date): AgentsCoppicerInput | null {
   const { url } = readConfigView(db).conductor;
-  const status = readConductorStatus(db, url);
+  const status = readCoppicerStatus(db, url);
   if (status.state === 'off') return null;
   const live = isLive(status, now);
   if (status.state === 'connecting') {
@@ -75,7 +75,7 @@ export function loadAgents(db: DatabaseSync, now: Date, timeZone: string, enable
     repos: knownRepos(listRepos(db), clones),
     marks: listMarks(db),
     claiming: loadClaimingMissions(db, now),
-    conductor: loadConductorTeams(db, now),
+    coppicer: loadCoppicerTeams(db, now),
     commits: listCommits(db, since),
     now,
     timeZone,

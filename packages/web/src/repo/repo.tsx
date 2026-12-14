@@ -98,7 +98,7 @@ function Header({ detail }: { detail: RepoDetail }) {
             </LinkButton>
           )}
           {detail.sendTeam !== null && (
-            // Opens Conductor's page for a new mission, filled in; the team is started there, or not.
+            // Opens Coppicer's page for a new mission, filled in; the team is started there, or not.
             <LinkButton
               href={detail.sendTeam}
               target="_blank"

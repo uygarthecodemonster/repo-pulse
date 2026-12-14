@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mission, seedConductor } from '../conductor/conductor.test-support.js';
+import { mission, seedCoppicer } from '../coppicer/coppicer.test-support.js';
 import { openDatabase } from '../db/open.js';
 import { listPauses, setPause } from '../db/project-pauses.js';
 import { saveClone } from '../git/clone-store.js';
@@ -15,7 +15,7 @@ function cache() {
   replaceRepos(db, [repo('rowan-vale/atlas-cli'), repo('tidewater/harbor-api')]);
   saveClone(db, clone({ path: 'C:\\code\\atlas-cli' }));
   saveClone(db, clone({ path: 'C:\\code\\Scratch', name: 'Scratch', repoId: null }));
-  seedConductor(db, {
+  seedCoppicer(db, {
     readAt: NOW.toISOString(),
     missions: [mission('m-1', daysAgo(1), { repo: 'fernhill-labs/notes-engine' })],
   });
@@ -121,7 +121,7 @@ describe('loadAside', () => {
   it('keeps a break when a team started before it works on, and ends it when the user starts one', () => {
     const db = cache();
     set(db, 'fernhill-labs/notes-engine');
-    seedConductor(db, {
+    seedCoppicer(db, {
       readAt: NOW.toISOString(),
       missions: [
         mission('m-1', daysAgo(1), {
@@ -132,7 +132,7 @@ describe('loadAside', () => {
       ],
     });
     expect(loadAside(db, NOW, 'UTC')).toHaveLength(1);
-    seedConductor(db, {
+    seedCoppicer(db, {
       readAt: NOW.toISOString(),
       missions: [
         mission('m-2', daysAgo(1), { repo: 'fernhill-labs/notes-engine', startedAt: daysAgo(1) }),

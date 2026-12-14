@@ -1,4 +1,4 @@
-import type { AgentsConductor, Swarm, SwarmAgent } from '@repo-pulse/shared';
+import type { AgentsCoppicer, Swarm, SwarmAgent } from '@repo-pulse/shared';
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router';
 import { cn } from '../lib/cn';
@@ -11,7 +11,7 @@ import {
   AGENT_GLYPH,
   AGENT_LINK_WORDS,
   budgetRows,
-  conductorLine,
+  coppicerLine,
   doneWords,
   elapsedWords,
   freshness,
@@ -22,8 +22,8 @@ import {
   teamState,
 } from './team-logic';
 
-/** A link into Conductor, which opens beside repo-pulse: acting on a team happens there. */
-function ConductorLink({
+/** A link into Coppicer, which opens beside repo-pulse: acting on a team happens there. */
+function CoppicerLink({
   href,
   label,
   children,
@@ -68,9 +68,9 @@ function AgentRow({ agent, now }: { agent: SwarmAgent; now: Date }) {
       {agent.spendUsd !== null && <span className="text-muted">{money(agent.spendUsd)}</span>}
       {agent.link !== null && (
         <span className="ml-auto">
-          <ConductorLink href={agent.link} label={AGENT_LINK_WORDS[agent.linkTo].name(agent.name)}>
+          <CoppicerLink href={agent.link} label={AGENT_LINK_WORDS[agent.linkTo].name(agent.name)}>
             {AGENT_LINK_WORDS[agent.linkTo].word}
-          </ConductorLink>
+          </CoppicerLink>
         </span>
       )}
     </div>
@@ -150,9 +150,9 @@ function SwarmCard({ swarm, held, now }: { swarm: Swarm; held: boolean; now: Dat
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted">{freshness(swarm, now)}</span>
           {swarm.link !== null && (
-            <ConductorLink href={swarm.link} label={`Open mission ${swarm.name}`}>
+            <CoppicerLink href={swarm.link} label={`Open mission ${swarm.name}`}>
               Open mission
-            </ConductorLink>
+            </CoppicerLink>
           )}
         </span>
       </header>
@@ -198,19 +198,19 @@ function SwarmCard({ swarm, held, now }: { swarm: Swarm; held: boolean; now: Dat
 
 export interface TeamsProps {
   swarms: readonly Swarm[];
-  conductor: AgentsConductor | null;
+  coppicer: AgentsCoppicer | null;
   now: Date;
 }
 
 /**
- * Conductor's teams of late, each as a tree of its agents, with what
- * Conductor says of itself above them. Nothing here acts on a team: every
- * link leads into Conductor.
+ * Coppicer's teams of late, each as a tree of its agents, with what
+ * Coppicer says of itself above them. Nothing here acts on a team: every
+ * link leads into Coppicer.
  */
-export function Teams({ swarms, conductor, now }: TeamsProps) {
+export function Teams({ swarms, coppicer, now }: TeamsProps) {
   const { hash } = useLocation();
-  const hold = holdWords(conductor);
-  const line = conductor?.state === 'connected' ? conductorLine(conductor, now) : null;
+  const hold = holdWords(coppicer);
+  const line = coppicer?.state === 'connected' ? coppicerLine(coppicer, now) : null;
   // A link to a team ("Show team" in Moving) brings it into view once it is drawn.
   useEffect(() => {
     if (!hash.startsWith('#mission-')) return;
@@ -224,16 +224,16 @@ export function Teams({ swarms, conductor, now }: TeamsProps) {
         </h2>
         <p className="text-sm text-muted">{teamsSummary(swarms)}</p>
       </header>
-      {conductor !== null && (line !== null || hold !== null) && (
-        // What is Conductor's own, over all its teams, is seen to on its front page.
+      {coppicer !== null && (line !== null || hold !== null) && (
+        // What is Coppicer's own, over all its teams, is seen to on its front page.
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
           <div className="grid min-w-0 flex-1 gap-1">
             {line !== null && <p className="text-sm text-muted">{line}</p>}
             {hold !== null && <p className="text-sm font-medium">{hold}</p>}
           </div>
-          <ConductorLink href={conductor.link} label="Open Conductor">
+          <CoppicerLink href={coppicer.link} label="Open Conductor">
             Open Conductor
-          </ConductorLink>
+          </CoppicerLink>
         </div>
       )}
       {swarms.length > 0 && (

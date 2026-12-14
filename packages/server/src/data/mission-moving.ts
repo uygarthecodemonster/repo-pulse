@@ -2,20 +2,20 @@ import { OPEN_MISSION_STATES, type Mission, type MovingItem } from '@repo-pulse/
 import { duration, money } from './mission-words.js';
 
 /*
- * Conductor's teams in flight, as moving work: one at work, or one that
- * Conductor holds. Only shown while what Conductor said is live: a team
+ * Coppicer's teams in flight, as moving work: one at work, or one that
+ * Coppicer holds. Only shown while what Coppicer said is live: a team
  * that was running ten minutes ago may have stopped since. Every name here
- * is Conductor's, cleaned on the way in.
+ * is Coppicer's, cleaned on the way in.
  */
 
 export interface MissionMovingInput {
-  /** The missions that may still be under way, as last read: none that Conductor no longer lists. */
+  /** The missions that may still be under way, as last read: none that Coppicer no longer lists. */
   missions: readonly Mission[];
   /** The missions that already need the user: nothing is shown in two states at once. */
   needed: ReadonlySet<string>;
-  /** Whether everything is on hold in Conductor. */
+  /** Whether everything is on hold in Coppicer. */
   onHold: boolean;
-  /** Whether Conductor's kill switch was used. */
+  /** Whether Coppicer's kill switch was used. */
   killed: boolean;
   now: Date;
 }
@@ -24,7 +24,7 @@ export interface MissionMovingInput {
 export const teamPage = (id: string) => `/agents#mission-${id}`;
 
 /**
- * The missions at work and the ones Conductor holds, unsorted. A running
+ * The missions at work and the ones Coppicer holds, unsorted. A running
  * mission that has stalled is not at work; it needs the user instead.
  */
 export function buildMissionMoving({

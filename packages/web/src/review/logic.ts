@@ -73,7 +73,7 @@ const LABEL: Record<Measure, string> = {
 };
 
 /**
- * The measures a week is compared by. Missions only when Conductor finished
+ * The measures a week is compared by. Missions only when Coppicer finished
  * one in any of the five weeks: without it, their chart would always be empty.
  */
 export function weekMeasures({

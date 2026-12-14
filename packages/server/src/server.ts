@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import type { Config, EffectiveConfig, LiveEvent } from '@repo-pulse/shared';
-import { conductorSyncStatus, readConductorStatus } from './conductor/status.js';
+import { coppicerSyncStatus, readCoppicerStatus } from './coppicer/status.js';
 import { listSettings } from './config/settings.js';
 import { configView, writeConfigView } from './config/view.js';
 import { systemTimeZone } from './data/calendar.js';
@@ -13,9 +13,9 @@ import {
   demoConfigView,
   demoSettings,
   standInPort,
-  startDemoConductor,
-  type DemoConductor,
-} from './demo/conductor.js';
+  startDemoCoppicer,
+  type DemoCoppicer,
+} from './demo/coppicer.js';
 import { seedDemo } from './demo/seed.js';
 import { databaseFile, openDatabase } from './db/open.js';
 import { LAST_SYNC_KEY, readSyncState, writeSyncState } from './db/sync-state.js';
@@ -42,8 +42,8 @@ export interface ServerOptions {
   port?: number;
   /** Where the GitHub token comes from. By default the GitHub CLI, then `GITHUB_TOKEN`. */
   session?: GitHubSession;
-  /** How Conductor's token is found and Conductor is asked, for tests. By default the environment, the credential store and `fetch`. */
-  conductor?: SyncTaskOptions['conductor'];
+  /** How Coppicer's token is found and Coppicer is asked, for tests. By default the environment, the credential store and `fetch`. */
+  coppicer?: SyncTaskOptions['coppicer'];
   /** Told about errors a route did not handle. */
   onError?: (error: unknown) => void;
   /** The folder that holds the built page. By default the web package's build output. */
@@ -62,16 +62,16 @@ export interface Server extends RunningServer {
 /**
  * The demo has nothing to fetch from GitHub. Its one task keeps "last
  * synced" fresh, as a quiet sync would, keeps the demo's working agent at
- * work, and reads its stand-in Conductor as the Conductor task would.
+ * work, and reads its stand-in Coppicer as the Coppicer task would.
  */
-const demoTask = (db: DatabaseSync, conductor: DemoConductor): SyncTask => ({
+const demoTask = (db: DatabaseSync, coppicer: DemoCoppicer): SyncTask => ({
   name: 'demo',
   intervalMs: 30_000,
   github: true,
   run: () => {
     const now = new Date();
     keepDemoAgentWorking(db, now);
-    return conductor.sync(now);
+    return coppicer.sync(now);
   },
 });
 
@@ -99,17 +99,17 @@ export async function startServer({
   ),
   onError,
   webDir = builtPage(),
-  conductor,
+  coppicer,
 }: ServerOptions): Promise<Server> {
   const inMemory = demo || dataDir === ':memory:';
   if (!inMemory) mkdirSync(dataDir, { recursive: true });
   const db = openDatabase(inMemory ? ':memory:' : databaseFile(dataDir));
-  // The demo never reads the user's own Conductor: it has a stand-in of its own, beside it.
-  let standIn: DemoConductor | null = null;
+  // The demo never reads the user's own Coppicer: it has a stand-in of its own, beside it.
+  let standIn: DemoCoppicer | null = null;
   if (demo) {
     const startedAt = new Date();
     try {
-      standIn = await startDemoConductor({ db, port: standInPort(port), startedAt });
+      standIn = await startDemoCoppicer({ db, port: standInPort(port), startedAt });
       seedDemo(db, startedAt, systemTimeZone(), standIn.url);
     } catch (error) {
       await standIn?.close();
@@ -126,14 +126,14 @@ export async function startServer({
   const scheduler = new Scheduler({
     tasks: standIn
       ? [demoTask(db, standIn)]
-      : createSyncTasks({ db, config, session, ...(conductor && { conductor }) }),
+      : createSyncTasks({ db, config, session, ...(coppicer && { coppicer }) }),
     bus,
     budgets: () => session.budgets(),
     onSynced: (at) => {
       writeSyncState(db, LAST_SYNC_KEY, at.toISOString(), at);
     },
     lastSyncAt: typeof lastSyncAt === 'string' ? new Date(lastSyncAt) : null,
-    conductor: () => conductorSyncStatus(db, view.conductor.url),
+    coppicer: () => coppicerSyncStatus(db, view.conductor.url),
   });
   const live = {
     bus,
@@ -153,9 +153,9 @@ export async function startServer({
         agents: config.claude.enabled,
         // What the hook spoke of is in the transcript a moment later: read it now, not at the next round.
         onAgentEvent: () => void scheduler.runSoon('agents'),
-        conductorHome: view.conductor.home,
+        coppicerHome: view.conductor.home,
         settings: () => ({
-          // The demo lists the Conductor and neglect it uses, not the user's it ignores.
+          // The demo lists the Coppicer and neglect it uses, not the user's it ignores.
           settings:
             standIn === null
               ? listSettings(config, loadedFrom?.sources)
@@ -165,8 +165,8 @@ export async function startServer({
           token: demo ? 'demo' : (session.source() ?? 'none'),
           // How it stands, never the bot's token or the chat. The demo sends nothing.
           telegram: readTelegramStatus(db, !demo && config.telegram.enabled),
-          // As the sync task left it, so a request never asks Conductor or the credential store.
-          conductor: readConductorStatus(db, view.conductor.url),
+          // As the sync task left it, so a request never asks Coppicer or the credential store.
+          coppicer: readCoppicerStatus(db, view.conductor.url),
           // Where the server looks for a secret, which is not always the browser's system.
           store: storeOf(process.platform),
           dataDir: inMemory ? null : dataDir,

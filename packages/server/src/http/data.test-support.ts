@@ -17,7 +17,7 @@ export const UNPUSHED = 'unpushed:C:\\code\\atlas-cli';
  * An application over a small cache: one pull request with conflicts in
  * `tidewater/harbor-web`, and unpushed work in a clone of `rowan-vale/atlas-cli`.
  */
-export function appWithData({ conductorHome }: Pick<AppOptions, 'conductorHome'> = {}): {
+export function appWithData({ coppicerHome }: Pick<AppOptions, 'coppicerHome'> = {}): {
   db: DatabaseSync;
   live: ReturnType<typeof quietLive>;
   get: (path: string) => Promise<Response>;
@@ -37,7 +37,7 @@ export function appWithData({ conductorHome }: Pick<AppOptions, 'conductorHome'>
     live,
     now: () => NOW,
     timeZone: 'UTC',
-    ...(conductorHome !== undefined && { conductorHome }),
+    ...(coppicerHome !== undefined && { coppicerHome }),
   });
   return {
     db,

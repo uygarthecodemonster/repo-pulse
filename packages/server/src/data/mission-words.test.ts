@@ -13,7 +13,7 @@ import {
 
 const MINUTE = 60_000;
 
-describe('the words for what Conductor says', () => {
+describe('the words for what Coppicer says', () => {
   it('gives a time of day on the clock of the zone it is told, never the machine’s', () => {
     expect(clockTime('2026-03-09T13:44:30.000Z', 'UTC')).toBe('13:44');
     expect(clockTime('2026-03-09T13:44:30.000Z', 'Europe/Amsterdam')).toBe('14:44');

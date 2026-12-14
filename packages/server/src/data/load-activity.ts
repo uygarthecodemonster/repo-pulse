@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { listAgentEvents } from '../claude/live-store.js';
 import { listSessionFolders } from '../claude/session-store.js';
-import { listMarks } from '../conductor/marks.js';
-import { listMissionTimes } from '../conductor/store.js';
+import { listMarks } from '../coppicer/marks.js';
+import { listMissionTimes } from '../coppicer/store.js';
 import { listClones } from '../git/clone-store.js';
 import { latestCommits } from '../github/commit-store.js';
 import { listRepos } from '../github/repo-store.js';
@@ -18,7 +18,7 @@ import { lastActivity, type ActivityOptions, type LastActivity } from './last-ac
 /**
  * What the user last did in each project, from all the cache keeps: a
  * year of commits and sessions, the week of hook events, the missions
- * the cache still keeps (ended ones for 400 days, ones Conductor stopped
+ * the cache still keeps (ended ones for 400 days, ones Coppicer stopped
  * listing for 30), and the pull requests. Only the latest commit of each
  * repository and the folder each session was last in are read, not the
  * commits and sessions themselves.

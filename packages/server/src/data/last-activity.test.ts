@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
-import { mission, seedConductor } from '../conductor/conductor.test-support.js';
-import { takeMarks, type SessionMark } from '../conductor/marks.js';
+import { mission, seedCoppicer } from '../coppicer/coppicer.test-support.js';
+import { takeMarks, type SessionMark } from '../coppicer/marks.js';
 import { openDatabase } from '../db/open.js';
 import { saveClone } from '../git/clone-store.js';
 import { saveCommits } from '../github/commit-store.js';
@@ -242,7 +242,7 @@ describe('lastActivity', () => {
     );
   });
 
-  it("places Conductor's sessions by their marks, in a worktree that is no clone", () => {
+  it("places Coppicer's sessions by their marks, in a worktree that is no clone", () => {
     const activity = lastActivity(
       input({
         repos: [
@@ -520,7 +520,7 @@ describe('loadLastActivity', () => {
         lastAt: daysAgo(300),
       },
     });
-    // A session that a hook spoke of and no transcript yet, marked as one of Conductor's agents.
+    // A session that a hook spoke of and no transcript yet, marked as one of Coppicer's agents.
     const at = new Date(daysAgo(4));
     const cwd = '/home/.conductor/worktrees/harbor-api/m-1/lead';
     saveAgentEvent(db, { event: 'active', session: 's-lead', cwd }, at);
@@ -530,7 +530,7 @@ describe('loadLastActivity', () => {
         event: 'active',
         session: 's-lead',
         cwd: null,
-        conductor: {
+        coppicer: {
           contract: 1,
           mission: 'm-1',
           agent: 'lead',
@@ -558,7 +558,7 @@ describe('loadLastActivity', () => {
 
   it('reads what the user did in each project from the cache, and never a push', () => {
     const db = cache();
-    seedConductor(db, {
+    seedCoppicer(db, {
       readAt: NOW.toISOString(),
       missions: [
         mission('m-2', daysAgo(10), {

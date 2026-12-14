@@ -122,7 +122,7 @@ describe('Scheduler', () => {
         { resource: 'graphql', limit: 5000, remaining: 4900, resetAt: '2026-03-09T11:00:00.000Z' },
       ],
       tasks: [{ name: 'needs', lastOkAt: START.toISOString(), ok: true }],
-      conductor: null,
+      coppicer: null,
     });
   });
 
@@ -274,8 +274,8 @@ describe('Scheduler', () => {
     expect(runs).toBe(1);
   });
 
-  it('carries how Conductor was read, as its provider says at the moment it is asked', async () => {
-    let conductor: SyncStatus['conductor'] = {
+  it('carries how Coppicer was read, as its provider says at the moment it is asked', async () => {
+    let coppicer: SyncStatus['coppicer'] = {
       state: 'connecting',
       readAt: null,
       theirContract: null,
@@ -287,29 +287,29 @@ describe('Scheduler', () => {
       tasks: [],
       bus,
       now: () => START,
-      conductor: () => conductor,
+      coppicer: () => coppicer,
     });
-    expect(scheduler.status().conductor).toEqual(conductor);
+    expect(scheduler.status().coppicer).toEqual(coppicer);
     await scheduler.tick();
-    conductor = { state: 'connected', readAt: START.toISOString(), theirContract: null };
+    coppicer = { state: 'connected', readAt: START.toISOString(), theirContract: null };
     await scheduler.tick();
     const published = events.flatMap((event) =>
-      event.type === 'status' ? [event.status.conductor?.state] : [],
+      event.type === 'status' ? [event.status.coppicer?.state] : [],
     );
     expect(published).toEqual(['connecting', 'connected']);
   });
 
-  it('says nothing of Conductor without a provider, or when its provider fails', () => {
+  it('says nothing of Coppicer without a provider, or when its provider fails', () => {
     const { scheduler } = setup([]);
-    expect(scheduler.status().conductor).toBeNull();
+    expect(scheduler.status().coppicer).toBeNull();
     const failing = new Scheduler({
       tasks: [],
       bus: new Bus<LiveEvent>(),
-      conductor: () => {
+      coppicer: () => {
         throw new Error('the cache is closed');
       },
     });
-    expect(failing.status().conductor).toBeNull();
+    expect(failing.status().coppicer).toBeNull();
   });
 
   it('starts ticking by itself, and stops', async () => {

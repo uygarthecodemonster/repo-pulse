@@ -30,7 +30,7 @@ export function configView({
 }
 
 /**
- * The view when the server has left none: Conductor off, no folder of its
+ * The view when the server has left none: Coppicer off, no folder of its
  * own known, and neglect as it is by default. The demo starts from this too,
  * since it never uses the user's own settings for these.
  */

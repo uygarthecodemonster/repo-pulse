@@ -1,6 +1,6 @@
 import type { SyncStatus } from '@repo-pulse/shared';
 import { RefreshCw } from 'lucide-react';
-import { CONDUCTOR_WORDS, conductorMeaning } from '../lib/conductor';
+import { COPPICER_WORDS, coppicerMeaning } from '../lib/coppicer';
 import { useLink, type Link } from '../lib/live';
 import { useNow } from '../lib/now';
 import { useNeedActions, useStatus } from '../lib/queries';
@@ -23,30 +23,30 @@ export interface Freshness {
   text: string;
   /** More, one hover away: what is wrong and what to do, then the budget. */
   detail: string[];
-  /** A muted note beside the text while Conductor cannot be read, or null. Never a warning. */
-  conductor: string | null;
+  /** A muted note beside the text while Coppicer cannot be read, or null. Never a warning. */
+  coppicer: string | null;
 }
 
 /**
- * What the header says of Conductor: a muted note while something is in
- * the way, and its age one hover away. Conductor not running is a normal
+ * What the header says of Coppicer: a muted note while something is in
+ * the way, and its age one hover away. Coppicer not running is a normal
  * state, so it never turns the mark into a warning; the settings page
  * says the rest.
  */
-export function describeConductor(
-  conductor: SyncStatus['conductor'],
+export function describeCoppicer(
+  coppicer: SyncStatus['coppicer'],
   now: Date,
 ): { note: string | null; detail: string[] } {
-  if (conductor === null || conductor.state === 'off') return { note: null, detail: [] };
-  const { state, readAt } = conductor;
+  if (coppicer === null || coppicer.state === 'off') return { note: null, detail: [] };
+  const { state, readAt } = coppicer;
   if (state === 'connected') {
     return { note: null, detail: readAt === null ? [] : [`Conductor read ${since(readAt, now)}.`] };
   }
   if (state === 'connecting') return { note: null, detail: ['Connecting to Conductor.'] };
   return {
-    note: CONDUCTOR_WORDS[state].header,
+    note: COPPICER_WORDS[state].header,
     detail: [
-      conductorMeaning(conductor),
+      coppicerMeaning(coppicer),
       readAt === null
         ? 'Nothing has been read from Conductor yet.'
         : `Last read from Conductor ${since(readAt, now)}.`,
@@ -66,11 +66,11 @@ export function describeFreshness(
       glyph: 'none',
       text: 'repo-pulse is not answering',
       detail: ['The page shows what it last loaded.', 'Start it again with "repo-pulse start".'],
-      conductor: null,
+      coppicer: null,
     };
   }
   if (status === undefined)
-    return { glyph: 'none', text: 'Connecting', detail: [], conductor: null };
+    return { glyph: 'none', text: 'Connecting', detail: [], coppicer: null };
 
   const from =
     status.lastSyncAt === null ? 'No data yet' : `Data from ${since(status.lastSyncAt, now)}`;
@@ -85,28 +85,28 @@ export function describeFreshness(
     .map((task) => `The ${task.name} sync failed last time, so that part may be out of date.`);
   const problem = status.problem === null ? [] : [status.problem];
   const synced = status.lastSyncAt === null ? [] : [`Last synced ${exact(status.lastSyncAt)}.`];
-  const { note: conductor, detail: aboutConductor } = describeConductor(status.conductor, now);
-  const detail = [...problem, ...retry, ...stale, ...synced, ...aboutConductor, ...budgets];
+  const { note: coppicer, detail: aboutCoppicer } = describeCoppicer(status.coppicer, now);
+  const detail = [...problem, ...retry, ...stale, ...synced, ...aboutCoppicer, ...budgets];
 
   switch (status.state) {
     case 'offline':
-      return { glyph: 'warn', text: `Offline. ${from}`, detail, conductor };
+      return { glyph: 'warn', text: `Offline. ${from}`, detail, coppicer };
     case 'rate-limited':
-      return { glyph: 'warn', text: `GitHub limit reached. ${from}`, detail, conductor };
+      return { glyph: 'warn', text: `GitHub limit reached. ${from}`, detail, coppicer };
     case 'signed-out':
-      return { glyph: 'warn', text: 'Not signed in to GitHub', detail, conductor };
+      return { glyph: 'warn', text: 'Not signed in to GitHub', detail, coppicer };
     case 'syncing':
-      return { glyph: 'run', text: 'Syncing', detail, conductor };
+      return { glyph: 'run', text: 'Syncing', detail, coppicer };
     case 'starting':
-      return { glyph: 'run', text: 'Starting', detail, conductor };
+      return { glyph: 'run', text: 'Starting', detail, coppicer };
     case 'idle':
       return status.lastSyncAt === null
-        ? { glyph: 'none', text: 'Not synced yet', detail, conductor }
+        ? { glyph: 'none', text: 'Not synced yet', detail, coppicer }
         : {
             glyph: stale.length > 0 ? 'warn' : 'ok',
             text: `Synced ${since(status.lastSyncAt, now)}`,
             detail,
-            conductor,
+            coppicer,
           };
   }
 }
@@ -117,7 +117,7 @@ export function FreshnessMark() {
   const link = useLink();
   const now = useNow(5000);
   const { syncNow } = useNeedActions();
-  const { glyph, text, detail, conductor } = describeFreshness(status, link, now);
+  const { glyph, text, detail, coppicer } = describeFreshness(status, link, now);
   const busy = status?.state === 'syncing' || status?.state === 'starting';
 
   return (
@@ -147,10 +147,10 @@ export function FreshnessMark() {
           </span>
           {/* Muted and inline, from the status the header already has, so nothing moves when it loads.
               In a tight header it gives way long before the sync time does. */}
-          {conductor !== null && (
+          {coppicer !== null && (
             <span className="shrink-100 truncate max-sm:hidden">
               <span aria-hidden="true">· </span>
-              {conductor}
+              {coppicer}
             </span>
           )}
         </span>

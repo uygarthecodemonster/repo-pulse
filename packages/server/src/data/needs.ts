@@ -41,12 +41,12 @@ export interface NeedsInput {
   runs: readonly CiRun[];
   /** The sessions of coding agents, when there are any. Only the ones waiting for the user matter here. */
   agents?: readonly AgentSession[];
-  /** The page in Conductor of each mission a session is marked for, by its id, when there is a Conductor to link to. */
+  /** The page in Coppicer of each mission a session is marked for, by its id, when there is a Coppicer to link to. */
   missionLinks?: ReadonlyMap<string, string>;
   /** What preflight found in uncommitted work, clone by clone. Only the secrets matter here. */
   findings?: readonly CloneFindings[];
-  /** What Conductor said, when it is on and live. Only what it waits for matters here. */
-  conductor?: Omit<MissionNeedsInput, 'now'> | null;
+  /** What Coppicer said, when it is on and live. Only what it waits for matters here. */
+  coppicer?: Omit<MissionNeedsInput, 'now'> | null;
   /** What says whether a project has gone quiet, when that is looked for. */
   quiet?: QuietInput | null;
   now: Date;
@@ -94,8 +94,8 @@ export function buildNeeds(input: NeedsInput): NeedItem[] {
   const needs = [
     ...(input.findings ?? []).flatMap(secretNeeds),
     ...(input.agents ?? []).flatMap((agent) => agentNeeds(agent, input.missionLinks)),
-    ...(input.conductor
-      ? buildMissionNeeds({ ...input.conductor, repos: input.repos, now: input.now })
+    ...(input.coppicer
+      ? buildMissionNeeds({ ...input.coppicer, repos: input.repos, now: input.now })
       : []),
     ...input.pullRequests.flatMap((pr) => pullRequestNeeds(pr, input)),
     ...input.issues.flatMap((issue) => issueNeeds(issue, input)),
@@ -159,10 +159,10 @@ function secretNeeds(found: CloneFindings): NeedItem[] {
 }
 
 /**
- * The page in Conductor of the mission a session works for, or null for
- * the user's own sessions and when there is no Conductor to link to. A
+ * The page in Coppicer of the mission a session works for, or null for
+ * the user's own sessions and when there is no Coppicer to link to. A
  * team's session is shown with the user's own while its team does not
- * speak for it, and still leads into Conductor this way.
+ * speak for it, and still leads into Coppicer this way.
  */
 export function missionLinkOf(
   agent: Pick<AgentSession, 'mission'>,

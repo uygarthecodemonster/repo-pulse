@@ -56,14 +56,14 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
     sources['claude.dir'] = 'environment';
   }
 
-  // Conductor keeps its home where this variable says, so repo-pulse looks there too.
-  const conductorHome = environment.env['CONDUCTOR_HOME'];
+  // Coppicer keeps its home where this variable says, so repo-pulse looks there too.
+  const coppicerHome = environment.env['CONDUCTOR_HOME'];
   if (
     sources['conductor.home'] === 'default' &&
-    conductorHome !== undefined &&
-    conductorHome !== ''
+    coppicerHome !== undefined &&
+    coppicerHome !== ''
   ) {
-    config.conductor.home = conductorHome;
+    config.conductor.home = coppicerHome;
     sources['conductor.home'] = 'environment';
   }
 
@@ -82,7 +82,7 @@ export function loadConfig(environment: ConfigEnvironment = systemEnvironment())
     config.preflight.path = absolute(config.preflight.path, 'preflight.path', file, environment);
   }
   config.neglect.projects = neglectProjects(config.neglect.projects, file, environment);
-  checkConductorHome(config.conductor.home, config.scan.roots, file, environment);
+  checkCoppicerHome(config.conductor.home, config.scan.roots, file, environment);
   return { config, sources, file: { path: file, found: text !== null } };
 }
 
@@ -193,11 +193,11 @@ function neglectProjects(
 }
 
 /**
- * The scanner never looks inside Conductor's home, so a scan root there would
+ * The scanner never looks inside Coppicer's home, so a scan root there would
  * quietly find nothing, and the clones under it would drop off the page.
  * That is a mistake in where one of the two points, so it is said at once.
  */
-function checkConductorHome(
+function checkCoppicerHome(
   home: string,
   roots: readonly string[],
   file: string,

@@ -20,8 +20,8 @@ export interface DoneInput {
   events: readonly FeedEvent[];
   cleared: readonly ClearedNeed[];
   /**
-   * Conductor's missions that completed in or around the week. They are
-   * history, so they count whether Conductor is live or not.
+   * Coppicer's missions that completed in or around the week. They are
+   * history, so they count whether Coppicer is live or not.
    */
   missions?: readonly Mission[];
   now: Date;

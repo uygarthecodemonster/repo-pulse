@@ -2,7 +2,7 @@ import type { Budget, IsoDateTime, MissionBudgets } from '@repo-pulse/shared';
 import { addDays, localDay } from './calendar.js';
 
 /*
- * How Conductor's numbers, times and codes are put in words. Each formatter
+ * How Coppicer's numbers, times and codes are put in words. Each formatter
  * names its locale, and each time its zone, so the words are the same on
  * every machine whatever its language: the zone is the user's, passed in.
  */
@@ -112,7 +112,7 @@ export function reachedBudgets(budgets: MissionBudgets): string[] {
   });
 }
 
-/** Why a mission failed, from the fixed code Conductor gives. A code this version does not know is shown as it is. */
+/** Why a mission failed, from the fixed code Coppicer gives. A code this version does not know is shown as it is. */
 export function reasonWords(code: string): string {
   switch (code) {
     case 'lead_failed':

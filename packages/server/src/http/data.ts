@@ -9,14 +9,14 @@ import {
 } from '@repo-pulse/shared';
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
-import { needRef, REF_PATTERN } from '../conductor/send-a-team.js';
+import { needRef, REF_PATTERN } from '../coppicer/send-a-team.js';
 import { systemTimeZone } from '../data/calendar.js';
 import { loadNeeds, loadNeedsList, loadOverview } from '../data/overview.js';
 import { clearItemState, setItemState } from '../db/item-state.js';
 import { addActivityRoutes } from './activity-routes.js';
 import { addAgentRoutes } from './agent-routes.js';
 import { addAsideRoutes } from './aside-routes.js';
-import { addConductorRoutes } from './conductor-routes.js';
+import { addCoppicerRoutes } from './coppicer-routes.js';
 import { addRepoRoutes } from './repo-routes.js';
 import { addStatsRoutes } from './stats-routes.js';
 
@@ -30,8 +30,8 @@ export interface DataSource {
   agents?: boolean;
   /** Told when a hook in an agent said something. */
   onAgentEvent?: () => void;
-  /** Conductor's home, whose worktrees say which team a session works for. */
-  conductorHome?: string;
+  /** Coppicer's home, whose worktrees say which team a session works for. */
+  coppicerHome?: string;
 }
 
 /** The cache and the clock, as every group of routes gets them. */
@@ -50,18 +50,18 @@ export function addDataRoutes(
     timeZone = systemTimeZone(),
     agents = true,
     onAgentEvent,
-    conductorHome = '',
+    coppicerHome = '',
   }: DataSource,
 ): void {
   const source = { db, now, timeZone };
   addRepoRoutes(app, source);
   addActivityRoutes(app, source);
   addStatsRoutes(app, source);
-  addConductorRoutes(app, source);
+  addCoppicerRoutes(app, source);
   addAsideRoutes(app, source, changed);
   addAgentRoutes(app, source, {
     enabled: agents,
-    conductorHome,
+    coppicerHome,
     onEvent: () => {
       // A session that waits is something that needs the user.
       changed?.(['agents', 'needs']);

@@ -13,7 +13,7 @@ import { cloneRepoId } from './needs.js';
  * Projects the user set aside. A break holds to the end of its last day on
  * the user's calendar, and, when they asked for that, only until they work
  * on the project again. What counts as their work is their own only, with
- * a team of Conductor's counted by when it was started, a pull request by
+ * a team of Coppicer's counted by when it was started, a pull request by
  * when it was opened and a commit only when they committed it: once the
  * break has begun, what a team already at work does, a reviewer's comment,
  * or someone merging their pull request, is not the user's doing.

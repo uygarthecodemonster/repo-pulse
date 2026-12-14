@@ -11,8 +11,8 @@ export interface ReviewWeek {
   /** Hours in which coding agents were active. */
   agentHours: number;
   /**
-   * Conductor's missions whose result was merged or is ready to review, on
-   * the day the result came: a week of only Conductor's work is no empty week.
+   * Coppicer's missions whose result was merged or is ready to review, on
+   * the day the result came: a week of only Coppicer's work is no empty week.
    */
   missions: number;
 }
@@ -24,7 +24,7 @@ export interface ReviewProject {
   commits: number;
   agentHours: number;
   merged: number;
-  /** Conductor's missions for the project that finished with a result to keep. */
+  /** Coppicer's missions for the project that finished with a result to keep. */
   missions: number;
 }
 
@@ -54,7 +54,7 @@ export interface WeeklyReview {
   merged: DoneItem[];
   /** Reviews given, problems cleared, releases and closed issues, newest first. */
   cleared: DoneItem[];
-  /** Conductor's missions that finished with a result to keep, newest first. */
+  /** Coppicer's missions that finished with a result to keep, newest first. */
   missions: DoneItem[];
   /** What has sat without moving, as it stands now. */
   stale: NeedItem[];

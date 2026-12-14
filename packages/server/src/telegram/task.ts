@@ -51,7 +51,7 @@ export function readTelegramStatus(db: DatabaseSync, enabled: boolean): Telegram
 export function alertKinds(config: Config['telegram']): NeedKind[] {
   return [
     ...(config.alertSecrets ? (['secret'] as const) : []),
-    // Conductor's approvals and questions wait as an agent does, and some expire.
+    // Coppicer's approvals and questions wait as an agent does, and some expire.
     ...(config.alertAgents ? (['agent-waiting', 'mission-waiting'] as const) : []),
     ...(config.alertFailingCi ? (['checks-failing', 'ci-failing'] as const) : []),
   ];

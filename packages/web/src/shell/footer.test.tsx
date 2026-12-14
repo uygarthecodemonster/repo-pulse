@@ -13,7 +13,7 @@ const status = (changes: Partial<SyncStatus> = {}): SyncStatus => ({
   problem: null,
   budgets: [{ resource: 'graphql', limit: 5000, remaining: 4000, resetAt: RESET }],
   tasks: [],
-  conductor: null,
+  coppicer: null,
   ...changes,
 });
 

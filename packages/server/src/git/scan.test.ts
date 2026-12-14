@@ -18,7 +18,7 @@ describe('scanForClones', () => {
     repo('projects', 'node_modules', 'some-package');
     repo('projects', '.cache', 'hidden-clone');
     repo('other', 'tinycron');
-    // Conductor's home, not hidden here, with an agent's worktree of a mission.
+    // Coppicer's home, not hidden here, with an agent's worktree of a mission.
     repo('projects', 'crew-home', 'worktrees', 'harbor-api', 'm-42', 'lead');
     // A linked worktree has a .git file, not a folder.
     mkdirSync(at('projects', 'atlas-cli-worktree'));

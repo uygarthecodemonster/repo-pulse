@@ -1,6 +1,6 @@
 import type { MovingItem, NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { mission } from '../conductor/conductor.test-support.js';
+import { mission } from '../coppicer/coppicer.test-support.js';
 import { clone, daysAgo, NOW, repo } from './data.test-support.js';
 import { buildFleet } from './fleet.js';
 
@@ -150,7 +150,7 @@ describe('buildFleet', () => {
     );
   });
 
-  it("says how many of Conductor's agents are live in each repository", () => {
+  it("says how many of Coppicer's agents are live in each repository", () => {
     const budgets = mission('x', NOW.toISOString()).budgets;
     const live = (repoId: string, used: number | null) => ({
       repo: repoId,

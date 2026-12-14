@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { ProjectAside, Repository, TrackedClone } from '@repo-pulse/shared';
-import { listMissionTimes } from '../conductor/store.js';
+import { listMissionTimes } from '../coppicer/store.js';
 import { clearPause, listPauses } from '../db/project-pauses.js';
 import { listClones } from '../git/clone-store.js';
 import { listRepos } from '../github/repo-store.js';
@@ -75,7 +75,7 @@ export function removeEndedPauses(db: DatabaseSync, now: Date, timeZone: string)
 
 /**
  * The id under which the cache knows a project, however it was spelled: a
- * repository, a clone on this machine, or a project one of Conductor's
+ * repository, a clone on this machine, or a project one of Coppicer's
  * missions worked on. Null for a project it does not know.
  */
 export function knownProject(db: DatabaseSync, repo: string): string | null {

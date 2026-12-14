@@ -10,10 +10,10 @@ import {
 } from '@repo-pulse/shared';
 import { listAgentEvents } from '../claude/live-store.js';
 import { listSessions, listSessionsById } from '../claude/session-store.js';
-import { linkOr, PAGES } from '../conductor/links.js';
-import { listMarks } from '../conductor/marks.js';
-import { readConductorStatus } from '../conductor/status.js';
-import { findMissions, getTree, listAttention } from '../conductor/store.js';
+import { linkOr, PAGES } from '../coppicer/links.js';
+import { listMarks } from '../coppicer/marks.js';
+import { readCoppicerStatus } from '../coppicer/status.js';
+import { findMissions, getTree, listAttention } from '../coppicer/store.js';
 import { neglectEntry } from '../config/schema.js';
 import { readConfigView } from '../config/view.js';
 import { listItemStates } from '../db/item-state.js';
@@ -27,7 +27,7 @@ import { describeSessions, isClaimed, knownRepos, RECENT_DAYS } from './agent-se
 import { asideFinder, withoutAside } from './aside.js';
 import { loadLastActivity } from './load-activity.js';
 import { loadAside } from './load-aside.js';
-import { loadClaimingMissions, loadLiveConductor, stillWaiting } from './conductor.js';
+import { loadClaimingMissions, loadLiveCoppicer, stillWaiting } from './coppicer.js';
 import { describeChecks } from './findings.js';
 import { splitHandled } from './handled.js';
 import { ASKS, type MissionNeedsInput } from './mission-needs.js';
@@ -50,7 +50,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * The agent sessions of the last days that wait and work on their own, as
- * they are shown. The sessions of a team Conductor is live for are its
+ * they are shown. The sessions of a team Coppicer is live for are its
  * team's: what they do is said there.
  */
 export function loadAgentSessions(
@@ -72,11 +72,11 @@ export function loadAgentSessions(
 }
 
 /**
- * The page in Conductor of each mission these sessions are marked for, by
- * its id: the link Conductor gave the mission, else its fixed page
+ * The page in Coppicer of each mission these sessions are marked for, by
+ * its id: the link Coppicer gave the mission, else its fixed page
  * (contract §5.3). A team's session that is shown with the user's own,
- * while its team does not speak for it, still leads into Conductor this
- * way. None while Conductor is off. Until the Conductor at the configured
+ * while its team does not speak for it, still leads into Coppicer this
+ * way. None while Coppicer is off. Until the Coppicer at the configured
  * address was read, what the cache holds may be another's, so then only
  * the fixed pages are used.
  */
@@ -87,7 +87,7 @@ export function loadMissionLinks(
   const ids = [...new Set(sessions.flatMap((session) => session.mission?.id ?? []))];
   if (ids.length === 0) return new Map();
   const { url } = readConfigView(db).conductor;
-  const { state } = readConductorStatus(db, url);
+  const { state } = readCoppicerStatus(db, url);
   if (state === 'off') return new Map();
   const given = new Map(
     (state === 'connecting' ? [] : findMissions(db, { ids })).map((mission) => [
@@ -101,8 +101,8 @@ export function loadMissionLinks(
 /**
  * The agent sessions that wait for the user. Only a hook can say that a
  * session waits, so only the sessions a hook spoke of are read, and most
- * of the time that is none. A session of a team Conductor is live for is
- * left to Conductor's attention list, the one place that says what the
+ * of the time that is none. A session of a team Coppicer is live for is
+ * left to Coppicer's attention list, the one place that says what the
  * team waits for.
  */
 function loadWaitingAgents(
@@ -127,18 +127,18 @@ function loadWaitingAgents(
 }
 
 /**
- * What Conductor said that a need is built from, or nothing while it is
+ * What Coppicer said that a need is built from, or nothing while it is
  * not live. Only the missions the attention list names and the running
  * ones are read, and only the teams of those that ask something, so a long
  * history costs nothing here.
  */
-function loadConductorNeeds(
+function loadCoppicerNeeds(
   db: DatabaseSync,
   now: Date,
   timeZone: string,
 ): Omit<MissionNeedsInput, 'now'> | null {
-  const conductor = loadLiveConductor(db, now);
-  if (conductor === null) return null;
+  const coppicer = loadLiveCoppicer(db, now);
+  if (coppicer === null) return null;
   const attention = stillWaiting(listAttention(db), now);
   const named = [...new Set(attention.map((item) => item.mission))];
   const asking = new Set(
@@ -153,10 +153,10 @@ function loadConductorNeeds(
     missions: findMissions(db, { ids: named, states: ['running'] }),
     attention,
     trees,
-    conductorUrl: conductor.url,
+    coppicerUrl: coppicer.url,
     live: true,
-    held: conductor.onHold || conductor.killed,
-    readAt: conductor.readAt,
+    held: coppicer.onHold || coppicer.killed,
+    readAt: coppicer.readAt,
     timeZone,
   };
 }
@@ -167,7 +167,7 @@ function loadConductorNeeds(
  * read at all. A project set aside is raised here too, and left out with
  * the rest of its needs wherever they are shown, so that setting it aside
  * does not log its need as cleared. A team is only named as left open
- * while Conductor is live: one it last listed as running may have ended
+ * while Coppicer is live: one it last listed as running may have ended
  * since.
  */
 function loadQuiet(db: DatabaseSync, now: Date, timeZone: string): QuietInput | null {
@@ -179,10 +179,10 @@ function loadQuiet(db: DatabaseSync, now: Date, timeZone: string): QuietInput | 
     activity: loadLastActivity(db, { missionsBy: 'progress' }),
     neglect,
     missions:
-      loadLiveConductor(db, now) === null
+      loadLiveCoppicer(db, now) === null
         ? []
         : findMissions(db, { states: OPEN_MISSION_STATES }).filter((mission) => !mission.gone),
-    conductorUrl: conductor.url,
+    coppicerUrl: conductor.url,
     timeZone,
   };
 }
@@ -190,7 +190,7 @@ function loadQuiet(db: DatabaseSync, now: Date, timeZone: string): QuietInput | 
 /**
  * Everything that needs the user according to the cache, ranked, put-away
  * items included. The time zone is the user's, for the times of day in
- * what Conductor waits for. It is asked for, never guessed, so that no
+ * what Coppicer waits for. It is asked for, never guessed, so that no
  * reader words a time on another clock than the rest of the page.
  */
 export function loadNeeds(db: DatabaseSync, now: Date, timeZone: string): NeedItem[] {
@@ -207,7 +207,7 @@ export function loadNeeds(db: DatabaseSync, now: Date, timeZone: string): NeedIt
     findings: describeChecks(listChecks(db), clones),
     repos,
     runs: listRuns(db),
-    conductor: loadConductorNeeds(db, now, timeZone),
+    coppicer: loadCoppicerNeeds(db, now, timeZone),
     quiet: loadQuiet(db, now, timeZone),
     now,
   });

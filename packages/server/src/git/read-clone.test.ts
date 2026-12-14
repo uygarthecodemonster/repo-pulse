@@ -218,7 +218,7 @@ describe('readClone', () => {
       repos.git(dir, 'checkout', '--quiet', 'main');
       repos.git(dir, 'checkout', '--quiet', '-b', 'feat/older');
       repos.commitAs(dir, 'older.txt', 'Older', ash('2026-02-20T09:00:00Z'));
-      // A Conductor team's branch: its agents commit as the user, and it counts by its mission.
+      // A Coppicer team's branch: its agents commit as the user, and it counts by its mission.
       repos.git(dir, 'checkout', '--quiet', '-b', 'conductor/m-7f3a/team');
       repos.commitAs(dir, 'team.txt', 'Team', ash('2026-03-07T12:00:00Z'));
       repos.git(dir, 'checkout', '--quiet', 'main');
@@ -323,11 +323,11 @@ describe('readClone', () => {
       expect(await readClone(dir, now)).toMatchObject({ ownCommitAt: '2026-03-05T10:00:00.000Z' });
     });
 
-    it("leaves out a Conductor team's branch, checked out or fetched, but not a detached HEAD", async () => {
+    it("leaves out a Coppicer team's branch, checked out or fetched, but not a detached HEAD", async () => {
       const dir = withRemote('own-team');
       repos.git(dir, 'config', 'user.email', 'ash@example.invalid');
       repos.commitAs(dir, 'mine.txt', 'Mine', ash('2026-03-01T10:00:00Z'));
-      // A team's branch pushed from Conductor's worktree, and here once fetched.
+      // A team's branch pushed from Coppicer's worktree, and here once fetched.
       const other = path.join(repos.root, 'own-team-other');
       repos.git(repos.root, 'clone', '--quiet', path.join(repos.root, 'own-team.git'), other);
       repos.git(other, 'checkout', '--quiet', '-b', 'conductor/m-2c9d/team');

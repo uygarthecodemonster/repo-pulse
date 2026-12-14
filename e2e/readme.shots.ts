@@ -63,7 +63,7 @@ for (const theme of THEMES) {
   test.describe(`${theme}, one team`, () => {
     test.use({ colorScheme: theme, viewport: TEAM });
 
-    // The demo's stand-in Conductor runs this team: its lead, two specialists and their workers, with every budget.
+    // The demo's stand-in Coppicer runs this team: its lead, two specialists and their workers, with every budget.
     test('team', async ({ page }) => {
       await open(page, '/agents');
       const team = page.getByRole('article', { name: 'Payments retry' });

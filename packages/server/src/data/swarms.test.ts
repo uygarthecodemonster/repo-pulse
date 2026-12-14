@@ -4,14 +4,14 @@ import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import {
   attentionItem,
-  CONDUCTOR_URL,
+  COPPICER_URL,
   mission,
-  seedConductor,
+  seedCoppicer,
   treeAgent,
-} from '../conductor/conductor.test-support.js';
-import { takeMarks, type SessionMark } from '../conductor/marks.js';
-import { writeStoredMeta } from '../conductor/status.js';
-import { saveTree, type StoredTree } from '../conductor/store.js';
+} from '../coppicer/coppicer.test-support.js';
+import { takeMarks, type SessionMark } from '../coppicer/marks.js';
+import { writeStoredMeta } from '../coppicer/status.js';
+import { saveTree, type StoredTree } from '../coppicer/store.js';
 import { configView, writeConfigView } from '../config/view.js';
 import { defaultConfig } from '../config/schema.js';
 import { openDatabase } from '../db/open.js';
@@ -23,7 +23,7 @@ import {
   MAX_SWARMS,
   TEAM_SESSIONS_MAX,
   treeOrder,
-  type SwarmsConductor,
+  type SwarmsCoppicer,
   type SwarmsInput,
 } from './swarms.js';
 
@@ -35,9 +35,9 @@ import {
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 const READ = NOW.toISOString();
 
-function conductor(changes: Partial<SwarmsConductor> = {}): SwarmsConductor {
+function coppicer(changes: Partial<SwarmsCoppicer> = {}): SwarmsCoppicer {
   return {
-    url: CONDUCTOR_URL,
+    url: COPPICER_URL,
     live: true,
     missions: [],
     trees: new Map(),
@@ -53,7 +53,7 @@ function trees(...list: StoredTree[]): Map<string, StoredTree> {
 
 const tree = (agents: TreeAgent[], changes: Partial<StoredTree> = {}, id = 'm-1'): StoredTree => ({
   mission: id,
-  source: 'conductor',
+  source: 'coppicer',
   agents,
   readAt: READ,
   ...changes,
@@ -79,14 +79,14 @@ function build(changes: Partial<SwarmsInput> = {}) {
     sessions: [],
     marks: new Map(),
     claiming: new Set(),
-    conductor: conductor(),
+    coppicer: coppicer(),
     now: NOW,
     timeZone: 'UTC',
     ...changes,
   });
 }
 
-/** A session of one of Conductor's teams. */
+/** A session of one of Coppicer's teams. */
 function teamSession(
   id: string,
   marks: Partial<SessionMission> = {},
@@ -190,7 +190,7 @@ describe('treeOrder', () => {
 });
 
 describe('buildSwarms', () => {
-  it('shows a team as Conductor’s tree, with what each agent does in a word', () => {
+  it('shows a team as Coppicer’s tree, with what each agent does in a word', () => {
     const states = [
       'queued',
       'approval',
@@ -215,7 +215,7 @@ describe('buildSwarms', () => {
       needsOperator: 2,
     });
     const [swarm] = build({
-      conductor: conductor({ missions: [running], trees: trees(tree(agents)) }),
+      coppicer: coppicer({ missions: [running], trees: trees(tree(agents)) }),
       claiming: new Set(['m-1']),
     });
     expect(swarm).toMatchObject({
@@ -227,8 +227,8 @@ describe('buildSwarms', () => {
       progress: { agentsDone: 3, agentsTotal: 7 },
       needsOperator: 2,
       waiting: null,
-      link: `${CONDUCTOR_URL}/missions/m-1`,
-      source: 'conductor',
+      link: `${COPPICER_URL}/missions/m-1`,
+      source: 'coppicer',
       readAt: READ,
       live: true,
       claimed: true,
@@ -267,7 +267,7 @@ describe('buildSwarms', () => {
       attentionItem('i-3', minutesAgo(3), { kind: 'failed', agent: 'broken' }),
       // A review is the user's turn as much as an approval, though no card asks for it.
       attentionItem('i-5', minutesAgo(3), { kind: 'review', agent: 'checker' }),
-      // Past its time: Conductor has denied it already.
+      // Past its time: Coppicer has denied it already.
       attentionItem('i-4', minutesAgo(2), { agent: 'lead', expiresAt: minutesAgo(1) }),
     ];
     const input = {
@@ -275,7 +275,7 @@ describe('buildSwarms', () => {
       trees: trees(tree(agents)),
       attention,
     };
-    const [live] = build({ conductor: conductor(input) });
+    const [live] = build({ coppicer: coppicer(input) });
     expect(words(live?.agents ?? [])).toEqual({
       lead: 'working: Working',
       spec: 'waiting: Waiting for you',
@@ -286,7 +286,7 @@ describe('buildSwarms', () => {
     });
     expect(live?.waiting).toEqual({
       count: 2,
-      link: `${CONDUCTOR_URL}/attention/i-1`,
+      link: `${COPPICER_URL}/attention/i-1`,
       title: '1 approval and 1 question waiting in Payments retry',
       // The newest ask's time, as the need on the overview has it.
       since: minutesAgo(4),
@@ -296,7 +296,7 @@ describe('buildSwarms', () => {
     expect(live?.turn).toBeNull();
 
     // Read ten minutes ago, the approvals may long be answered: nobody is said to wait.
-    const [stale] = build({ conductor: conductor({ ...input, live: false }) });
+    const [stale] = build({ coppicer: coppicer({ ...input, live: false }) });
     expect(stale).toMatchObject({ waiting: null, turn: null, live: false });
     expect(words(stale?.agents ?? [])).toMatchObject({
       // At work when it was read, it may have stopped since: it is not drawn at work.
@@ -307,9 +307,9 @@ describe('buildSwarms', () => {
     });
   });
 
-  it('dates what a team asks by the newest ask, and says when Conductor denies the first one', () => {
+  it('dates what a team asks by the newest ask, and says when Coppicer denies the first one', () => {
     const [team] = build({
-      conductor: conductor({
+      coppicer: coppicer({
         missions: [mission('m-1', READ, { name: 'Payments retry' })],
         attention: [
           attentionItem('i-1', minutesAgo(6), { expiresAt: minutesAgo(-20) }),
@@ -321,7 +321,7 @@ describe('buildSwarms', () => {
     expect(team?.waiting).toEqual({
       count: 3,
       // Answered oldest first, so the link stays the oldest one's.
-      link: `${CONDUCTOR_URL}/attention/i-1`,
+      link: `${COPPICER_URL}/attention/i-1`,
       title: '2 approvals and 1 question waiting in Payments retry',
       since: minutesAgo(3),
       expiresAt: minutesAgo(-14),
@@ -351,7 +351,7 @@ describe('buildSwarms', () => {
         attentionItem('cp-1', minutesAgo(11), { kind: 'capped', mission: 'm-2', askedBy: 'lead' }),
       ],
     };
-    const swarms = build({ conductor: conductor(input) });
+    const swarms = build({ coppicer: coppicer(input) });
     // Both wait for the user, so they come before a team that started after them.
     expect(swarms.map((swarm) => [swarm.name, words(swarm.agents)['lead']])).toEqual([
       ['Fixture cleanup', 'waiting: Waiting for you'],
@@ -361,7 +361,7 @@ describe('buildSwarms', () => {
     const needs = buildMissionNeeds({
       missions: input.missions,
       attention: input.attention,
-      conductorUrl: CONDUCTOR_URL,
+      coppicerUrl: COPPICER_URL,
       live: true,
       held: false,
       readAt: READ,
@@ -376,22 +376,22 @@ describe('buildSwarms', () => {
     expect(swarms.map((swarm) => swarm.turn && [swarm.turn.title, swarm.turn.primary])).toEqual([
       [
         'Fixture cleanup is held at its budget',
-        { label: 'Open mission', method: 'link', target: `${CONDUCTOR_URL}/missions/m-2` },
+        { label: 'Open mission', method: 'link', target: `${COPPICER_URL}/missions/m-2` },
       ],
       [
         'Docs pass is ready to review',
-        { label: 'Review result', method: 'link', target: `${CONDUCTOR_URL}/missions/m-1/result` },
+        { label: 'Review result', method: 'link', target: `${COPPICER_URL}/missions/m-1/result` },
       ],
       null,
     ]);
     expect(swarms.map((swarm) => swarm.waiting)).toEqual([null, null, null]);
 
     // Read ten minutes ago, the result may long be reviewed: nobody is said to wait.
-    const stale = build({ conductor: conductor({ ...input, live: false }) });
+    const stale = build({ coppicer: coppicer({ ...input, live: false }) });
     expect(stale.map((swarm) => swarm.turn)).toEqual([null, null, null]);
     // A failure waits for no answer: the team is not among the ones that wait.
     const [failed] = build({
-      conductor: conductor({
+      coppicer: coppicer({
         missions: [{ ...docs, state: 'failed', endedAt: minutesAgo(5) }],
         attention: [attentionItem('fl-1', minutesAgo(5), { kind: 'failed' })],
       }),
@@ -400,7 +400,7 @@ describe('buildSwarms', () => {
 
     // A failure comes before its review, as on the overview: its lead, named by the review, does not wait.
     const [failedFirst] = build({
-      conductor: conductor({
+      coppicer: coppicer({
         missions: [docs],
         trees: trees(lead('m-1', 'review')),
         attention: [
@@ -418,7 +418,7 @@ describe('buildSwarms', () => {
       source: 'manifest',
       readAt: minutesAgo(10),
     });
-    const input = { conductor: conductor({ live: false, trees: trees(manifest) }) };
+    const input = { coppicer: coppicer({ live: false, trees: trees(manifest) }) };
     const heard = (at: number, source: SessionMark['source'] = 'hook') =>
       new Map([['s-1', mark('s-1', { at: minutesAgo(at), source })]]);
 
@@ -429,7 +429,7 @@ describe('buildSwarms', () => {
       source: 'manifest',
       readAt: minutesAgo(10),
       live: false,
-      link: `${CONDUCTOR_URL}/missions/m-1`,
+      link: `${COPPICER_URL}/missions/m-1`,
     });
     expect(words(uncertain?.agents ?? [])).toEqual({
       lead: 'unknown: Unknown',
@@ -464,17 +464,17 @@ describe('buildSwarms', () => {
       ['s-1', mark('s-1', { mission: 'm-gone-seen', at: minutesAgo(60) })],
       ['s-2', mark('s-2', { mission: 'm-seen-long-ago', at: minutesAgo(8 * 24 * 60) })],
     ]);
-    const swarms = build({ conductor: conductor({ missions }), marks });
+    const swarms = build({ coppicer: coppicer({ missions }), marks });
     expect(swarms.map((swarm) => [swarm.id, swarm.state, swarm.live])).toEqual([
       ['m-held', 'held', true],
       ['m-run', 'running', true],
-      // Conductor no longer lists it: it may be in any state now.
+      // Coppicer no longer lists it: it may be in any state now.
       ['m-gone-seen', 'unknown', false],
       ['m-today', 'completed', true],
     ]);
   });
 
-  it('makes a team Conductor never described from its sessions’ marks', () => {
+  it('makes a team Coppicer never described from its sessions’ marks', () => {
     const sessions = [
       teamSession(
         'lead-session',
@@ -500,7 +500,7 @@ describe('buildSwarms', () => {
       ),
       teamSession('nameless', {}, { state: 'failed', startedAt: minutesAgo(45) }),
     ];
-    const [off] = build({ conductor: null, sessions });
+    const [off] = build({ coppicer: null, sessions });
     expect(off).toMatchObject({
       id: 'm-1',
       repo: 'rowan-vale/atlas-cli',
@@ -541,62 +541,62 @@ describe('buildSwarms', () => {
       link: null,
     });
 
-    // With Conductor on, each agent and the team link to their pages: an agent no mark gave an
+    // With Coppicer on, each agent and the team link to their pages: an agent no mark gave an
     // id to, to its mission's. While the team speaks for its sessions, one that waits or failed
     // is the team's business.
     const [claimed] = build({ sessions, claiming: new Set(['m-1']) });
-    expect(claimed).toMatchObject({ claimed: true, link: `${CONDUCTOR_URL}/missions/m-1` });
+    expect(claimed).toMatchObject({ claimed: true, link: `${COPPICER_URL}/missions/m-1` });
     expect(
       claimed?.agents.map((entry) => [entry.state, entry.word, entry.link, entry.linkTo]),
     ).toEqual([
-      ['working', 'Working', `${CONDUCTOR_URL}/missions/m-1/agents/a-1`, 'agent'],
-      ['idle', 'Waiting on its team', `${CONDUCTOR_URL}/missions/m-1/agents/a-2`, 'agent'],
-      ['done', 'Done', `${CONDUCTOR_URL}/missions/m-1`, 'mission'],
-      ['idle', 'Failed', `${CONDUCTOR_URL}/missions/m-1`, 'mission'],
+      ['working', 'Working', `${COPPICER_URL}/missions/m-1/agents/a-1`, 'agent'],
+      ['idle', 'Waiting on its team', `${COPPICER_URL}/missions/m-1/agents/a-2`, 'agent'],
+      ['done', 'Done', `${COPPICER_URL}/missions/m-1`, 'mission'],
+      ['idle', 'Failed', `${COPPICER_URL}/missions/m-1`, 'mission'],
     ]);
   });
 
-  it('links an agent no mark gave an id to, to the page Conductor gave its mission', () => {
+  it('links an agent no mark gave an id to, to the page Coppicer gave its mission', () => {
     const sessions = [teamSession('helper-session', { name: 'helper' }, { state: 'working' })];
     const [known] = build({
       sessions,
-      conductor: conductor({
+      coppicer: coppicer({
         live: false,
-        missions: [mission('m-1', READ, { link: `${CONDUCTOR_URL}/missions/m-1?tab=team` })],
+        missions: [mission('m-1', READ, { link: `${COPPICER_URL}/missions/m-1?tab=team` })],
       }),
     });
-    expect(known?.link).toBe(`${CONDUCTOR_URL}/missions/m-1?tab=team`);
+    expect(known?.link).toBe(`${COPPICER_URL}/missions/m-1?tab=team`);
     expect(known?.agents.map((entry) => [entry.name, entry.link, entry.linkTo])).toEqual([
-      ['helper', `${CONDUCTOR_URL}/missions/m-1?tab=team`, 'mission'],
+      ['helper', `${COPPICER_URL}/missions/m-1?tab=team`, 'mission'],
     ]);
     // A mission the cache does not hold has its fixed page.
-    const [unknown] = build({ sessions, conductor: conductor({ live: false, missions: [] }) });
-    expect(unknown?.link).toBe(`${CONDUCTOR_URL}/missions/m-1`);
+    const [unknown] = build({ sessions, coppicer: coppicer({ live: false, missions: [] }) });
+    expect(unknown?.link).toBe(`${COPPICER_URL}/missions/m-1`);
     expect(unknown?.agents.map((entry) => [entry.link, entry.linkTo])).toEqual([
-      [`${CONDUCTOR_URL}/missions/m-1`, 'mission'],
+      [`${COPPICER_URL}/missions/m-1`, 'mission'],
     ]);
-    // With no Conductor configured, nothing can be linked.
-    const [off] = build({ sessions, conductor: null });
+    // With no Coppicer configured, nothing can be linked.
+    const [off] = build({ sessions, coppicer: null });
     expect(off?.agents.map((entry) => [entry.link, entry.linkTo])).toEqual([[null, 'agent']]);
   });
 
-  it('links an agent of Conductor’s tree to its session, by Conductor’s word or by the marks', () => {
+  it('links an agent of Coppicer’s tree to its session, by Coppicer’s word or by the marks', () => {
     const sessions = [
       teamSession('worker-before', { agent: 'worker' }, { state: 'done', lastAt: minutesAgo(30) }),
       teamSession('by-marks', { agent: 'worker' }),
       teamSession('stray', { agent: 'not-in-the-tree' }),
     ];
     const agents = [
-      { ...member('lead', null), sessionId: 'by-conductor' },
+      { ...member('lead', null), sessionId: 'by-coppicer' },
       member('worker', 'lead'),
       member('quiet', 'lead'),
     ];
     const [swarm] = build({
       sessions,
-      conductor: conductor({ missions: [mission('m-1', READ)], trees: trees(tree(agents)) }),
+      coppicer: coppicer({ missions: [mission('m-1', READ)], trees: trees(tree(agents)) }),
     });
     expect(swarm?.agents.map((entry) => [entry.id, entry.session])).toEqual([
-      ['lead', 'by-conductor'],
+      ['lead', 'by-coppicer'],
       ['quiet', null],
       ['worker', 'by-marks'],
     ]);
@@ -610,7 +610,7 @@ describe('buildSwarms', () => {
     ];
     const input = {
       sessions,
-      conductor: conductor({
+      coppicer: coppicer({
         missions: [mission('m-1', READ)],
         trees: trees(tree([member('lead', null)])),
       }),
@@ -626,7 +626,7 @@ describe('buildSwarms', () => {
       mission(`m-${String(index)}`, READ, { startedAt: minutesAgo(index) }),
     );
     const swarms = build({
-      conductor: conductor({
+      coppicer: coppicer({
         missions,
         attention: [attentionItem('i-1', minutesAgo(1), { mission: 'm-24' })],
       }),
@@ -644,18 +644,18 @@ describe('buildSwarms', () => {
       { agent: 'x' },
       { state: 'waiting', startedAt: minutesAgo(5000), mission: { ...mission2, agent: 'x' } },
     );
-    const swarms = build({ sessions: [asking], conductor: conductor({ missions }) });
+    const swarms = build({ sessions: [asking], coppicer: coppicer({ missions }) });
     expect(swarms).toHaveLength(MAX_SWARMS);
     expect(swarms[0]).toMatchObject({ id: 'm-2', claimed: false, sessions: [{ id: 'asking' }] });
   });
 
-  it('says a team is Conductor’s when it knows the mission, even with agents known by their sessions', () => {
+  it('says a team is Coppicer’s when it knows the mission, even with agents known by their sessions', () => {
     const sessions = [teamSession('lead-session', { agent: 'lead', name: 'lead' })];
     const [swarm] = build({
       sessions,
-      conductor: conductor({ missions: [mission('m-1', minutesAgo(1))] }),
+      coppicer: coppicer({ missions: [mission('m-1', minutesAgo(1))] }),
     });
-    expect(swarm).toMatchObject({ source: 'conductor', readAt: minutesAgo(1), live: true });
+    expect(swarm).toMatchObject({ source: 'coppicer', readAt: minutesAgo(1), live: true });
     expect(swarm?.agents.map((entry) => [entry.name, entry.word])).toEqual([['lead', 'Working']]);
   });
 
@@ -663,7 +663,7 @@ describe('buildSwarms', () => {
     const sessions = [
       teamSession('lost', { name: 'lost' }, { state: 'unknown', lastAt: minutesAgo(700) }),
     ];
-    const [swarm] = build({ sessions, conductor: null });
+    const [swarm] = build({ sessions, coppicer: null });
     expect(swarm?.agents[0]).toMatchObject({ state: 'unknown', endedAt: minutesAgo(700) });
   });
 
@@ -671,12 +671,12 @@ describe('buildSwarms', () => {
     const sessions = Array.from({ length: TEAM_SESSIONS_MAX + 3 }, (_, index) =>
       teamSession(`s-${String(index)}`, { agent: `a-${String(index)}` }),
     );
-    const [swarm] = build({ sessions, conductor: null });
+    const [swarm] = build({ sessions, coppicer: null });
     expect(swarm?.sessions).toHaveLength(TEAM_SESSIONS_MAX);
   });
 });
 
-describe('loadAgents with Conductor', () => {
+describe('loadAgents with Coppicer', () => {
   function cache() {
     const db = openDatabase(':memory:');
     saveSession(db, {
@@ -702,7 +702,7 @@ describe('loadAgents with Conductor', () => {
         event: 'active',
         session: 's-lead',
         cwd: null,
-        conductor: { ...marks, mission: 'm-1', project: 'tidewater/harbor-api' },
+        coppicer: { ...marks, mission: 'm-1', project: 'tidewater/harbor-api' },
       },
       '',
       new Date(minutesAgo(1)),
@@ -710,29 +710,29 @@ describe('loadAgents with Conductor', () => {
     return db;
   }
 
-  it('says nothing of Conductor while it is off, and shows a team of sessions all the same', () => {
+  it('says nothing of Coppicer while it is off, and shows a team of sessions all the same', () => {
     const agents = loadAgents(cache(), NOW, 'UTC');
-    expect(agents.conductor).toBeNull();
+    expect(agents.coppicer).toBeNull();
     expect(agents.sessions).toEqual([]);
     expect(agents.swarms).toMatchObject([
       { id: 'm-1', source: 'sessions', link: null, sessions: [{ id: 's-lead' }] },
     ]);
   });
 
-  it('uses nothing in the cache until the Conductor at the configured address was read', () => {
+  it('uses nothing in the cache until the Coppicer at the configured address was read', () => {
     const db = cache();
     const config = defaultConfig();
-    config.conductor.url = CONDUCTOR_URL;
+    config.conductor.url = COPPICER_URL;
     writeConfigView(db, configView(config), NOW);
-    saveTree(db, { mission: 'm-1', source: 'conductor', agents: [], readAt: READ });
+    saveTree(db, { mission: 'm-1', source: 'coppicer', agents: [], readAt: READ });
     const agents = loadAgents(db, NOW, 'UTC');
-    expect(agents.conductor).toMatchObject({ state: 'connecting', live: false, budgets: [] });
+    expect(agents.coppicer).toMatchObject({ state: 'connecting', live: false, budgets: [] });
     expect(agents.swarms).toMatchObject([{ id: 'm-1', source: 'sessions' }]);
   });
 
-  it('shows what Conductor said of its teams and of itself', () => {
+  it('shows what Coppicer said of its teams and of itself', () => {
     const db = cache();
-    seedConductor(db, {
+    seedCoppicer(db, {
       readAt: READ,
       onHold: true,
       missions: [
@@ -752,7 +752,7 @@ describe('loadAgents with Conductor', () => {
     writeStoredMeta(db, { budgets, usage, waiting: 1 }, NOW);
 
     const agents = loadAgents(db, NOW, 'UTC');
-    expect(agents.conductor).toEqual({
+    expect(agents.coppicer).toEqual({
       state: 'connected',
       readAt: READ,
       live: true,
@@ -760,12 +760,12 @@ describe('loadAgents with Conductor', () => {
       killed: false,
       budgets,
       usage,
-      // What is Conductor's own, its budgets and its hold, is on its front page.
-      link: `${CONDUCTOR_URL}/`,
+      // What is Coppicer's own, its budgets and its hold, is on its front page.
+      link: `${COPPICER_URL}/`,
     });
     expect(agents.swarms.map((swarm) => [swarm.id, swarm.source, swarm.claimed])).toEqual([
-      ['m-1', 'conductor', true],
-      ['m-ended', 'conductor', false],
+      ['m-1', 'coppicer', true],
+      ['m-ended', 'coppicer', false],
     ]);
     expect(agents.swarms[0]).toMatchObject({
       name: 'Payments retry',

@@ -78,7 +78,7 @@ describe('the Telegram token', () => {
   });
 });
 
-describe('the Conductor token', () => {
+describe('the Coppicer token', () => {
   it('is no setting either, and the refusal does not repeat it', () => {
     const load = () =>
       loadConfig(linux('[conductor]\nurl = "http://127.0.0.1:3000"\ntoken = "made-up-read-token"'));
@@ -93,7 +93,7 @@ describe('the Conductor token', () => {
   });
 });
 
-describe("Conductor's address", () => {
+describe("Coppicer's address", () => {
   const url = (text: string) =>
     loadConfig(linux(`[conductor]\nurl = "${text}"`)).config.conductor.url;
 
@@ -116,7 +116,7 @@ describe("Conductor's address", () => {
       'http://127.0.0.1:0',
       'http://127.0.0.1:65536',
       'http://192.168.1.20:3000',
-      'http://conductor.example:3000',
+      'http://coppicer.example:3000',
       'http://127.0.0.1.example:3000',
       'ftp://127.0.0.1:3000',
       'http://someone:made-up-password@127.0.0.1:3000',
@@ -163,7 +163,7 @@ describe("Conductor's address", () => {
   });
 });
 
-describe("Conductor's home", () => {
+describe("Coppicer's home", () => {
   it('follows CONDUCTOR_HOME, unless the file says where', () => {
     const moved = loadConfig(linux(null, { CONDUCTOR_HOME: '/srv/conductor' }));
     expect(moved.config.conductor.home).toBe('/srv/conductor');
@@ -199,7 +199,7 @@ describe("Conductor's home", () => {
     ]) {
       expect(() => loadConfig(env)).toThrow("is inside Conductor's home");
     }
-    // Conductor's home inside a scan root is how it usually is.
+    // Coppicer's home inside a scan root is how it usually is.
     expect(loadConfig(linux('[scan]\nroots = ["~"]')).config.scan.roots).toEqual(['/home/sam']);
     expect(() => loadConfig(windows('[scan]\nroots = ["D:\\\\.conductor"]'))).not.toThrow();
   });
@@ -307,7 +307,7 @@ describe('loadConfig', () => {
       weeklyTime: '18:00',
       namePrivate: false,
     });
-    // Conductor is not read until its address is set: that is also where its read token may go.
+    // Coppicer is not read until its address is set: that is also where its read token may go.
     expect(config.conductor).toEqual({ url: '', home: '/home/sam/.conductor' });
     expect(config.neglect).toEqual({ quietDays: 21, projects: [] });
     expect(new Set(Object.values(sources))).toEqual(new Set(['default']));

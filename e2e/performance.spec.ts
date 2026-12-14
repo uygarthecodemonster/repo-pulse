@@ -70,7 +70,7 @@ test.describe('performance', () => {
       'review',
       'preflight',
       'settings',
-      'conductor',
+      'coppicer',
     ]) {
       const started = Date.now();
       const response = await request.get(`/api/v1/${path}`);

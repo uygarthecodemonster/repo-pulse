@@ -9,7 +9,7 @@ import {
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
 import { activeMs, emptyTally, totalTokens, type Tally } from '../claude/tally.js';
-import { missionOfMark, type SessionMark } from '../conductor/marks.js';
+import { missionOfMark, type SessionMark } from '../coppicer/marks.js';
 import { cloneRepoId, editorLink } from './needs.js';
 
 /*
@@ -26,7 +26,7 @@ const DAY = 24 * HOUR;
 export const WORKING_WINDOW_MS = 3 * MINUTE;
 /** The sessions list and the timeline cover this many days. */
 export const RECENT_DAYS = 7;
-/** At most this many of the user's own sessions are listed, and as many with each of Conductor's teams. */
+/** At most this many of the user's own sessions are listed, and as many with each of Coppicer's teams. */
 export const MAX_SESSIONS = 60;
 /** A session that asked for the user this long ago and was never heard of again is no longer taken to be waiting. */
 export const WAITING_EXPIRES_MS = 12 * HOUR;
@@ -123,7 +123,7 @@ export function placeFinder(clones: readonly TrackedClone[]): (folder: string | 
   };
 }
 
-/** A repository a session can be placed in by Conductor's marks: one the user has, on GitHub or as a clone. */
+/** A repository a session can be placed in by Coppicer's marks: one the user has, on GitHub or as a clone. */
 export interface KnownRepo {
   id: string;
   name: string;
@@ -145,10 +145,10 @@ export function knownRepos(
 }
 
 /**
- * Where Conductor's marks place a session, or null when they do not say:
+ * Where Coppicer's marks place a session, or null when they do not say:
  * the project the hook was told, when it is a repository the user has;
  * else the one repository whose name is the short name of the worktree's
- * project, when only one has it. Conductor's worktrees are no clones of
+ * project, when only one has it. Coppicer's worktrees are no clones of
  * the user's, so without this its sessions would count for no project.
  */
 function markedPlace(mark: SessionMark, repos: readonly KnownRepo[]): Place | null {
@@ -163,14 +163,14 @@ function markedPlace(mark: SessionMark, repos: readonly KnownRepo[]): Place | nu
 
 export interface Placing {
   clones: readonly TrackedClone[];
-  /** The repositories the cache knows, for sessions that Conductor's marks place. */
+  /** The repositories the cache knows, for sessions that Coppicer's marks place. */
   repos?: readonly KnownRepo[];
-  /** Conductor's marks, by session. */
+  /** Coppicer's marks, by session. */
   marks?: ReadonlyMap<string, SessionMark>;
 }
 
 /**
- * Places a session's work: in the repository Conductor's marks name, when
+ * Places a session's work: in the repository Coppicer's marks name, when
  * the session has them and they name one the user has, else by the folder
  * it worked in.
  */
@@ -299,11 +299,11 @@ export function describeSessions({
 
 /**
  * Whether a session is its team's to show: it is marked as one of
- * Conductor's agents and its mission is among `claiming`, the missions
- * that are open while Conductor is live. Then Conductor's attention list is
+ * Coppicer's agents and its mission is among `claiming`, the missions
+ * that are open while Coppicer is live. Then Coppicer's attention list is
  * the one place that says the team waits for the user, and the session
  * raises nothing of its own. Any other session, marked ones included while
- * Conductor is off or not live, waits and works like any agent.
+ * Coppicer is off or not live, waits and works like any agent.
  */
 export function isClaimed(
   session: Pick<AgentSession, 'mission'>,

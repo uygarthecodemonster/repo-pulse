@@ -30,9 +30,9 @@ export function sessionActions(session: AgentSession): Action[] {
 }
 
 /**
- * The way into Conductor for a session of one of its teams that is shown
+ * The way into Coppicer for a session of one of its teams that is shown
  * with the user's own: its mission's page. Nothing for the user's own
- * sessions, or when there is no Conductor to link to.
+ * sessions, or when there is no Coppicer to link to.
  */
 export function OpenMission({ team, compact = false }: { team?: Swarm; compact?: boolean }) {
   if (team === undefined || team.link === null) return null;
@@ -81,7 +81,7 @@ function WaitingCard({
   now,
 }: {
   session: AgentSession;
-  /** The team it works for, when it is one of Conductor's. */
+  /** The team it works for, when it is one of Coppicer's. */
   team: Swarm | undefined;
   fresh: boolean;
   now: Date;
@@ -122,8 +122,8 @@ function WaitingCard({
 }
 
 /**
- * A team of Conductor's that waits for the user: its approvals and
- * questions in one card, answered in Conductor, never here.
+ * A team of Coppicer's that waits for the user: its approvals and
+ * questions in one card, answered in Coppicer, never here.
  */
 function TeamCard({
   swarm,
@@ -174,9 +174,9 @@ function TeamCard({
 }
 
 /**
- * A team of Conductor's whose result is ready to review, or which is held
+ * A team of Coppicer's whose result is ready to review, or which is held
  * at its budget: its need on the overview, in the same words and with the
- * same next step, which is taken in Conductor.
+ * same next step, which is taken in Coppicer.
  */
 function TurnCard({
   swarm,
@@ -237,9 +237,9 @@ export interface LiveProps {
 }
 
 export interface WaitingProps extends LiveProps {
-  /** Conductor's teams that wait for the user, while it is live: to answer, to review, or held at a budget. */
+  /** Coppicer's teams that wait for the user, while it is live: to answer, to review, or held at a budget. */
   teams?: readonly Swarm[];
-  /** All of Conductor's teams, for the mission a session of one of them opens in Conductor. */
+  /** All of Coppicer's teams, for the mission a session of one of them opens in Coppicer. */
   swarms?: readonly Swarm[];
 }
 

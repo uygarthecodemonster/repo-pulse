@@ -9,7 +9,7 @@ import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import { fakeIo, type FakeIo } from '../cli/cli.test-support.js';
-import { attentionItem, mission, seedConductor } from '../conductor/conductor.test-support.js';
+import { attentionItem, mission, seedCoppicer } from '../coppicer/coppicer.test-support.js';
 import { repo } from '../data/data.test-support.js';
 import { loadAgents } from '../data/load-agents.js';
 import { databaseFile, openDatabase } from '../db/open.js';
@@ -177,9 +177,9 @@ describe('the MCP server', () => {
     expect(list(here.data['needs']).every((need) => need['repo'] === cloned)).toBe(true);
   });
 
-  it('needs_you says what Conductor waits for, but gives no way to answer it', async () => {
-    const conductor = openDatabase(':memory:');
-    seedConductor(conductor, {
+  it('needs_you says what Coppicer waits for, but gives no way to answer it', async () => {
+    const coppicer = openDatabase(':memory:');
+    seedCoppicer(coppicer, {
       readAt: NOW.toISOString(),
       missions: [
         mission('m-1', NOW.toISOString(), { name: 'Payments retry' }),
@@ -187,8 +187,8 @@ describe('the MCP server', () => {
       ],
       attention: [attentionItem('ap-1', ago(3), { expiresAt: ago(-14) })],
     });
-    replaceRepos(conductor, [repo('tidewater/harbor-api'), repo('rowan-vale/atlas-cli')]);
-    saveCommits(conductor, [
+    replaceRepos(coppicer, [repo('tidewater/harbor-api'), repo('rowan-vale/atlas-cli')]);
+    saveCommits(coppicer, [
       {
         repo: 'rowan-vale/atlas-cli',
         oid: 'a1',
@@ -197,7 +197,7 @@ describe('the MCP server', () => {
         deletions: 0,
       },
     ]);
-    const client = await connect({ open: () => ({ db: conductor, close: () => undefined }) });
+    const client = await connect({ open: () => ({ db: coppicer, close: () => undefined }) });
     const { data } = await call(client, 'needs_you');
     const [waiting, stalled, quiet] = list(data['needs']);
     expect(waiting).toEqual({
@@ -224,7 +224,7 @@ describe('the MCP server', () => {
       link: 'https://github.com/rowan-vale/atlas-cli',
     });
     expect(JSON.stringify(data)).not.toContain('/missions/new');
-    conductor.close();
+    coppicer.close();
   });
 
   it('leaves out what a project set aside needs, and never says why it was set aside', async () => {
@@ -505,9 +505,9 @@ describe('the MCP server', () => {
     expect(list(data['finished']).length).toBeGreaterThan(0);
   });
 
-  it('weekly_summary counts the missions Conductor finished, as finished work of their day', async () => {
-    const conductor = openDatabase(':memory:');
-    seedConductor(conductor, {
+  it('weekly_summary counts the missions Coppicer finished, as finished work of their day', async () => {
+    const coppicer = openDatabase(':memory:');
+    seedCoppicer(coppicer, {
       readAt: NOW.toISOString(),
       missions: [
         mission('m-1', NOW.toISOString(), {
@@ -531,7 +531,7 @@ describe('the MCP server', () => {
         }),
       ],
     });
-    const client = await connect({ open: () => ({ db: conductor, close: () => undefined }) });
+    const client = await connect({ open: () => ({ db: coppicer, close: () => undefined }) });
     const { data } = await call(client, 'weekly_summary');
     expect(data).toMatchObject({ missions_finished: 1, pull_requests_merged: 0 });
     // Wednesday 4 March, the third day of the week.
@@ -545,7 +545,7 @@ describe('the MCP server', () => {
         url: 'http://127.0.0.1:3000/missions/m-1/result',
       },
     ]);
-    conductor.close();
+    coppicer.close();
   });
 
   it('refuses arguments that are not what a tool takes', async () => {

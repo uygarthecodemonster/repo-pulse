@@ -102,7 +102,7 @@ const PROJECTS_LISTED = 8;
 /** What was worked on: a bar of commits per project, with agent hours, merges and missions in words beside it. */
 export function ProjectsChart({ projects }: { projects: readonly ReviewProject[] }) {
   const top = Math.max(1, ...projects.map((project) => project.commits));
-  // A column of missions only where Conductor finished one: without it, it would always be empty.
+  // A column of missions only where Coppicer finished one: without it, it would always be empty.
   const missions = projects.some((project) => project.missions > 0);
   const listed = projects.slice(0, PROJECTS_LISTED);
   const [first] = projects;

@@ -7,17 +7,17 @@ import {
   type PullRequest,
   type TrackedClone,
 } from '@repo-pulse/shared';
-import type { StoredMission } from '../conductor/store.js';
+import type { StoredMission } from '../coppicer/store.js';
 import { buildMissionMoving } from './mission-moving.js';
 import { cloneRepoId, missionLinkOf } from './needs.js';
 
-/** What Conductor's teams are doing, while what it said is live. */
-export interface MovingConductor {
+/** What Coppicer's teams are doing, while what it said is live. */
+export interface MovingCoppicer {
   /** The missions that may still be under way, gone ones included: those are left out. */
   missions: readonly StoredMission[];
-  /** Whether everything is on hold in Conductor. */
+  /** Whether everything is on hold in Coppicer. */
   onHold: boolean;
-  /** Whether Conductor's kill switch was used. */
+  /** Whether Coppicer's kill switch was used. */
   killed: boolean;
 }
 
@@ -30,10 +30,10 @@ export interface MovingInput {
   needs: readonly NeedItem[];
   /** The sessions of coding agents, when there are any. Only the ones at work matter here. */
   agents?: readonly AgentSession[];
-  /** The page in Conductor of each mission a session is marked for, by its id, when there is a Conductor to link to. */
+  /** The page in Coppicer of each mission a session is marked for, by its id, when there is a Coppicer to link to. */
   missionLinks?: ReadonlyMap<string, string>;
-  /** Conductor's teams, or null while it is off or not live: then none of them moves. */
-  conductor?: MovingConductor | null;
+  /** Coppicer's teams, or null while it is off or not live: then none of them moves. */
+  coppicer?: MovingCoppicer | null;
   now: Date;
 }
 
@@ -45,9 +45,9 @@ const plural = (count: number, word: string) => `${String(count)} ${word}${count
 
 /**
  * Work in flight, and work that waits on someone other than the user:
- * Conductor's teams, agents at work and running CI first, then the user's
+ * Coppicer's teams, agents at work and running CI first, then the user's
  * pull requests that are with reviewers, then local work that is still
- * fresh, and last the teams Conductor holds.
+ * fresh, and last the teams Coppicer holds.
  */
 export function buildMoving({
   pullRequests,
@@ -56,22 +56,22 @@ export function buildMoving({
   needs,
   agents = [],
   missionLinks,
-  conductor = null,
+  coppicer = null,
   now,
 }: MovingInput): MovingItem[] {
   const subject = (need: NeedItem) => need.id.slice(need.id.indexOf(':') + 1);
   const needed = new Set(needs.map(subject));
   const items: MovingItem[] = [];
 
-  if (conductor !== null) {
+  if (coppicer !== null) {
     items.push(
       ...buildMissionMoving({
-        // A mission Conductor no longer lists is not taken as under way.
-        missions: conductor.missions.filter((mission) => !mission.gone),
+        // A mission Coppicer no longer lists is not taken as under way.
+        missions: coppicer.missions.filter((mission) => !mission.gone),
         // Mission ids are only compared with the missions' own needs, not with pull requests or clones.
         needed: new Set(needs.filter((need) => need.kind.startsWith('mission-')).map(subject)),
-        onHold: conductor.onHold,
-        killed: conductor.killed,
+        onHold: coppicer.onHold,
+        killed: coppicer.killed,
         now,
       }),
     );
@@ -90,7 +90,7 @@ export function buildMoving({
       since: agent.activeSince,
       // An agent does not say how far along it is.
       progress: null,
-      // A team's session shown with the user's own leads to its mission in Conductor.
+      // A team's session shown with the user's own leads to its mission in Coppicer.
       url: missionLinkOf(agent, missionLinks),
       team: null,
     });

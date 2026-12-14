@@ -151,7 +151,7 @@ const STATUS: SyncStatus = {
   problem: null,
   budgets: [],
   tasks: [],
-  conductor: null,
+  coppicer: null,
 };
 
 /** A local server holding the overview, which changes when something is put away. */
@@ -276,8 +276,8 @@ describe('the overview', () => {
     expect(within(card).getByRole('link', { name: 'Open pull request' })).toBeDefined();
   });
 
-  it('gives what Conductor waits for a card that leads to Conductor, and its mission', async () => {
-    const conductor = 'http://127.0.0.1:3000';
+  it('gives what Coppicer waits for a card that leads to Coppicer, and its mission', async () => {
+    const coppicer = 'http://127.0.0.1:3000';
     server({
       ...FULL,
       needs: [
@@ -291,15 +291,15 @@ describe('the overview', () => {
           primary: {
             label: 'Answer in Conductor',
             method: 'link',
-            target: `${conductor}/attention/ap-1`,
+            target: `${coppicer}/attention/ap-1`,
           },
-          more: [{ label: 'Open mission', method: 'link', target: `${conductor}/missions/m-1` }],
+          more: [{ label: 'Open mission', method: 'link', target: `${coppicer}/missions/m-1` }],
         }),
         need('mission-stalled:m-2', {
           kind: 'mission-stalled',
           title: 'Timezone fixes has stalled',
           risk: 'It goes no further until someone looks at it in Conductor.',
-          primary: { label: 'Open mission', method: 'link', target: `${conductor}/missions/m-2` },
+          primary: { label: 'Open mission', method: 'link', target: `${coppicer}/missions/m-2` },
           more: [],
         }),
       ],
@@ -312,10 +312,10 @@ describe('the overview', () => {
     });
     expect(within(card).getByText('Denied at 15:14 if unanswered.')).toBeDefined();
     const answer = within(card).getByRole('link', { name: 'Answer in Conductor' });
-    expect(answer.getAttribute('href')).toBe(`${conductor}/attention/ap-1`);
+    expect(answer.getAttribute('href')).toBe(`${coppicer}/attention/ap-1`);
     expect(answer.getAttribute('target')).toBe('_blank');
     expect(within(card).getByRole('link', { name: 'Open mission' }).getAttribute('href')).toBe(
-      `${conductor}/missions/m-1`,
+      `${coppicer}/missions/m-1`,
     );
     expect(within(needs).getByText('Timezone fixes has stalled')).toBeDefined();
   });
@@ -355,7 +355,7 @@ describe('the overview', () => {
     expect(within(flight).queryByRole('link', { name: 'CI on main' })).toBeNull();
   });
 
-  it("shows Conductor's teams in flight, a running one turning, with a way to its team", async () => {
+  it("shows Coppicer's teams in flight, a running one turning, with a way to its team", async () => {
     server({
       ...FULL,
       moving: [
@@ -404,7 +404,7 @@ describe('the overview', () => {
     expect(within(flight).getByRole('link', { name: 'Show team of Docs pass' })).toBeDefined();
   });
 
-  it('draws the missions Conductor finished as bricks of their own, with a key', async () => {
+  it('draws the missions Coppicer finished as bricks of their own, with a key', async () => {
     server({
       ...FULL,
       week: WEEK.map((day, index) => ({ ...day, mission: index === 1 ? 2 : 0 })),
@@ -486,7 +486,7 @@ describe('the fleet', () => {
     expect(tileLabel({ name: 'homelab', state: 'later', needs: 2 })).toBe(
       'homelab 2 things can wait',
     );
-    // The agents of Conductor's teams at work there, when there are any.
+    // The agents of Coppicer's teams at work there, when there are any.
     expect(tileLabel({ name: 'harbor-api', state: 'moving', needs: 0, agents: 3 })).toBe(
       'harbor-api, moving, 3 agents at work',
     );
@@ -516,7 +516,7 @@ describe('the fleet', () => {
     expect(screen.getByRole('button', { name: 'harbor-web 2 things need you now' })).toBeDefined();
   });
 
-  it("says on a tile and in its hover text how many of Conductor's agents are at work there", async () => {
+  it("says on a tile and in its hover text how many of Coppicer's agents are at work there", async () => {
     server({
       ...FULL,
       fleet: FULL.fleet.map((entry) =>

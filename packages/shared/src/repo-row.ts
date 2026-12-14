@@ -77,8 +77,8 @@ export interface RepoDetail {
   /** Why and until when the user set it aside, or null when they did not. */
   aside: Pick<ProjectAside, 'reason' | 'until'> | null;
   /**
-   * The link to Conductor's page for a new mission here, or null when
-   * Conductor is off or this is not a repository on GitHub.
+   * The link to Coppicer's page for a new mission here, or null when
+   * Coppicer is off or this is not a repository on GitHub.
    */
   sendTeam: string | null;
   /** The clones of this repository on this machine. */

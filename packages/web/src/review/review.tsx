@@ -127,7 +127,7 @@ function Body({ review, now }: { review: WeeklyReview; now: Date }) {
             />
           </section>
         </div>
-        {/* Only where Conductor finished something: without it, the list would always be empty. */}
+        {/* Only where Coppicer finished something: without it, the list would always be empty. */}
         {review.missions.length > 0 && (
           <section aria-labelledby="list-missions" className="mt-4 min-w-0">
             <h3 id="list-missions" className="mb-2 px-1 text-sm font-semibold">

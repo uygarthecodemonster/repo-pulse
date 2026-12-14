@@ -66,7 +66,7 @@ export function localDay(date: Date): string {
 /* ---- The bricks: one brick per thing done, stacked by day ---- */
 
 /**
- * A merge is solid, a mission of Conductor's a diamond, a review an
+ * A merge is solid, a mission of Coppicer's a diamond, a review an
  * outline, a cleared problem or a release round, a commit pale. A release
  * goes with what was cleared, as the weekly review counts it, so the key
  * under the bricks and the review's own words never give two numbers.

@@ -4,8 +4,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { at, ClaudeDir, prompt } from '../claude/claude.test-support.js';
 import { listSessions, saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
-import { listMarks, takeMarks } from '../conductor/marks.js';
-import { readConductorStatus } from '../conductor/status.js';
+import { listMarks, takeMarks } from '../coppicer/marks.js';
+import { readCoppicerStatus } from '../coppicer/status.js';
 import { defaultConfig } from '../config/schema.js';
 import { openDatabase } from '../db/open.js';
 import { listClones } from '../git/clone-store.js';
@@ -171,7 +171,7 @@ describe('createSyncTasks', () => {
     }
   });
 
-  it('marks the sessions that work in Conductor’s worktrees with their team', async () => {
+  it('marks the sessions that work in Coppicer’s worktrees with their team', async () => {
     const claude = new ClaudeDir();
     try {
       const db = openDatabase(':memory:');
@@ -246,7 +246,7 @@ describe('createSyncTasks', () => {
     expect(names().at(-1)).toBe('telegram');
   });
 
-  it('has a task for Conductor only once its address is set, after the local ones', async () => {
+  it('has a task for Coppicer only once its address is set, after the local ones', async () => {
     const db = openDatabase(':memory:');
     const config = defaultConfig();
     const session = new GitHubSession(() => Promise.resolve(null));
@@ -257,7 +257,7 @@ describe('createSyncTasks', () => {
         config,
         session,
         now,
-        conductor: {
+        coppicer: {
           tokens: { read: () => Promise.resolve(null), forget: () => undefined },
           fetch: (url) => {
             asked.push(url);
@@ -269,12 +269,12 @@ describe('createSyncTasks', () => {
     config.conductor.url = 'http://127.0.0.1:3999';
     const names = tasks().map((task) => task.name);
     expect(names.indexOf('conductor')).toBe(names.indexOf('preflight') + 1);
-    const conductor = tasks().find((task) => task.name === 'conductor');
-    expect([conductor?.intervalMs, conductor?.github]).toEqual([15_000, false]);
+    const coppicer = tasks().find((task) => task.name === 'conductor');
+    expect([coppicer?.intervalMs, coppicer?.github]).toEqual([15_000, false]);
     // Never a failed sync: how it stands is said in the cache.
-    expect(await conductor?.run()).toEqual(['conductor']);
+    expect(await coppicer?.run()).toEqual(['coppicer']);
     expect(asked).toEqual(['http://127.0.0.1:3999/api/status/v1/meta']);
-    expect(readConductorStatus(db, config.conductor.url).state).toBe('no-api');
+    expect(readCoppicerStatus(db, config.conductor.url).state).toBe('no-api');
   });
 
   it('leaves Claude Code alone when that is turned off', () => {
@@ -290,7 +290,7 @@ describe('createSyncTasks', () => {
     expect(await run('local')).toEqual([]);
   });
 
-  it('leaves the worktrees of Conductor’s agents out of the scan', async () => {
+  it('leaves the worktrees of Coppicer’s agents out of the scan', async () => {
     const db = openDatabase(':memory:');
     const config = defaultConfig();
     config.scan.roots = [path.join(repos.root, 'crew-root')];
@@ -364,7 +364,7 @@ describe('createSyncTasks', () => {
         event: 'active',
         session: 'old',
         cwd: null,
-        conductor: { ...mark, name: null, project: null },
+        coppicer: { ...mark, name: null, project: null },
       },
       '',
       new Date('2025-01-01T00:00:00.000Z'),

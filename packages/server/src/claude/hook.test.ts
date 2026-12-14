@@ -107,7 +107,7 @@ describe('eventOf', () => {
   });
 });
 
-/** What Conductor leaves in the environment of a session it starts (contract §4.1). Invented values. */
+/** What Coppicer leaves in the environment of a session it starts (contract §4.1). Invented values. */
 const MARKED = {
   CONDUCTOR_CONTRACT: '1',
   CONDUCTOR_MISSION_ID: 'm-7f3a',
@@ -120,7 +120,7 @@ const MARKED = {
 };
 
 describe('markOf', () => {
-  it('reads every mark Conductor leaves, and nothing else', () => {
+  it('reads every mark Coppicer leaves, and nothing else', () => {
     expect(markOf(MARKED)).toEqual({
       contract: 1,
       mission: 'm-7f3a',
@@ -132,7 +132,7 @@ describe('markOf', () => {
     });
   });
 
-  it('takes a session as Conductor’s only by its mission and contract together', () => {
+  it('takes a session as Coppicer’s only by its mission and contract together', () => {
     expect(markOf({})).toBeUndefined();
     // Another program sets this in its own workspaces.
     expect(markOf({ CONDUCTOR_PORT: '3000' })).toBeUndefined();
@@ -185,20 +185,20 @@ describe('markOf', () => {
   });
 });
 
-describe('eventOf with Conductor’s marks', () => {
+describe('eventOf with Coppicer’s marks', () => {
   it('carries the marks on every event, and none on a session without them', () => {
     const stop = { ...common, hook_event_name: 'Stop' };
-    expect(eventOf(stop, MARKED)?.conductor).toMatchObject({ mission: 'm-7f3a' });
+    expect(eventOf(stop, MARKED)?.coppicer).toMatchObject({ mission: 'm-7f3a' });
     expect(eventOf({ ...common, hook_event_name: 'PostToolUse' }, MARKED)).toMatchObject({
       event: 'active',
-      conductor: { contract: 1, mission: 'm-7f3a' },
+      coppicer: { contract: 1, mission: 'm-7f3a' },
     });
     expect(eventOf(stop, {})).toEqual({
       event: 'stopped',
       session: SESSION,
       cwd: '/work/harbor-web',
     });
-    expect(eventOf(stop, { ...MARKED, CONDUCTOR_CONTRACT: 'x' })?.conductor).toBeNull();
+    expect(eventOf(stop, { ...MARKED, CONDUCTOR_CONTRACT: 'x' })?.coppicer).toBeNull();
     // Nothing to tell, marks or not.
     expect(eventOf({ ...common, hook_event_name: 'PreCompact' }, MARKED)).toBeNull();
   });
@@ -224,14 +224,14 @@ describe('runHook', () => {
     ]);
   });
 
-  it('sends Conductor’s marks from the session’s environment along', async () => {
+  it('sends Coppicer’s marks from the session’s environment along', async () => {
     const server = await listen((response) => response.writeHead(204).end());
     const env = { ...MARKED, CONDUCTOR_GOAL: 'SECRET GOAL' };
     expect(await runHook({ input: () => Promise.resolve(stop), port: server.port, env })).toBe(
       true,
     );
     const body = JSON.parse(server.received[0]?.body ?? '{}') as AgentEvent;
-    expect(body.conductor).toEqual({
+    expect(body.coppicer).toEqual({
       contract: 1,
       mission: 'm-7f3a',
       agent: 'a-0c41',

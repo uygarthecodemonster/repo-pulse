@@ -1,11 +1,11 @@
 import type {
-  ConductorBudget,
-  ConductorState,
+  CoppicerBudget,
+  CoppicerState,
   Mission,
   MissionBudgets,
   MissionState,
   UsageSource,
-} from './conductor.js';
+} from './coppicer.js';
 import type { NeedItem } from './overview.js';
 import type { AgentState } from './state.js';
 import type { IsoDateTime } from './time.js';
@@ -21,7 +21,7 @@ export const AGENT_EVENTS = ['started', 'active', 'waiting', 'stopped'] as const
 export type AgentEventKind = (typeof AGENT_EVENTS)[number];
 
 /**
- * What Conductor marks each session it starts with (contract §4.1), as the
+ * What Coppicer marks each session it starts with (contract §4.1), as the
  * hook found it in the session's environment: ids, a short name, a depth and
  * a project, each null when it was missing or not as the contract says.
  */
@@ -49,14 +49,14 @@ export interface AgentEvent {
   /** The folder the session works in. */
   cwd: string | null;
   /**
-   * Conductor's marks, when the session is one of its agents. Absent for any
+   * Coppicer's marks, when the session is one of its agents. Absent for any
    * other session; null when the marks were there but their contract
    * version was not readable, which is taken as a contract not spoken.
    */
-  conductor?: AgentMark | null | undefined;
+  coppicer?: AgentMark | null | undefined;
 }
 
-/** The Conductor team a session works for, as its marks say. */
+/** The Coppicer team a session works for, as its marks say. */
 export interface SessionMission {
   /** The mission's id. */
   id: string;
@@ -107,7 +107,7 @@ export interface AgentSession {
   resume: string;
   /** The address that opens its folder in the editor, or null when its folder is not known. */
   editor: string | null;
-  /** The Conductor team it works for, or null for a session of the user's own. */
+  /** The Coppicer team it works for, or null for a session of the user's own. */
   mission: SessionMission | null;
 }
 
@@ -139,11 +139,11 @@ export interface AgentTimelineRow {
  * `waiting` (it waits for the user) and `failed` (its failure waits for the
  * user) are coloured; `idle` is any state in which it waits on its own team
  * or is paused, which is no business of the user's, or in which it was at
- * work when Conductor was last read and may have stopped since.
+ * work when Coppicer was last read and may have stopped since.
  */
 export type SwarmAgentState = AgentState | 'idle';
 
-/** The pages of Conductor's an agent of a team can link to. */
+/** The pages of Coppicer's an agent of a team can link to. */
 export type SwarmAgentLink = 'agent' | 'mission';
 
 /** One agent of a team, in its place in the tree. */
@@ -163,28 +163,28 @@ export interface SwarmAgent {
   spendUsd: number | null;
   /** The Claude Code session it runs in, when known. */
   session: string | null;
-  /** Where it opens in Conductor, or null when there is no Conductor to link to. */
+  /** Where it opens in Coppicer, or null when there is no Coppicer to link to. */
   link: string | null;
   /**
-   * Which of Conductor's pages `link` is: the agent's own, or its mission's
+   * Which of Coppicer's pages `link` is: the agent's own, or its mission's
    * for an agent no mark gave an id to (only its worktree's path named its
    * team, or the hook had no valid agent id), so that its row still leads
-   * into Conductor.
+   * into Coppicer.
    */
   linkTo: SwarmAgentLink;
 }
 
 /**
- * Where what is shown of a team was read: Conductor's status API, the
- * manifest it leaves on disk, or, for a mission Conductor never described,
+ * Where what is shown of a team was read: Coppicer's status API, the
+ * manifest it leaves on disk, or, for a mission Coppicer never described,
  * the marks of its sessions.
  */
-export const SWARM_SOURCES = ['conductor', 'manifest', 'sessions'] as const;
+export const SWARM_SOURCES = ['coppicer', 'manifest', 'sessions'] as const;
 export type SwarmSource = (typeof SWARM_SOURCES)[number];
 
 /**
- * One of Conductor's teams (a mission), with its agents as a tree. Built
- * from what Conductor said, from its manifest while it does not answer, or
+ * One of Coppicer's teams (a mission), with its agents as a tree. Built
+ * from what Coppicer said, from its manifest while it does not answer, or
  * else from the marks of the sessions that work for it.
  */
 export interface Swarm {
@@ -193,17 +193,17 @@ export interface Swarm {
   /** The repository it works in, or null when nothing names one. */
   repo: string | null;
   name: string;
-  /** Its state as Conductor last said it, or null when Conductor never did. */
+  /** Its state as Coppicer last said it, or null when Coppicer never did. */
   state: MissionState | null;
   stalled: boolean;
   budgets: MissionBudgets | null;
   progress: Mission['progress'];
-  /** How many of its items wait for the operator, as Conductor counts them. */
+  /** How many of its items wait for the operator, as Coppicer counts them. */
   needsOperator: number;
   /**
-   * Approvals and questions waiting, while Conductor is live: how many,
+   * Approvals and questions waiting, while Coppicer is live: how many,
    * where to answer the oldest, when the newest came in, as the need for
-   * them on the overview says, and when Conductor denies the first one
+   * them on the overview says, and when Coppicer denies the first one
    * that would be denied unanswered, or null when none would be.
    */
   waiting: {
@@ -214,22 +214,22 @@ export interface Swarm {
     expiresAt: IsoDateTime | null;
   } | null;
   /**
-   * Its result to review, or the budget it is held at, while Conductor is
+   * Its result to review, or the budget it is held at, while Coppicer is
    * live: the need the overview shows for it, in the same words and with
    * the same next step, so that the team waits for the user on both pages.
    * Null when it asks something (that is `waiting`, which comes first),
    * or waits for nothing of the user's.
    */
   turn: NeedItem | null;
-  /** The mission's page in Conductor. */
+  /** The mission's page in Coppicer. */
   link: string | null;
   source: SwarmSource;
   /** When its tree, or else the mission, was read; for a team made of sessions, when one last did something. */
   readAt: IsoDateTime | null;
-  /** Whether what Conductor said of the mission is how things are now. */
+  /** Whether what Coppicer said of the mission is how things are now. */
   live: boolean;
   /**
-   * Whether the team speaks for its sessions: Conductor is live and the
+   * Whether the team speaks for its sessions: Coppicer is live and the
    * mission open. Its sessions then wait only through it. Otherwise one of
    * them that waits is shown with the user's own.
    */
@@ -240,9 +240,9 @@ export interface Swarm {
   sessions: AgentSession[];
 }
 
-/** How Conductor stands, for the head of the teams on the Agents view. */
-export interface AgentsConductor {
-  state: ConductorState;
+/** How Coppicer stands, for the head of the teams on the Agents view. */
+export interface AgentsCoppicer {
+  state: CoppicerState;
   /** When it was last read well. */
   readAt: IsoDateTime | null;
   /** Whether what it said is how things are now. */
@@ -250,9 +250,9 @@ export interface AgentsConductor {
   onHold: boolean;
   killed: boolean;
   /** Its own budgets, over all missions. */
-  budgets: ConductorBudget[];
+  budgets: CoppicerBudget[];
   usage: UsageSource[];
-  /** Conductor's front page, at the configured address: where its budgets and its hold are seen to. */
+  /** Coppicer's front page, at the configured address: where its budgets and its hold are seen to. */
   link: string;
 }
 
@@ -265,13 +265,13 @@ export interface Agents {
   /**
    * The user's own sessions of the last week: the ones waiting for the user
    * first, then the ones at work, then the rest by time. A session of one of
-   * Conductor's teams is with its team, in `swarms`.
+   * Coppicer's teams is with its team, in `swarms`.
    */
   sessions: AgentSession[];
-  /** Conductor's teams of late: the ones that wait for the user first, then the ones under way. */
+  /** Coppicer's teams of late: the ones that wait for the user first, then the ones under way. */
   swarms: Swarm[];
-  /** How Conductor stands, or null when the integration is off. */
-  conductor: AgentsConductor | null;
+  /** How Coppicer stands, or null when the integration is off. */
+  coppicer: AgentsCoppicer | null;
   /** The last twelve weeks, oldest first. */
   weeks: AgentWeek[];
   timeline: {
@@ -297,9 +297,9 @@ export function sessionOrder(a: AgentSession, b: AgentSession): number {
 
 /**
  * The sessions that speak for themselves: the user's own, and those of a
- * team that does not speak for them (Conductor is off, not live, or the
+ * team that does not speak for them (Coppicer is off, not live, or the
  * mission is not open), in {@link sessionOrder}. They are what waits and
- * works outside Conductor's teams, as Needs you, Moving, a repository's
+ * works outside Coppicer's teams, as Needs you, Moving, a repository's
  * page and the MCP tools count them, so an agent that waits is never lost.
  */
 export function unclaimedSessions(agents: Pick<Agents, 'sessions' | 'swarms'>): AgentSession[] {

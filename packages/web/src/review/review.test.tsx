@@ -155,7 +155,7 @@ describe('the weekly review', () => {
     expect(within(cleared).getByText('Work pushed')).toBeDefined();
   });
 
-  it('lists the missions Conductor finished on their own, and counts them as finished', async () => {
+  it('lists the missions Coppicer finished on their own, and counts them as finished', async () => {
     const lint = doneItem('mission:m-1', {
       kind: 'mission',
       title: 'Lint rules',
@@ -186,14 +186,14 @@ describe('the weekly review', () => {
     ).toBeDefined();
   });
 
-  it('has no list of missions in a week Conductor finished none', async () => {
+  it('has no list of missions in a week Coppicer finished none', async () => {
     server({ '/api/v1/review': review() });
     page();
     await region('Finished this week');
     expect(screen.queryByRole('region', { name: /^Missions finished/ })).toBeNull();
   });
 
-  it('compares a week of Conductor’s missions with the weeks before, and gives each project its own', async () => {
+  it('compares a week of Coppicer’s missions with the weeks before, and gives each project its own', async () => {
     const base = review();
     server({
       '/api/v1/review': review({

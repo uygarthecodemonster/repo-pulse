@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { RepoDetail, RepoRow } from '@repo-pulse/shared';
-import { sendTeamLink, workTask } from '../conductor/send-a-team.js';
+import { sendTeamLink, workTask } from '../coppicer/send-a-team.js';
 import { readConfigView } from '../config/view.js';
 import { listItemStates } from '../db/item-state.js';
 import { listClones } from '../git/clone-store.js';

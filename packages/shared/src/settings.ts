@@ -1,4 +1,4 @@
-import type { ConductorStatus } from './conductor.js';
+import type { CoppicerStatus } from './coppicer.js';
 import type { ConfigSource } from './config.js';
 
 export type SettingValue = string | number | boolean | string[];
@@ -45,8 +45,8 @@ export interface Settings {
   file: { path: string; found: boolean } | null;
   token: TokenFrom;
   telegram: TelegramStatus;
-  /** How Conductor is read, and where its token came from. Never the token. */
-  conductor: ConductorStatus;
+  /** How Coppicer is read, and where its token came from. Never the token. */
+  coppicer: CoppicerStatus;
   /** The credential store a secret is looked for in, or null when this system has none repo-pulse can read. */
   store: CredentialStore | null;
   /** The folder that holds the cache, or null when the cache is kept in memory. */

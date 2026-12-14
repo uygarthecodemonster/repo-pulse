@@ -7,9 +7,9 @@ import type { NeedItem, NeedKind, WeeklyReview } from '@repo-pulse/shared';
  * - A repository that is not public is not named, and neither is what is
  *   in it, unless the user turned that on. It is counted, as "a private
  *   repository".
- * - A secret, a waiting agent and anything of Conductor's are never
+ * - A secret, a waiting agent and anything of Coppicer's are never
  *   described by their own title, which names a file, what a session is
- *   about or a mission: only by their kind. What is Conductor's does not
+ *   about or a mission: only by their kind. What is Coppicer's does not
  *   name its project either: nothing it says leaves the machine.
  * - Nothing from a file, a comment or a session is ever part of a message.
  */
@@ -71,7 +71,7 @@ const COUNTED: Record<NeedKind, [string, string]> = {
 
 /**
  * The kinds whose own title is never sent: it names a file, or what a
- * session is about, or a mission (contract §1.4: nothing of Conductor's
+ * session is about, or a mission (contract §1.4: nothing of Coppicer's
  * crosses the machine boundary).
  */
 const NEVER_TITLED: readonly NeedKind[] = [
@@ -101,8 +101,8 @@ function repoName(repo: string): string {
   return repo.split(/[\\/]/).filter(Boolean).at(-1) ?? 'a local folder';
 }
 
-/** The kinds that come from Conductor, whose project is its word, as its titles are. */
-const CONDUCTORS: readonly NeedKind[] = [
+/** The kinds that come from Coppicer, whose project is its word, as its titles are. */
+const COPPICERS: readonly NeedKind[] = [
   'mission-waiting',
   'mission-failed',
   'mission-stalled',
@@ -112,7 +112,7 @@ const CONDUCTORS: readonly NeedKind[] = [
 
 /** One need as one line. */
 export function needLine(need: NeedItem, { named }: Pick<Wording, 'named'>): string {
-  if (CONDUCTORS.includes(need.kind)) return `• ${KIND[need.kind]}`;
+  if (COPPICERS.includes(need.kind)) return `• ${KIND[need.kind]}`;
   if (!named(need.repo)) return `• ${KIND[need.kind]} · ${PRIVATE}`;
   const about = TITLED[need.kind];
   const what =
@@ -229,8 +229,8 @@ export function weeklyText(review: WeeklyReview, wording: Wording): string {
     weekSentence(review),
   ];
 
-  // A project the week has only for Conductor's missions is left out: a
-  // message never ties Conductor to a project. Its missions are still in
+  // A project the week has only for Coppicer's missions is left out: a
+  // message never ties Coppicer to a project. Its missions are still in
   // the sentence above, as a count.
   const worked = review.projects.filter(
     (project) => project.commits + project.merged > 0 || project.agentHours > 0,

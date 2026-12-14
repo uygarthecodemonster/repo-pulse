@@ -13,7 +13,7 @@ import { seedDemo } from './seed.js';
 // Thursday afternoon, and the first minutes of a Monday: the demo has to hold up on both.
 const THURSDAY = new Date('2026-03-12T15:00:00.000Z');
 const MONDAY = new Date('2026-03-09T00:20:00.000Z');
-/** Where the demo's stand-in Conductor would be. Nothing listens there: the seed only names it. */
+/** Where the demo's stand-in Coppicer would be. Nothing listens there: the seed only names it. */
 const STAND_IN = 'http://127.0.0.1:4400';
 
 function demo(now: Date) {
@@ -108,7 +108,7 @@ describe('seedDemo', () => {
     expect(overview.fleet.find((tile) => tile.name === 'infra')?.state).toBe('aside');
   });
 
-  it('has a Conductor at work, read as the stand-in would answer, and no Conductor without one', () => {
+  it('has a Coppicer at work, read as the stand-in would answer, and no Coppicer without one', () => {
     const db = demo(THURSDAY);
     const agents = loadAgents(db, THURSDAY, 'UTC');
     // The teams that wait for the user come first: one asks, one is ready to review, one is held at its budget.
@@ -142,7 +142,7 @@ describe('seedDemo', () => {
     const off = loadOverview(none, { now: THURSDAY, timeZone: 'UTC' });
     expect(off.needs.some((need) => need.kind.startsWith('mission-'))).toBe(false);
     expect(loadAgents(none, THURSDAY, 'UTC').swarms).toEqual([]);
-    // Without its stand-in, the quiet project is offered a way back that is not Conductor's.
+    // Without its stand-in, the quiet project is offered a way back that is not Coppicer's.
     expect(off.needs.find((need) => need.kind === 'project-quiet')?.primary.label).not.toBe(
       'Send a team',
     );
@@ -165,7 +165,7 @@ describe('seedDemo', () => {
     expect(review.projects.length).toBeGreaterThan(4);
     expect(review.projects.some((project) => project.agentHours > 0)).toBe(true);
     expect(review.merged).toHaveLength(4);
-    // The stand-in Conductor's finished mission is in the comparison and in its project's row.
+    // The stand-in Coppicer's finished mission is in the comparison and in its project's row.
     expect(review.totals.missions).toBe(1);
     expect(review.projects.find((project) => project.missions > 0)).toMatchObject({
       repo: 'rowan-vale/atlas-cli',

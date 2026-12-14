@@ -2,7 +2,7 @@ import type { Mission, MissionResult, NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import type { StoredSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
-import { CONDUCTOR_URL, mission } from '../conductor/conductor.test-support.js';
+import { COPPICER_URL, mission } from '../coppicer/coppicer.test-support.js';
 import { clone, pr, VIEWER } from './data.test-support.js';
 import { buildReview, type ReviewInput } from './review.js';
 
@@ -138,7 +138,7 @@ describe('buildReview', () => {
     });
   });
 
-  it('counts the hours of Conductor’s agents for the project their team works on', () => {
+  it('counts the hours of Coppicer’s agents for the project their team works on', () => {
     const worktree = '/home/rowan/.conductor/worktrees/harbor-web/m-7f3a/lead';
     const team = session(worktree, [[at('2026-03-10', 9), at('2026-03-10', 11)]]);
     const result = review({
@@ -215,7 +215,7 @@ describe('buildReview', () => {
     expect(result.totals).toMatchObject({ merged: 1, reviewed: 1, cleared: 1, released: 0 });
   });
 
-  it('lists the missions Conductor finished on their own, apart from what was cleared', () => {
+  it('lists the missions Coppicer finished on their own, apart from what was cleared', () => {
     const result = review({
       missions: [
         mission('m-1', at('2026-03-10'), {
@@ -234,7 +234,7 @@ describe('buildReview', () => {
             checks: null,
             spendUsd: null,
             endedAt: at('2026-03-10', 14),
-            link: `${CONDUCTOR_URL}/missions/m-1/result`,
+            link: `${COPPICER_URL}/missions/m-1/result`,
           },
         }),
       ],
@@ -246,7 +246,7 @@ describe('buildReview', () => {
         repo: 'tidewater/harbor-api',
         title: 'Lint rules',
         at: at('2026-03-10', 14),
-        url: `${CONDUCTOR_URL}/missions/m-1/result`,
+        url: `${COPPICER_URL}/missions/m-1/result`,
       },
     ]);
     expect(result.cleared).toEqual([]);
@@ -254,7 +254,7 @@ describe('buildReview', () => {
     expect(result.days.map((day) => day.mission)).toEqual([0, 1, 0, 0, 0, 0, 0]);
   });
 
-  it('compares the missions Conductor finished with the weeks before, by the day their result came', () => {
+  it('compares the missions Coppicer finished with the weeks before, by the day their result came', () => {
     const finished = (
       id: string,
       endedAt: string | null,
@@ -276,7 +276,7 @@ describe('buildReview', () => {
           checks: null,
           spendUsd: null,
           endedAt,
-          link: `${CONDUCTOR_URL}/missions/${id}/result`,
+          link: `${COPPICER_URL}/missions/${id}/result`,
         },
         ...changes,
       });
@@ -302,7 +302,7 @@ describe('buildReview', () => {
     expect(result.totals.missions).toBe(3);
     expect(result.totals.missions).toBe(result.missions.length);
     expect(result.previous.map((week) => week.missions)).toEqual([1, 0, 0, 1]);
-    // A week of only Conductor's work is listed by its projects, the most missions first.
+    // A week of only Coppicer's work is listed by its projects, the most missions first.
     expect(result.projects).toEqual([
       { repo: 'tidewater/harbor-api', commits: 0, agentHours: 0, merged: 0, missions: 2 },
       { repo: ATLAS, commits: 0, agentHours: 0, merged: 0, missions: 1 },
@@ -323,7 +323,7 @@ describe('buildReview', () => {
         need('old-review', 'review-requested', at('2026-03-04')),
         need('new-review', 'review-requested', at('2026-03-11')),
         need('old-comment', 'unanswered-comment', at('2026-03-05', 14)),
-        // Conductor's to keep, however long it waits.
+        // Coppicer's to keep, however long it waits.
         need('old-ask', 'mission-waiting', at('2026-03-01')),
         need('old-failure', 'mission-failed', at('2026-03-01')),
         need('old-stall', 'mission-stalled', at('2026-03-01')),

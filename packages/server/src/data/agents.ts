@@ -4,14 +4,14 @@ import type {
   AgentTimelineRow,
   AgentWeek,
   Commit,
-  ConductorBudget,
-  ConductorStatus,
+  CoppicerBudget,
+  CoppicerStatus,
   UsageSource,
 } from '@repo-pulse/shared';
 import type { AgentLive } from '../claude/live-store.js';
 import type { StoredSession } from '../claude/session-store.js';
 import type { Span } from '../claude/tally.js';
-import { linkOr, PAGES } from '../conductor/links.js';
+import { linkOr, PAGES } from '../coppicer/links.js';
 import {
   allSessions,
   describeSessions,
@@ -22,7 +22,7 @@ import {
 } from './agent-sessions.js';
 import { addDays, localDay, mondayOf } from './calendar.js';
 import { WEEKS } from './stats.js';
-import { buildSwarms, type SwarmsConductor } from './swarms.js';
+import { buildSwarms, type SwarmsCoppicer } from './swarms.js';
 
 export { cloneOfFolder, folderName, MAX_SESSIONS, sessionState } from './agent-sessions.js';
 
@@ -80,11 +80,11 @@ export function isAgentCommit(times: AgentTimes | undefined, at: string): boolea
   );
 }
 
-/** What Conductor said, for its teams and for the line on how it stands. */
-export interface AgentsConductorInput extends SwarmsConductor {
-  status: Pick<ConductorStatus, 'state' | 'readAt' | 'onHold' | 'killed'>;
+/** What Coppicer said, for its teams and for the line on how it stands. */
+export interface AgentsCoppicerInput extends SwarmsCoppicer {
+  status: Pick<CoppicerStatus, 'state' | 'readAt' | 'onHold' | 'killed'>;
   /** Its own budgets, over all missions. */
-  budgets: ConductorBudget[];
+  budgets: CoppicerBudget[];
   usage: UsageSource[];
 }
 
@@ -101,8 +101,8 @@ export interface AgentsInput extends Placing {
    * only through its team.
    */
   claiming?: ReadonlySet<string>;
-  /** What Conductor said, for its teams, or null when the integration is off. */
-  conductor?: AgentsConductorInput | null;
+  /** What Coppicer said, for its teams, or null when the integration is off. */
+  coppicer?: AgentsCoppicerInput | null;
   /** The user's commits of the last twelve weeks or more. */
   commits: readonly Commit[];
   now: Date;
@@ -121,7 +121,7 @@ export function buildAgents({
   sessions: read,
   live = [],
   claiming = new Set(),
-  conductor = null,
+  coppicer = null,
   commits,
   now,
   timeZone,
@@ -130,7 +130,7 @@ export function buildAgents({
   const placeOf = sessionPlacer(placing);
   const recentFrom = now.getTime() - RECENT_DAYS * DAY;
   const sessions = allSessions({ sessions: read, live });
-  // The sessions of Conductor's teams are shown with their teams, and cut
+  // The sessions of Coppicer's teams are shown with their teams, and cut
   // apart from the user's own: a team may have many, and they must never
   // push the user's own sessions off the list.
   const listOf = (keep: (session: AgentSession) => boolean, limit?: number) =>
@@ -141,7 +141,7 @@ export function buildAgents({
     sessions: listOf((session) => session.mission !== null, Number.POSITIVE_INFINITY),
     marks: placing.marks ?? new Map(),
     claiming,
-    conductor,
+    coppicer,
     now,
     timeZone,
   });
@@ -216,18 +216,18 @@ export function buildAgents({
     unrecognised,
     sessions: listOf((session) => session.mission === null),
     swarms,
-    conductor:
-      conductor === null
+    coppicer:
+      coppicer === null
         ? null
         : {
-            state: conductor.status.state,
-            readAt: conductor.status.readAt,
-            live: conductor.live,
-            onHold: conductor.status.onHold,
-            killed: conductor.status.killed,
-            budgets: conductor.budgets,
-            usage: conductor.usage,
-            link: linkOr(null, conductor.url, PAGES.front()),
+            state: coppicer.status.state,
+            readAt: coppicer.status.readAt,
+            live: coppicer.live,
+            onHold: coppicer.status.onHold,
+            killed: coppicer.status.killed,
+            budgets: coppicer.budgets,
+            usage: coppicer.usage,
+            link: linkOr(null, coppicer.url, PAGES.front()),
           },
     weeks,
     timeline: {

@@ -18,7 +18,7 @@ export interface FleetInput {
   clones: readonly TrackedClone[];
   needs: readonly NeedItem[];
   moving: readonly MovingItem[];
-  /** Conductor's missions at work (not held, not waiting for the user), while what it said is live; none otherwise. */
+  /** Coppicer's missions at work (not held, not waiting for the user), while what it said is live; none otherwise. */
   missions?: readonly Pick<Mission, 'repo' | 'budgets'>[];
   /** The projects the user set aside. */
   aside?: readonly Pick<ProjectAside, 'repo' | 'reason' | 'until'>[];
@@ -55,7 +55,7 @@ export function buildFleet({
   }
   const movingCount = new Map<string, number>();
   for (const item of moving) movingCount.set(item.repo, (movingCount.get(item.repo) ?? 0) + 1);
-  // The agents Conductor says are live in each of its teams there.
+  // The agents Coppicer says are live in each of its teams there.
   const agentCount = new Map<string, number>();
   for (const { repo, budgets } of missions) {
     const live = Math.round(budgets.liveAgents?.used ?? 0);

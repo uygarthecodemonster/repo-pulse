@@ -8,26 +8,21 @@ import type {
   NeedKind,
   TreeAgent,
 } from '@repo-pulse/shared';
-import { linkOr, PAGES } from '../conductor/links.js';
-import {
-  SEND_A_TEAM,
-  sendTeamLink,
-  stalledTask,
-  type TeamRepos,
-} from '../conductor/send-a-team.js';
-import type { StoredMission } from '../conductor/store.js';
-import { stillWaiting } from './conductor.js';
+import { linkOr, PAGES } from '../coppicer/links.js';
+import { SEND_A_TEAM, sendTeamLink, stalledTask, type TeamRepos } from '../coppicer/send-a-team.js';
+import type { StoredMission } from '../coppicer/store.js';
+import { stillWaiting } from './coppicer.js';
 import { clockMoment, clockTime, duration, reachedBudgets, reasonWords } from './mission-words.js';
 
 /*
- * What Conductor waits for, as needs. Conductor's attention list is the
+ * What Coppicer waits for, as needs. Coppicer's attention list is the
  * only source of "your turn" (contract §4.4): a mission's own state never
  * raises a need by itself, so a mission that failed last month is history,
  * not something to do. A stalled mission is the one exception, since the
  * contract has no attention kind for it.
  *
- * Each need is answered in Conductor, through its link; repo-pulse only
- * shows it. Every name and title here is Conductor's, cleaned on the way in.
+ * Each need is answered in Coppicer, through its link; repo-pulse only
+ * shows it. Every name and title here is Coppicer's, cleaned on the way in.
  */
 
 export interface MissionNeedsInput {
@@ -37,13 +32,13 @@ export interface MissionNeedsInput {
   attention: readonly AttentionItem[];
   /** The agents of the teams that ask something, by mission, to say who asks. */
   trees?: ReadonlyMap<string, readonly TreeAgent[]>;
-  /** The configured address of Conductor, for the fixed page of a mission it did not list. */
-  conductorUrl: string;
-  /** Whether what Conductor said is how things are now. Otherwise it raises nothing. */
+  /** The configured address of Coppicer, for the fixed page of a mission it did not list. */
+  coppicerUrl: string;
+  /** Whether what Coppicer said is how things are now. Otherwise it raises nothing. */
   live: boolean;
-  /** Whether everything is on hold in Conductor, or its kill switch was used: then no team is stalled, all are paused. */
+  /** Whether everything is on hold in Coppicer, or its kill switch was used: then no team is stalled, all are paused. */
   held: boolean;
-  /** When Conductor was last read well. */
+  /** When Coppicer was last read well. */
   readAt: IsoDateTime | null;
   now: Date;
   /** The user's time zone, for the times of day in the words. */
@@ -107,10 +102,10 @@ const ONE: Record<'approval' | 'question' | 'other', string> = {
 };
 
 /**
- * What Conductor waits for, one need per mission at most, unranked. Nothing
+ * What Coppicer waits for, one need per mission at most, unranked. Nothing
  * when what the cache holds is not live: an approval read ten minutes ago
  * may long be answered. An approval past its time is never shown, as
- * Conductor has denied it already.
+ * Coppicer has denied it already.
  */
 export function buildMissionNeeds(input: MissionNeedsInput): NeedItem[] {
   const { missions, attention, live, now } = input;
@@ -147,11 +142,11 @@ export function buildMissionNeeds(input: MissionNeedsInput): NeedItem[] {
 /** What every mission need is built from. */
 export interface MissionNeedContext extends Pick<
   MissionNeedsInput,
-  'trees' | 'conductorUrl' | 'readAt' | 'now' | 'timeZone' | 'repos'
+  'trees' | 'coppicerUrl' | 'readAt' | 'now' | 'timeZone' | 'repos'
 > {
   /** The mission's id. */
   id: string;
-  /** The mission, or null when Conductor has not listed it (yet). */
+  /** The mission, or null when Coppicer has not listed it (yet). */
   mission: StoredMission | null;
 }
 type Context = MissionNeedContext;
@@ -180,11 +175,11 @@ function newest(group: readonly AttentionItem[], kind: AttentionKind): Attention
   return group.filter((item) => item.kind === kind).at(-1) ?? null;
 }
 
-/** The mission's name, or its id when Conductor did not list it. */
+/** The mission's name, or its id when Coppicer did not list it. */
 const nameOf = ({ id, mission }: Context) => mission?.name ?? `Mission ${id}`;
-/** The mission's page in Conductor: the one it gave, else its fixed page. */
-const missionLink = ({ id, mission, conductorUrl }: Context) =>
-  mission?.link ?? linkOr(null, conductorUrl, PAGES.mission(id));
+/** The mission's page in Coppicer: the one it gave, else its fixed page. */
+const missionLink = ({ id, mission, coppicerUrl }: Context) =>
+  mission?.link ?? linkOr(null, coppicerUrl, PAGES.mission(id));
 const resultOf = ({ mission }: Context): MissionResult | null => mission?.result ?? null;
 
 /** When the last good read was, once it is no longer a moment ago: the page shows what it knew then. */
@@ -339,7 +334,7 @@ function reviewNeed(item: AttentionItem | null, about: Context): NeedItem | null
     since: item.since,
     primary: link(
       'Review result',
-      result?.link ?? linkOr(null, about.conductorUrl, PAGES.result(about.id)),
+      result?.link ?? linkOr(null, about.coppicerUrl, PAGES.result(about.id)),
     ),
     more: [link('Open mission', missionLink(about))],
   };
@@ -356,7 +351,7 @@ function stalledNeed(about: Context): NeedItem | null {
   const since = mission.lastProgressAt ?? mission.startedAt;
   const id = `mission-stalled:${mission.id}`;
   const team = sendTeamLink(
-    about.conductorUrl,
+    about.coppicerUrl,
     about.repos ?? [],
     mission.repo,
     stalledTask(mission.name),

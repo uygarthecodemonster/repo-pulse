@@ -24,7 +24,7 @@ const SOURCES: readonly Topic[] = [
   'ci',
   'agents',
   'findings',
-  'conductor',
+  'coppicer',
 ];
 /** How long a cleared problem is remembered. */
 export const KEEP_CLEARED_DAYS = 90;

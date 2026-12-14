@@ -11,7 +11,7 @@ import { isLive } from './moving-lane';
 type TileWords = Pick<FleetTile, 'name' | 'state' | 'needs'> &
   Partial<Pick<FleetTile, 'agents' | 'aside'>>;
 
-/** How many of Conductor's agents are live there, in words, or nothing when none is. */
+/** How many of Coppicer's agents are live there, in words, or nothing when none is. */
 const agentWords = ({ agents = 0 }: TileWords) =>
   agents > 0 ? `, ${plural(agents, 'agent')} at work` : '';
 

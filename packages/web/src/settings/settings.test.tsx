@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import {
-  CONDUCTOR_STATES,
-  type ConductorState,
-  type ConductorTokenFrom,
+  COPPICER_STATES,
+  type CoppicerState,
+  type CoppicerTokenFrom,
   type Settings,
 } from '@repo-pulse/shared';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CONDUCTOR_WORDS, conductorMeaning, contractWords, swarmFileWords } from '../lib/conductor';
+import { COPPICER_WORDS, coppicerMeaning, contractWords, swarmFileWords } from '../lib/coppicer';
 import { fakeServer, renderPage, screen, within } from '../test/render';
 import {
-  CONDUCTOR_STORE_COMMAND,
-  CONDUCTOR_TOKEN_WORDS,
-  conductorStoreCommand,
-  conductorTokenWords,
+  COPPICER_STORE_COMMAND,
+  COPPICER_TOKEN_WORDS,
+  coppicerStoreCommand,
+  coppicerTokenWords,
   every,
   sectionsOf,
   valueWords,
@@ -36,7 +36,7 @@ const SETTINGS: Settings = {
   file: { path: '/home/rowan/.config/repo-pulse/config.toml', found: true },
   token: 'gh',
   telegram: { state: 'off', lastSentAt: null },
-  conductor: {
+  coppicer: {
     state: 'off',
     url: null,
     readAt: null,
@@ -213,21 +213,21 @@ describe('the settings page', () => {
     expect(await screen.findByText('Looking for the bot token and the chat.')).toBeDefined();
   });
 
-  const conductorFact = () =>
+  const coppicerFact = () =>
     within(screen.getByText('Conductor', { selector: 'dt' }).closest('div') ?? document.body);
-  const withConductor = (conductor: Partial<Settings['conductor']>): Settings => ({
+  const withCoppicer = (coppicer: Partial<Settings['coppicer']>): Settings => ({
     ...SETTINGS,
-    conductor: {
-      ...SETTINGS.conductor,
+    coppicer: {
+      ...SETTINGS.coppicer,
       state: 'connected',
       url: 'http://127.0.0.1:3000',
       readAt: '2026-03-09T09:58:00Z',
       tokenFrom: 'environment',
-      ...conductor,
+      ...coppicer,
     },
   });
 
-  it('says that Conductor is off until it has an address, after Telegram', async () => {
+  it('says that Coppicer is off until it has an address, after Telegram', async () => {
     fakeServer({ '/api/v1/settings': SETTINGS });
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
@@ -237,117 +237,117 @@ describe('the settings page', () => {
       'Conductor',
       'Cache',
     ]);
-    expect(conductorFact().getByText('Off')).toBeDefined();
-    expect(conductorFact().getByText(/set url under \[conductor\]/)).toBeDefined();
+    expect(coppicerFact().getByText('Off')).toBeDefined();
+    expect(coppicerFact().getByText(/set url under \[conductor\]/)).toBeDefined();
     // Nothing about a token while nothing is read.
-    expect(conductorFact().queryByText(/read token/)).toBeNull();
-    expect(conductorFact().queryByRole('button')).toBeNull();
+    expect(coppicerFact().queryByText(/read token/)).toBeNull();
+    expect(coppicerFact().queryByRole('button')).toBeNull();
   });
 
-  it('still says what was ignored after Conductor was turned off', async () => {
+  it('still says what was ignored after Coppicer was turned off', async () => {
     fakeServer({
-      '/api/v1/settings': { ...SETTINGS, conductor: { ...SETTINGS.conductor, foreignMarks: 1 } },
+      '/api/v1/settings': { ...SETTINGS, coppicer: { ...SETTINGS.coppicer, foreignMarks: 1 } },
     });
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Off')).toBeDefined();
+    expect(coppicerFact().getByText('Off')).toBeDefined();
     expect(
-      conductorFact().getByText('Ignored 1 session marked with another contract.'),
+      coppicerFact().getByText('Ignored 1 session marked with another contract.'),
     ).toBeDefined();
   });
 
-  it('says how Conductor stands, where its token comes from, and never shows one', async () => {
+  it('says how Coppicer stands, where its token comes from, and never shows one', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-09T10:00:00Z') });
-    fakeServer({ '/api/v1/settings': withConductor({ foreignMarks: 2 }) });
+    fakeServer({ '/api/v1/settings': withCoppicer({ foreignMarks: 2 }) });
     const connected = renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Connected')).toBeDefined();
-    expect(conductorFact().getByText('http://127.0.0.1:3000')).toBeDefined();
-    expect(conductorFact().getByText('Last read 2 minutes ago.')).toBeDefined();
+    expect(coppicerFact().getByText('Connected')).toBeDefined();
+    expect(coppicerFact().getByText('http://127.0.0.1:3000')).toBeDefined();
+    expect(coppicerFact().getByText('Last read 2 minutes ago.')).toBeDefined();
     expect(
-      conductorFact().getByText('The read token comes from REPO_PULSE_CONDUCTOR_TOKEN.'),
+      coppicerFact().getByText('The read token comes from REPO_PULSE_CONDUCTOR_TOKEN.'),
     ).toBeDefined();
     expect(
-      conductorFact().getByText('Ignored 2 sessions marked with another contract.'),
+      coppicerFact().getByText('Ignored 2 sessions marked with another contract.'),
     ).toBeDefined();
-    expect(conductorFact().queryByRole('button')).toBeNull();
+    expect(coppicerFact().queryByRole('button')).toBeNull();
     connected.unmount();
 
     fakeServer({
-      '/api/v1/settings': withConductor({ state: 'not-running', tokenFrom: 'store' }),
+      '/api/v1/settings': withCoppicer({ state: 'not-running', tokenFrom: 'store' }),
     });
     const down = renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Not connected')).toBeDefined();
-    expect(conductorFact().getByText(/^Nothing answers at its address/)).toBeDefined();
-    expect(conductorFact().getByText(/from the credential store of this system/)).toBeDefined();
-    expect(conductorFact().queryByText(/another contract/)).toBeNull();
-    expect(conductorFact().queryByText(/swarm file/)).toBeNull();
+    expect(coppicerFact().getByText('Not connected')).toBeDefined();
+    expect(coppicerFact().getByText(/^Nothing answers at its address/)).toBeDefined();
+    expect(coppicerFact().getByText(/from the credential store of this system/)).toBeDefined();
+    expect(coppicerFact().queryByText(/another contract/)).toBeNull();
+    expect(coppicerFact().queryByText(/swarm file/)).toBeNull();
     down.unmount();
 
     fakeServer({
-      '/api/v1/settings': withConductor({ state: 'connecting', readAt: null, tokenFrom: 'none' }),
+      '/api/v1/settings': withCoppicer({ state: 'connecting', readAt: null, tokenFrom: 'none' }),
     });
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Connecting')).toBeDefined();
+    expect(coppicerFact().getByText('Connecting')).toBeDefined();
     // Not looked for yet, so nothing is said of it.
-    expect(conductorFact().queryByText(/read token/)).toBeNull();
-    expect(conductorFact().queryByText(/^Last read/)).toBeNull();
+    expect(coppicerFact().queryByText(/read token/)).toBeNull();
+    expect(coppicerFact().queryByText(/^Last read/)).toBeNull();
     vi.useRealTimers();
   });
 
-  it('does not ask for a token that Conductor does not need, or that was not looked for', async () => {
-    fakeServer({ '/api/v1/settings': withConductor({ tokenFrom: 'none' }) });
+  it('does not ask for a token that Coppicer does not need, or that was not looked for', async () => {
+    fakeServer({ '/api/v1/settings': withCoppicer({ tokenFrom: 'none' }) });
     const connected = renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Conductor is read without a token.')).toBeDefined();
-    expect(conductorFact().queryByRole('button')).toBeNull();
+    expect(coppicerFact().getByText('Conductor is read without a token.')).toBeDefined();
+    expect(coppicerFact().queryByRole('button')).toBeNull();
     connected.unmount();
 
     // A round that failed before it looked for the token says nothing of it.
-    fakeServer({ '/api/v1/settings': withConductor({ state: 'unexpected', tokenFrom: 'none' }) });
+    fakeServer({ '/api/v1/settings': withCoppicer({ state: 'unexpected', tokenFrom: 'none' }) });
     const unexpected = renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Answer not understood')).toBeDefined();
-    expect(conductorFact().queryByText(/read token/)).toBeNull();
-    expect(conductorFact().queryByRole('button')).toBeNull();
+    expect(coppicerFact().getByText('Answer not understood')).toBeDefined();
+    expect(coppicerFact().queryByText(/read token/)).toBeNull();
+    expect(coppicerFact().queryByRole('button')).toBeNull();
     unexpected.unmount();
 
-    fakeServer({ '/api/v1/settings': withConductor({ tokenFrom: 'demo' }) });
+    fakeServer({ '/api/v1/settings': withCoppicer({ tokenFrom: 'demo' }) });
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
     expect(
-      conductorFact().getByText(
+      coppicerFact().getByText(
         'The demo uses a read token of its own, for its stand-in Conductor.',
       ),
     ).toBeDefined();
   });
 
-  it('says every state of Conductor with its own words', async () => {
+  it('says every state of Coppicer with its own words', async () => {
     for (const state of ['no-api', 'rejected', 'unexpected'] as const) {
-      fakeServer({ '/api/v1/settings': withConductor({ state }) });
+      fakeServer({ '/api/v1/settings': withCoppicer({ state }) });
       const page = renderPage(<SettingsPage />);
       await screen.findByRole('table');
-      expect(conductorFact().getByText(CONDUCTOR_WORDS[state].text)).toBeDefined();
-      expect(conductorFact().getByText(CONDUCTOR_WORDS[state].detail)).toBeDefined();
+      expect(coppicerFact().getByText(COPPICER_WORDS[state].text)).toBeDefined();
+      expect(coppicerFact().getByText(COPPICER_WORDS[state].detail)).toBeDefined();
       page.unmount();
     }
   });
 
-  it('names both contracts when Conductor speaks another one', async () => {
-    fakeServer({ '/api/v1/settings': withConductor({ state: 'mismatch', theirContract: 2 }) });
+  it('names both contracts when Coppicer speaks another one', async () => {
+    fakeServer({ '/api/v1/settings': withCoppicer({ state: 'mismatch', theirContract: 2 }) });
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Speaks a different contract')).toBeDefined();
+    expect(coppicerFact().getByText('Speaks a different contract')).toBeDefined();
     expect(
-      conductorFact().getByText(/^repo-pulse speaks contract 1; this Conductor speaks 2\./),
+      coppicerFact().getByText(/^repo-pulse speaks contract 1; this Conductor speaks 2\./),
     ).toBeDefined();
   });
 
   it('says calmly how many swarm files speak another contract, and which', async () => {
     fakeServer({
-      '/api/v1/settings': withConductor({
+      '/api/v1/settings': withCoppicer({
         state: 'not-running',
         foreignManifests: 2,
         manifestContract: 2,
@@ -355,8 +355,8 @@ describe('the settings page', () => {
     });
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
-    expect(conductorFact().getByText('Not connected')).toBeDefined();
-    const line = conductorFact().getByText(
+    expect(coppicerFact().getByText('Not connected')).toBeDefined();
+    const line = coppicerFact().getByText(
       '2 swarm files speak contract 2; repo-pulse speaks 1. They are ignored.',
     );
     // Said as a fact, not as a warning: muted, with no glyph of its own.
@@ -374,36 +374,36 @@ describe('the settings page', () => {
     for (const store of ['windows', 'mac', 'linux'] as const) {
       fakeServer({
         '/api/v1/settings': {
-          ...withConductor({ state: 'no-token', tokenFrom: 'none', readAt: null }),
+          ...withCoppicer({ state: 'no-token', tokenFrom: 'none', readAt: null }),
           store,
         },
       });
       const page = renderPage(<SettingsPage />);
       await screen.findByRole('table');
-      expect(conductorFact().getByText('Needs a read token')).toBeDefined();
+      expect(coppicerFact().getByText('Needs a read token')).toBeDefined();
       expect(
-        conductorFact().getByText(/^No read token was found: set REPO_PULSE_CONDUCTOR_TOKEN, or/),
+        coppicerFact().getByText(/^No read token was found: set REPO_PULSE_CONDUCTOR_TOKEN, or/),
       ).toBeDefined();
-      await userEvent.click(conductorFact().getByRole('button', { name: 'Copy store command' }));
-      expect(writeText).toHaveBeenLastCalledWith(CONDUCTOR_STORE_COMMAND[store]);
+      await userEvent.click(coppicerFact().getByRole('button', { name: 'Copy store command' }));
+      expect(writeText).toHaveBeenLastCalledWith(COPPICER_STORE_COMMAND[store]);
       page.unmount();
     }
 
     // A system whose store the server cannot read: the variable is the only way.
     fakeServer({
       '/api/v1/settings': {
-        ...withConductor({ state: 'no-token', tokenFrom: 'none', readAt: null }),
+        ...withCoppicer({ state: 'no-token', tokenFrom: 'none', readAt: null }),
         store: null,
       },
     });
     renderPage(<SettingsPage />);
     await screen.findByRole('table');
     expect(
-      conductorFact().getByText(
+      coppicerFact().getByText(
         'No read token was found: set REPO_PULSE_CONDUCTOR_TOKEN. It is looked for again every 10 minutes.',
       ),
     ).toBeDefined();
-    expect(conductorFact().queryByRole('button')).toBeNull();
+    expect(coppicerFact().queryByRole('button')).toBeNull();
   });
 
   it('shows its shape while loading, and says so when the server is gone', async () => {
@@ -441,7 +441,7 @@ describe('the words for a setting', () => {
     expect(valueWords('notifications.comments', true)).toBe('On');
   });
 
-  it('say after how many days, and that Conductor is off until it has an address', () => {
+  it('say after how many days, and that Coppicer is off until it has an address', () => {
     expect(valueWords('neglect.quiet_days', 21)).toBe('After 21 days');
     expect(valueWords('neglect.quiet_days', 1)).toBe('After 1 day');
     expect(valueWords('neglect.quiet_days', 0)).toBe('Off');
@@ -453,7 +453,7 @@ describe('the words for a setting', () => {
   });
 
   it('put the read token where the server looks for it, asking for it rather than taking it', () => {
-    expect(CONDUCTOR_STORE_COMMAND).toEqual({
+    expect(COPPICER_STORE_COMMAND).toEqual({
       windows: 'cmdkey /generic:repo-pulse:conductor-token /user:repo-pulse /pass',
       mac: 'security add-generic-password -U -s repo-pulse -a conductor-token -w',
       linux:
@@ -462,31 +462,31 @@ describe('the words for a setting', () => {
   });
 
   it('offer the store command only where it helps', () => {
-    const offered = (state: ConductorState, tokenFrom: ConductorTokenFrom) =>
-      conductorStoreCommand({ state, tokenFrom }, 'linux') !== null;
+    const offered = (state: CoppicerState, tokenFrom: CoppicerTokenFrom) =>
+      coppicerStoreCommand({ state, tokenFrom }, 'linux') !== null;
     expect(offered('no-token', 'none')).toBe(true);
     // A refused token from the store is replaced there.
     expect(offered('rejected', 'store')).toBe(true);
     expect(offered('rejected', 'environment')).toBe(false);
     expect(offered('connected', 'none')).toBe(false);
     expect(offered('unexpected', 'none')).toBe(false);
-    expect(conductorStoreCommand({ state: 'no-token', tokenFrom: 'none' }, null)).toBeNull();
+    expect(coppicerStoreCommand({ state: 'no-token', tokenFrom: 'none' }, null)).toBeNull();
   });
 
   it('speak of the read token only once it was looked for', () => {
     for (const state of ['off', 'connecting'] as const) {
-      expect(conductorTokenWords({ state, tokenFrom: 'environment' }, 'linux')).toBeNull();
+      expect(coppicerTokenWords({ state, tokenFrom: 'environment' }, 'linux')).toBeNull();
     }
     for (const state of ['not-running', 'no-api', 'mismatch', 'unexpected'] as const) {
-      expect(conductorTokenWords({ state, tokenFrom: 'none' }, 'linux')).toBeNull();
+      expect(coppicerTokenWords({ state, tokenFrom: 'none' }, 'linux')).toBeNull();
     }
-    expect(conductorTokenWords({ state: 'rejected', tokenFrom: 'store' }, 'mac')).toBe(
-      CONDUCTOR_TOKEN_WORDS.store,
+    expect(coppicerTokenWords({ state: 'rejected', tokenFrom: 'store' }, 'mac')).toBe(
+      COPPICER_TOKEN_WORDS.store,
     );
   });
 
-  it('say every state of Conductor, and only some of them in the header', () => {
-    expect(CONDUCTOR_STATES.filter((state) => CONDUCTOR_WORDS[state].header !== null)).toEqual([
+  it('say every state of Coppicer, and only some of them in the header', () => {
+    expect(COPPICER_STATES.filter((state) => COPPICER_WORDS[state].header !== null)).toEqual([
       'not-running',
       'no-api',
       'no-token',
@@ -512,8 +512,8 @@ describe('the words for a setting', () => {
     expect(swarmFileWords({ foreignManifests: 1, manifestContract: null })).toBe(
       '1 swarm file speaks another contract; repo-pulse speaks 1. It is ignored.',
     );
-    expect(conductorMeaning({ state: 'rejected', theirContract: null })).toBe(
-      CONDUCTOR_WORDS.rejected.detail,
+    expect(coppicerMeaning({ state: 'rejected', theirContract: null })).toBe(
+      COPPICER_WORDS.rejected.detail,
     );
   });
 

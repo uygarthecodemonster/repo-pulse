@@ -1,6 +1,6 @@
 import type { NeedItem } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
-import { mission } from '../conductor/conductor.test-support.js';
+import { mission } from '../coppicer/coppicer.test-support.js';
 import { agent, clone, daysAgo, NOW, pr, run } from './data.test-support.js';
 import { buildMoving, type MovingInput } from './moving.js';
 import { buildNeeds } from './needs.js';
@@ -66,7 +66,7 @@ describe('agents at work', () => {
     expect(moving({ agents: [agent({ branch: null })] })[0]?.title).toBe('Agent at work');
   });
 
-  it('lead to their mission in Conductor when they are a team’s, shown with the user’s own', () => {
+  it('lead to their mission in Coppicer when they are a team’s, shown with the user’s own', () => {
     const mark = { id: 'm-1', agent: null, parent: null, name: 'helper', depth: null };
     const page = 'http://127.0.0.1:3000/missions/m-1';
     const items = moving({
@@ -77,7 +77,7 @@ describe('agents at work', () => {
       ['agent-working:own', null],
       ['agent-working:team', page],
     ]);
-    // With no Conductor to link to, there is no page for it.
+    // With no Coppicer to link to, there is no page for it.
     expect(moving({ agents: [agent({ mission: mark })] })[0]?.url).toBeNull();
   });
 });
@@ -275,7 +275,7 @@ describe('order', () => {
   });
 });
 
-describe("Conductor's teams", () => {
+describe("Coppicer's teams", () => {
   const read = minutesAgo(0);
   const need = (id: string, kind: NeedItem['kind']): NeedItem => ({
     id,
@@ -290,11 +290,11 @@ describe("Conductor's teams", () => {
     more: [],
   });
 
-  it('moves a running team first and a held one last, while Conductor is live', () => {
+  it('moves a running team first and a held one last, while Coppicer is live', () => {
     const items = moving({
       runs: [running(9, 5)],
       clones: [clone({ changed: 1, dirtySince: daysAgo(0.1) })],
-      conductor: {
+      coppicer: {
         missions: [
           mission('held', read, { state: 'held' }),
           mission('running', read),
@@ -310,17 +310,17 @@ describe("Conductor's teams", () => {
       'branch:C:\\code\\atlas-cli',
       'mission-held:held',
     ]);
-    expect(moving({ conductor: null })).toEqual([]);
+    expect(moving({ coppicer: null })).toEqual([]);
   });
 
   it('leaves out a team that needs the user, and only for a need of its own', () => {
-    const conductor = {
+    const coppicer = {
       missions: [mission('m-1', read), mission('m-2', read)],
       onHold: false,
       killed: false,
     };
     const items = moving({
-      conductor,
+      coppicer,
       // A pull request whose id happens to be a mission's keeps that mission moving.
       needs: [need('mission-waiting:m-1', 'mission-waiting'), need('conflict:m-2', 'conflict')],
     });

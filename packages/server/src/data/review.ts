@@ -29,7 +29,7 @@ const AT_RISK: readonly NeedKind[] = [
   'checks-failing',
 ];
 /**
- * What Conductor waits for is its own to keep, and a project gone quiet is
+ * What Coppicer waits for is its own to keep, and a project gone quiet is
  * old by its nature: neither is stale or at risk here, however long it waits.
  */
 const NEVER_STALE: readonly NeedKind[] = [
@@ -120,7 +120,7 @@ export function buildReview(input: ReviewInput): WeeklyReview {
   }
   for (const item of missions) projectOf(item.repo).missions++;
 
-  // Conductor's sessions count for the project their team works on.
+  // Coppicer's sessions count for the project their team works on.
   const placeOf = sessionPlacer(input);
   for (const { id, tally } of sessions) {
     for (const span of tally.spans) {

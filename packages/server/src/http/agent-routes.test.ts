@@ -1,8 +1,8 @@
 import type { Agents, LiveEvent } from '@repo-pulse/shared';
 import { describe, expect, it } from 'vitest';
 import { listAgentEvents } from '../claude/live-store.js';
-import { listMarks } from '../conductor/marks.js';
-import { readConductorStatus } from '../conductor/status.js';
+import { listMarks } from '../coppicer/marks.js';
+import { readCoppicerStatus } from '../coppicer/status.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
 import { NOW } from '../data/data.test-support.js';
@@ -14,7 +14,7 @@ import { quietLive } from './live.test-support.js';
 
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 const HOME = 'C:\\Users\\rowan\\.conductor';
-/** Conductor's marks on one of its agents, as the hook sends them. Invented values. */
+/** Coppicer's marks on one of its agents, as the hook sends them. Invented values. */
 const MARK = {
   contract: 1,
   mission: 'm-7f3a',
@@ -122,14 +122,16 @@ describe('GET /api/v1/agents', () => {
       { event: 'waiting', session: 'one', cwd: 'x'.repeat(1001) },
       { event: 'waiting', session: 'one', cwd: null, message: 'what the agent asked' },
       { event: 'waiting', session: 'one', cwd: null, prompt: 'text' },
-      { event: 'waiting', session: 'one', cwd: null, conductor: 'm-1' },
-      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, goal: 'text' } },
-      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, contract: '1' } },
-      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, mission: 'm 1' } },
-      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, depth: 11 } },
-      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, name: 'Lead' } },
-      { event: 'waiting', session: 'one', cwd: null, conductor: { ...MARK, project: 'x' } },
-      { event: 'waiting', session: 'one', cwd: null, conductor: { mission: 'm-1' } },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: 'm-1' },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: { ...MARK, goal: 'text' } },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: { ...MARK, contract: '1' } },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: { ...MARK, mission: 'm 1' } },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: { ...MARK, depth: 11 } },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: { ...MARK, name: 'Lead' } },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: { ...MARK, project: 'x' } },
+      { event: 'waiting', session: 'one', cwd: null, coppicer: { mission: 'm-1' } },
+      // The key the marks were sent under before the rename: refused like any other.
+      { event: 'waiting', session: 'one', cwd: null, conductor: MARK },
     ]) {
       expect((await post('/api/v1/agent-events', body)).status, JSON.stringify(body)).toBe(400);
     }
@@ -139,17 +141,17 @@ describe('GET /api/v1/agents', () => {
     ).toBe(204);
   });
 
-  it('keeps Conductor’s marks, and places the session in the project they name', async () => {
-    const { db, get, post } = appWithData({ conductorHome: HOME });
+  it('keeps Coppicer’s marks, and places the session in the project they name', async () => {
+    const { db, get, post } = appWithData({ coppicerHome: HOME });
     const response = await post('/api/v1/agent-events', {
       event: 'active',
       session: 'marked',
       cwd: `${HOME}/worktrees/atlas-cli/m-7f3a/adapter-refunds`,
-      conductor: { ...MARK, project: 'Rowan-Vale/atlas-cli' },
+      coppicer: { ...MARK, project: 'Rowan-Vale/atlas-cli' },
     });
     expect(response.status).toBe(204);
     expect(listMarks(db).get('marked')).toMatchObject({ source: 'hook', slug: 'atlas-cli' });
-    // A session the hook did not mark, in one of Conductor's worktrees: the path says its team.
+    // A session the hook did not mark, in one of Coppicer's worktrees: the path says its team.
     await post('/api/v1/agent-events', {
       event: 'active',
       session: 'pathed',
@@ -160,9 +162,9 @@ describe('GET /api/v1/agents', () => {
       event: 'active',
       session: 'foreign',
       cwd: `${HOME}/worktrees/harbor-web/m-9b20/helper`,
-      conductor: { ...MARK, contract: 2 },
+      coppicer: { ...MARK, contract: 2 },
     });
-    expect(readConductorStatus(db, '').foreignMarks).toBe(1);
+    expect(readCoppicerStatus(db, '').foreignMarks).toBe(1);
 
     const agents = (await (await get('/api/v1/agents')).json()) as Agents;
     // A marked session is shown with its team; the one whose marks were not kept is the user's own.

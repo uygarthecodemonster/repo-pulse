@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONDUCTOR_URL } from '../conductor/conductor.test-support.js';
+import { COPPICER_URL } from '../coppicer/coppicer.test-support.js';
 import { defaultConfig } from '../config/schema.js';
 import { configView, writeConfigView } from '../config/view.js';
 import { setItemState } from '../db/item-state.js';
@@ -123,7 +123,7 @@ describe('loadRepoDetail', () => {
       description: 'The storefront',
       isArchived: true,
       hidden: 0,
-      // Conductor is off, and it is archived.
+      // Coppicer is off, and it is archived.
       sendTeam: null,
     });
     expect(detail?.needs.map((need) => need.id)).toEqual(['conflict:conflict']);
@@ -171,14 +171,14 @@ describe('loadRepoDetail', () => {
     expect(detail?.needs[0]).toMatchObject({ kind: 'secret', urgency: 'now' });
   });
 
-  it('links to send a team to a repository on GitHub while Conductor is on, never to a folder or an archive', () => {
+  it('links to send a team to a repository on GitHub while Coppicer is on, never to a folder or an archive', () => {
     const db = cache();
     const config = defaultConfig();
-    config.conductor.url = CONDUCTOR_URL;
+    config.conductor.url = COPPICER_URL;
     writeConfigView(db, configView(config), NOW);
     const link = loadRepoDetail(db, ATLAS, NOW, 'UTC')?.sendTeam ?? '';
     const url = new URL(link);
-    expect(`${url.origin}${url.pathname}`).toBe(`${CONDUCTOR_URL}/missions/new`);
+    expect(`${url.origin}${url.pathname}`).toBe(`${COPPICER_URL}/missions/new`);
     expect(Object.fromEntries(url.searchParams)).toEqual({
       repo: ATLAS,
       task: 'Work on atlas-cli.',

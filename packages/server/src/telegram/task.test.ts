@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { saveAgentEvent } from '../claude/live-store.js';
 import { saveSession } from '../claude/session-store.js';
 import { emptyTally } from '../claude/tally.js';
-import { attentionItem, mission, seedConductor } from '../conductor/conductor.test-support.js';
+import { attentionItem, mission, seedCoppicer } from '../coppicer/coppicer.test-support.js';
 import { defaultConfig } from '../config/schema.js';
 import { clone, finding, repo } from '../data/data.test-support.js';
 import { setItemState } from '../db/item-state.js';
@@ -204,14 +204,14 @@ describe('alerts', () => {
     expect(sent).toHaveLength(2);
   });
 
-  it('counts what Conductor waits for as an agent that waits, and never names the mission', async () => {
+  it('counts what Coppicer waits for as an agent that waits, and never names the mission', async () => {
     const { db, sent, tick, later, clock } = world(settings({ alertAgents: true }));
     await tick();
     const iso = (ms: number) => new Date(ms).toISOString();
     const start = clock.at;
-    /** Conductor, read a moment ago, asks what was asked at each of these times. */
+    /** Coppicer, read a moment ago, asks what was asked at each of these times. */
     const ask = (...since: number[]) => {
-      seedConductor(db, {
+      seedCoppicer(db, {
         readAt: iso(clock.at + MINUTE),
         missions: [mission('m-1', iso(start), { name: 'Payments retry' })],
         attention: since.map((at, index) => attentionItem(`ap-${String(index)}`, iso(at))),
@@ -240,13 +240,13 @@ describe('alerts', () => {
     expect(sent.join('\n')).not.toContain('Payments retry');
   });
 
-  it('never names the project Conductor works on, even where repositories may be named', async () => {
+  it('never names the project Coppicer works on, even where repositories may be named', async () => {
     const { db, sent, tick, later, clock } = world(
       settings({ alertAgents: true, namePrivate: true }),
     );
     await tick();
     const at = new Date(clock.at).toISOString();
-    seedConductor(db, {
+    seedCoppicer(db, {
       readAt: new Date(clock.at + MINUTE).toISOString(),
       missions: [mission('m-1', at)],
       attention: [attentionItem('ap-0', at)],

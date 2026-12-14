@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { WeeklyReview } from '@repo-pulse/shared';
 import { listSessions } from '../claude/session-store.js';
-import { listMarks } from '../conductor/marks.js';
-import { listCompletedMissions } from '../conductor/store.js';
+import { listMarks } from '../coppicer/marks.js';
+import { listCompletedMissions } from '../coppicer/store.js';
 import { listClones } from '../git/clone-store.js';
 import { listCommits, listCommitTimes } from '../github/commit-store.js';
 import { listEvents } from '../github/events.js';

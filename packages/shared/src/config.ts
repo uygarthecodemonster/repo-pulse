@@ -71,17 +71,17 @@ export interface Config {
     namePrivate: boolean;
   };
   /**
-   * Reading Conductor's status on this machine. Its read token is not a
+   * Reading Coppicer's status on this machine. Its read token is not a
    * setting: it comes from the environment or from the credential store.
    */
   conductor: {
     /**
-     * Conductor's address on this machine, origin only, such as
+     * Coppicer's address on this machine, origin only, such as
      * `http://127.0.0.1:3000`. Empty: the integration is off. Setting it is
      * also the choice of where the read token may go, so there is no default.
      */
     url: string;
-    /** Conductor's home folder, where its worktrees and swarm manifests are. Never scanned for clones. */
+    /** Coppicer's home folder, where its worktrees and swarm manifests are. Never scanned for clones. */
     home: string;
   };
   /** When a project the user works on is raised as gone quiet. */

@@ -9,7 +9,7 @@ import {
   unclaimedSessions,
 } from '@repo-pulse/shared';
 import { z } from 'zod';
-import { SEND_A_TEAM } from '../conductor/send-a-team.js';
+import { SEND_A_TEAM } from '../coppicer/send-a-team.js';
 import { loadFeed } from '../data/activity.js';
 import { loadPreflight } from '../data/findings.js';
 import { loadAgents } from '../data/load-agents.js';
@@ -104,12 +104,12 @@ export function createMcpServer(source: McpSource): McpServer {
       why: item.risk,
       since: item.since,
     };
-    // What Conductor waits for is answered by the user, in Conductor. An agent
+    // What Coppicer waits for is answered by the user, in Coppicer. An agent
     // is not handed the way to it, so it is not led to answer in the user's name.
     if (item.kind === 'mission-waiting') {
       return { ...about, next_step: 'Answer it in Conductor. Only the user can.' };
     }
-    // Sending a team is the user's to choose, in Conductor: an agent is not
+    // Sending a team is the user's to choose, in Coppicer: an agent is not
     // handed the way to start one.
     const actions = [item.primary, ...item.more].filter((action) => action.label !== SEND_A_TEAM);
     const next = actions[0] ?? item.primary;

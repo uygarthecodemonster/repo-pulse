@@ -25,8 +25,8 @@ export interface AppOptions extends LocalOnlyOptions {
   agents?: boolean;
   /** Told when a hook in an agent said something. */
   onAgentEvent?: () => void;
-  /** Conductor's home, whose worktrees say which team a session works for. */
-  conductorHome?: string;
+  /** Coppicer's home, whose worktrees say which team a session works for. */
+  coppicerHome?: string;
   /** The clock, for tests. */
   now?: () => Date;
   /** The time zone the user's days and weeks are counted in. By default the machine's. */
@@ -46,7 +46,7 @@ export function createApp({
   settings,
   agents,
   onAgentEvent,
-  conductorHome,
+  coppicerHome,
   now,
   timeZone,
   ...local
@@ -76,7 +76,7 @@ export function createApp({
     ...(timeZone !== undefined && { timeZone }),
     ...(agents !== undefined && { agents }),
     ...(onAgentEvent && { onAgentEvent }),
-    ...(conductorHome !== undefined && { conductorHome }),
+    ...(coppicerHome !== undefined && { coppicerHome }),
   });
 
   addPageRoutes(app, webDir);

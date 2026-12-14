@@ -74,7 +74,7 @@ describe('needLine', () => {
   });
 });
 
-describe('what Conductor waits for', () => {
+describe('what Coppicer waits for', () => {
   const kinds = [
     'mission-waiting',
     'mission-failed',
@@ -83,7 +83,7 @@ describe('what Conductor waits for', () => {
     'mission-capped',
   ] as const;
 
-  it('never sends a mission’s name, its project or Conductor’s words, even where names are allowed', () => {
+  it('never sends a mission’s name, its project or Coppicer’s words, even where names are allowed', () => {
     const lines = kinds.map((kind) =>
       needLine(need(kind, { title: 'Payments retry is ready to review' }), everything),
     );
@@ -300,7 +300,7 @@ describe('weeklyText', () => {
     ]);
   });
 
-  it('counts the missions Conductor finished, and never names one', () => {
+  it('counts the missions Coppicer finished, and never names one', () => {
     const finished = { ...merged('m', 'tidewater/harbor-api'), kind: 'mission' as const };
     const text = weeklyText(
       review({

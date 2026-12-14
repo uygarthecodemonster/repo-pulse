@@ -52,7 +52,7 @@ function Nothing({ agents }: { agents: Agents }) {
 }
 
 /**
- * What the user's coding agents are doing and have done, Conductor's teams
+ * What the user's coding agents are doing and have done, Coppicer's teams
  * among them: the ones that wait for the user first, then the ones at work,
  * then the week. It shows what a session did, in times and counts, and
  * never what was said in it.
@@ -88,7 +88,7 @@ export function AgentsPage() {
 }
 
 /**
- * With Claude Code's sessions not read: what Conductor says of its teams,
+ * With Claude Code's sessions not read: what Coppicer says of its teams,
  * when there is any, and what would turn the sessions on.
  */
 function Off({ agents, now }: { agents: Agents; now: Date }) {
@@ -97,7 +97,7 @@ function Off({ agents, now }: { agents: Agents; now: Date }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 max-sm:gap-3">
       {asking.length > 0 && <WaitingLane sessions={[]} teams={asking} now={now} />}
-      <Teams swarms={agents.swarms} conductor={agents.conductor} now={now} />
+      <Teams swarms={agents.swarms} coppicer={agents.coppicer} now={now} />
       <Nothing agents={agents} />
     </div>
   );
@@ -124,7 +124,7 @@ function Body({ agents, now }: { agents: Agents; now: Date }) {
             swarms={agents.swarms}
             now={now}
           />
-          <Teams swarms={agents.swarms} conductor={agents.conductor} now={now} />
+          <Teams swarms={agents.swarms} coppicer={agents.coppicer} now={now} />
           <WorkingLane sessions={working} now={now} />
         </>
       ) : (

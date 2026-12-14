@@ -109,7 +109,7 @@ describe('brickDays', () => {
     expect(days[3]?.bricks.slice(0, 2)).toEqual(['merged', 'cleared']);
   });
 
-  it('stacks the missions Conductor finished after the merges, before the reviews', () => {
+  it('stacks the missions Coppicer finished after the merges, before the reviews', () => {
     const busy = day('2026-03-10', { merged: 1, mission: 2, reviewed: 1, commits: 1 });
     const [stack] = brickDays([busy], '2026-03-12');
     expect(stack?.bricks).toEqual(['merged', 'mission', 'mission', 'review', 'commit']);

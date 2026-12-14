@@ -8,7 +8,7 @@ import { scanForClones } from './scan.js';
 export interface RefreshOptions {
   roots: readonly string[];
   maxDepth: number;
-  /** Folders whose clones are not the user's, such as Conductor's home. They are never scanned. */
+  /** Folders whose clones are not the user's, such as Coppicer's home. They are never scanned. */
   skip?: readonly string[];
   now?: () => Date;
   /** How many clones are read at the same time. Each read starts a few git processes. */

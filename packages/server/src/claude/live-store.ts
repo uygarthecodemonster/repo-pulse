@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { AGENT_EVENTS, type AgentEvent, type AgentEventKind } from '@repo-pulse/shared';
 import { text } from '../db/rows.js';
 
-/** The latest thing a hook said about a session. Conductor's marks are kept apart, in `agent_marks`. */
-export interface AgentLive extends Omit<AgentEvent, 'conductor'> {
+/** The latest thing a hook said about a session. Coppicer's marks are kept apart, in `agent_marks`. */
+export interface AgentLive extends Omit<AgentEvent, 'coppicer'> {
   at: string;
 }
 

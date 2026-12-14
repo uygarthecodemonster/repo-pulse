@@ -10,11 +10,11 @@ const timeOfDay = z
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected a time of day such as "08:00"');
 const days = z.number().int().min(0).max(365);
 
-/** The names of this machine. Conductor is read nowhere else, so its read token never leaves it. */
+/** The names of this machine. Coppicer is read nowhere else, so its read token never leaves it. */
 export const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /**
- * Conductor's address as an origin, such as `http://127.0.0.1:3000`, or null
+ * Coppicer's address as an origin, such as `http://127.0.0.1:3000`, or null
  * when the text is not one: http or https, a host that is this machine, the
  * port written out, and nothing else. No user, no path, no query: the read
  * token is sent to this address, so it has to say plainly where that is.
@@ -72,8 +72,8 @@ export function neglectEntry(text: string): NeglectEntry | null {
     : null;
 }
 
-/** Conductor's address, as its origin. The text is not repeated in an error: it could hold a password. */
-const conductorUrl = z
+/** Coppicer's address, as its origin. The text is not repeated in an error: it could hold a password. */
+const coppicerUrl = z
   .string()
   .refine((text) => text === '' || loopbackOrigin(text) !== null, {
     error:
@@ -157,10 +157,10 @@ export const fileSchema = z.strictObject({
       name_private: z.boolean().optional(),
     })
     .optional(),
-  // No setting for Conductor's read token either: it comes from the environment or the credential store.
+  // No setting for Coppicer's read token either: it comes from the environment or the credential store.
   conductor: z
     .strictObject({
-      url: conductorUrl.optional(),
+      url: coppicerUrl.optional(),
       home: z.string().min(1).max(4096).optional(),
     })
     .optional(),

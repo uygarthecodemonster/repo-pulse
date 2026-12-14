@@ -69,7 +69,7 @@ The repository is a pnpm workspace with three packages:
 | `packages/web`    | The page: React, Vite, Tailwind, TanStack Query. Built to static files that the server serves        |
 
 Inside the server, the folders follow the diagram: `github/`, `git/`,
-`claude/`, `preflight/` and `conductor/` each read one source; `sync/`
+`claude/`, `preflight/` and `coppicer/` each read one source; `sync/`
 schedules them; `db/` is the cache; `data/` turns cached rows into what a
 page shows (needs, health, statistics, the weekly review) with no I/O of
 its own; `http/` serves it; `security/` holds the checks every request
@@ -209,25 +209,25 @@ The budget is tracked, not assumed:
 One SQLite file, opened through Node's built-in `node:sqlite`, in WAL mode
 so that `rp` and the MCP server can read while the server writes.
 
-| Table                 | Holds                                                                       |
-| --------------------- | --------------------------------------------------------------------------- |
-| `repos`               | Your repositories: names, visibility, language, stars, counts               |
-| `work_items`          | Pull requests and issues that involve you, each as one JSON document        |
-| `ci_runs`             | The last 100 workflow runs of each active repository                        |
-| `commits`             | Your commits on default branches: when, where, lines. No messages           |
-| `events`              | The activity feed, 30 days                                                  |
-| `clones`              | Your local clones: branch, counts of changed and unpushed. No file names    |
-| `agent_sessions`      | Per session file: the metadata tally, and how far it was read               |
-| `agent_live`          | The last event a hook sent per session                                      |
-| `preflight_checks`    | Per clone: when it was checked, against which state, the findings           |
-| `conductor_missions`  | Conductor's missions as last read, and whether it still lists them          |
-| `conductor_trees`     | The last known team of each mission, from Conductor or its swarm file       |
-| `conductor_attention` | What waits for the operator in Conductor, as last read                      |
-| `agent_marks`         | Which team a session works for, from the hook or from its folder            |
-| `project_pauses`      | Projects you set aside: the reason, the last day, whether work ends it      |
-| `need_log`            | When each need was first seen and when it cleared                           |
-| `item_state`          | What you snoozed or dismissed                                               |
-| `sync_state`          | Small values the sync remembers: ETags, cursors, who you are, what was sent |
+| Table                | Holds                                                                       |
+| -------------------- | --------------------------------------------------------------------------- |
+| `repos`              | Your repositories: names, visibility, language, stars, counts               |
+| `work_items`         | Pull requests and issues that involve you, each as one JSON document        |
+| `ci_runs`            | The last 100 workflow runs of each active repository                        |
+| `commits`            | Your commits on default branches: when, where, lines. No messages           |
+| `events`             | The activity feed, 30 days                                                  |
+| `clones`             | Your local clones: branch, counts of changed and unpushed. No file names    |
+| `agent_sessions`     | Per session file: the metadata tally, and how far it was read               |
+| `agent_live`         | The last event a hook sent per session                                      |
+| `preflight_checks`   | Per clone: when it was checked, against which state, the findings           |
+| `coppicer_missions`  | Conductor's missions as last read, and whether it still lists them          |
+| `coppicer_trees`     | The last known team of each mission, from Conductor or its swarm file       |
+| `coppicer_attention` | What waits for the operator in Conductor, as last read                      |
+| `agent_marks`        | Which team a session works for, from the hook or from its folder            |
+| `project_pauses`     | Projects you set aside: the reason, the last day, whether work ends it      |
+| `need_log`           | When each need was first seen and when it cleared                           |
+| `item_state`         | What you snoozed or dismissed                                               |
+| `sync_state`         | Small values the sync remembers: ETags, cursors, who you are, what was sent |
 
 **The model.** The cache is a copy that can be rebuilt, plus a little that
 cannot.
@@ -504,7 +504,7 @@ by the integration contract (version 1) that the two agree on. The rule
 that shapes the code: **repo-pulse watches, Conductor acts.** How to turn it
 on and what the user sees is in [docs/conductor.md](docs/conductor.md).
 
-- **One client, one address.** `conductor/client.ts` sends only `GET`
+- **One client, one address.** `coppicer/client.ts` sends only `GET`
   requests, only to `conductor.url` plus the fixed path `/api/status/v1`.
   It follows no redirect, gives up after 3 s and 1 MiB, sends the last
   `ETag` back, and asks for each address no more often than the contract
