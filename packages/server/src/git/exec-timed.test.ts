@@ -51,6 +51,12 @@ describe('execTimed', () => {
   });
 
   it('keeps as much of what a program prints as execFile does, when not told how much', async () => {
+    const all = await execTimed(node, ['-e', 'process.stdout.write("x".repeat(1024 * 1024))'], {
+      timeoutMs: 10_000,
+    });
+    expect(all.error).toBeNull();
+    expect(all.stdout.length).toBe(1024 * 1024);
+
     const ran = await execTimed(node, ['-e', 'process.stdout.write("x".repeat(1024 * 1024 + 1))'], {
       timeoutMs: 10_000,
     });
