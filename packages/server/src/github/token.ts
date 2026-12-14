@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process';
 import { inspect } from 'node:util';
+import { execTimed } from '../git/exec-timed.js';
 
 /**
  * The GitHub token, held so that it cannot leak by accident. Printing it,
@@ -72,14 +72,22 @@ function clean(value: string | null | undefined): string | null {
 
 /** Asks the GitHub CLI for its token. Any failure is "no token": the reason could quote the token. */
 function ghAuthToken(): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile(
-      'gh',
-      ['auth', 'token', '--hostname', 'github.com'],
-      { timeout: 5000, windowsHide: true, encoding: 'utf8' },
-      (error, stdout) => {
-        resolve(error === null ? stdout : null);
-      },
-    );
-  });
+  return readToken('gh', ['auth', 'token', '--hostname', 'github.com'], 5000);
+}
+
+/**
+ * Runs a program that prints a token and returns what it printed, or null
+ * when it failed, could not be found or took too long. It has this
+ * process's own environment: gh finds its sign-in through it. Tests run
+ * another program in place of gh.
+ */
+export async function readToken(
+  program: string,
+  args: readonly string[],
+  timeoutMs: number,
+): Promise<string | null> {
+  const { error, stdout, tooSlow } = await execTimed(program, args, { timeoutMs });
+  // First: what a program that took too long printed may be cut short, even when it ended well.
+  if (tooSlow) return null;
+  return error === null ? stdout : null;
 }

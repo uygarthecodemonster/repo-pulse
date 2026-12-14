@@ -8,12 +8,17 @@ import { execFile, type ExecFileException } from 'node:child_process';
  */
 const LET_GO_MS = 2_000;
 
+/** What `execFile` keeps of what a program prints when it is not told how much: 1 MiB. */
+const EXEC_FILE_MAX_BUFFER = 1024 * 1024;
+
 export interface TimedOptions {
   cwd?: string | undefined;
   /** How long the program may take before it is stopped. */
   timeoutMs: number;
-  maxBuffer: number;
-  env: Record<string, string>;
+  /** How much of what it prints may be kept. Without it, as much as `execFile` keeps. */
+  maxBuffer?: number | undefined;
+  /** The program's whole environment. Without it, the program has this process's own. */
+  env?: Record<string, string> | undefined;
 }
 
 /** How a program ended, with everything it printed. */
@@ -53,16 +58,18 @@ export function wasTooSlow({ stopped, letGo, signal }: Ending): boolean {
  * has taken longer than `timeoutMs`. Not with `execFile`'s own `timeout`:
  * when that runs out, Node throws away what is left to read of what the
  * program printed, and reports the program as stopped, even when it had
- * ended by itself. So a git that failed at once looked slow, and one that
- * succeeded seemed to print nothing, which reads as a clone with no changes
- * and no commits of the user's. Here the program is only sent the signal to
- * stop, so one that had already ended keeps its own exit code and all it
- * printed. Resolves when the program fails or cannot be found, too.
+ * ended by itself. So a program that failed at once looked slow, and one
+ * that succeeded seemed to print nothing: for git, a clone with no changes
+ * and no commits of the user's; for gh, no token. Here the program is only
+ * sent the signal to stop, so one that had already ended keeps its own exit
+ * code and all it printed. Resolves when the program fails or cannot be
+ * found, too.
  */
 export function execTimed(
   program: string,
   args: readonly string[],
-  { timeoutMs, ...options }: TimedOptions,
+  // Not left undefined: `execFile` would then keep all a program prints, however much.
+  { timeoutMs, maxBuffer = EXEC_FILE_MAX_BUFFER, ...options }: TimedOptions,
 ): Promise<Finished> {
   return new Promise((resolve) => {
     let stopped = false;
@@ -71,7 +78,7 @@ export function execTimed(
     const child = execFile(
       program,
       args,
-      { ...options, windowsHide: true, encoding: 'utf8' },
+      { ...options, maxBuffer, windowsHide: true, encoding: 'utf8' },
       (error, stdout, stderr) => {
         for (const timer of timers) clearTimeout(timer);
         const tooSlow = wasTooSlow({ stopped, letGo, signal: error?.signal });

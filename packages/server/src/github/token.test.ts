@@ -1,6 +1,10 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { inspect } from 'node:util';
-import { describe, expect, it } from 'vitest';
-import { resolveToken, Secret } from './token.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { busyUntilEnded, endingAtOnce, stopHolder } from '../git/late-end.test-support.js';
+import { readToken, resolveToken, Secret } from './token.js';
 
 const VALUE = 'synthetic-value-for-tests';
 
@@ -69,5 +73,39 @@ describe('resolveToken', () => {
     // an assertion: a failing assertion prints its arguments.
     const leaked = resolved !== null && inspect(resolved).includes(resolved.token.reveal());
     expect(leaked).toBe(false);
+  });
+});
+
+describe('readToken', () => {
+  const node = process.execPath;
+  let dir: string;
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'repo-pulse-token-'));
+  });
+  afterAll(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+
+  it('keeps the token of a program whose end is seen only after its time ran out', async () => {
+    const marker = path.join(dir, 'signed-in');
+    const read = readToken(node, endingAtOnce(marker, { code: 0, prints: `${VALUE}\n` }), 1);
+    busyUntilEnded(marker);
+    expect(await read).toBe(`${VALUE}\n`);
+  });
+
+  it('reads a program that takes too long as no token', async () => {
+    // It never ends by itself, so on a machine however busy, only being stopped can end it.
+    expect(await readToken(node, ['-e', 'setInterval(() => {}, 1000)'], 200)).toBeNull();
+  });
+
+  it('reads a program whose output had to be let go of as no token, though it ended well', async () => {
+    const marker = path.join(dir, 'held');
+    const args = endingAtOnce(marker, { code: 0, prints: `${VALUE}\n`, holdOutputMs: 15_000 });
+    const read = readToken(node, args, 1);
+    try {
+      busyUntilEnded(marker);
+      // What it printed may be cut short, so it is not taken for a token.
+      expect(await read).toBeNull();
+    } finally {
+      stopHolder(marker);
+    }
   });
 });

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { childEnvironment } from './environment.js';
 import { execTimed, wasTooSlow } from './exec-timed.js';
 import { busyUntilEnded, endingAtOnce, stopHolder } from './late-end.test-support.js';
@@ -34,6 +34,27 @@ describe('execTimed', () => {
       timeoutMs: 10_000,
     });
     expect(ran).toMatchObject({ error: { code: 3 }, stdout: 'out\n', tooSlow: false });
+  });
+
+  it('gives a program the environment of this process when it is given none', async () => {
+    vi.stubEnv('REPO_PULSE_INHERITED', 'kept');
+    try {
+      const ran = await execTimed(
+        node,
+        ['-e', 'process.stdout.write(process.env.REPO_PULSE_INHERITED ?? "")'],
+        { timeoutMs: 10_000 },
+      );
+      expect(ran).toEqual({ error: null, stdout: 'kept', stderr: '', tooSlow: false });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('keeps as much of what a program prints as execFile does, when not told how much', async () => {
+    const ran = await execTimed(node, ['-e', 'process.stdout.write("x".repeat(1024 * 1024 + 1))'], {
+      timeoutMs: 10_000,
+    });
+    expect(ran.error?.code).toBe('ERR_CHILD_PROCESS_STDIO_MAXBUFFER');
   });
 
   it('keeps all a program printed when its end is seen only after its time ran out', async () => {
